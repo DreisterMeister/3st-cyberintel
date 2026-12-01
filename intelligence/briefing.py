@@ -110,6 +110,20 @@ Rules:
 - Do not provide exploit instructions.
 - Do not generate HTML or Markdown links.
 - Keep the report below 500 words.
+- Never classify a CVE as KEV-listed unless
+  its supplied kev field is explicitly true.
+- Never contradict the supplied KEV status.
+- Display EPSS probabilities as percentages.
+- Do not confuse EPSS with CVSS scores.
+- Do not assign CVSS or EPSS scores to news articles.
+- Do not infer attack vectors, motives or impact
+  from news headlines alone.
+- Only recommend fixed software versions if
+  explicitly present in the supplied data.
+- Check all factual statements against the
+  supplied dataset before completing the report.
+- Do not use Markdown formatting, asterisks
+  or bold syntax. Use plain text headings.
 
 Use these sections:
 
