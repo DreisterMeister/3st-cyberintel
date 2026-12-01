@@ -6,6 +6,7 @@ import requests
 
 from pathlib import Path
 from datetime import datetime, timezone
+from validation import validate_briefing
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -211,6 +212,10 @@ INTELLIGENCE LIMITATIONS
     )
 
     logging.info("API cost: %s", cost)
+    content = validate_briefing(
+        content,
+        ranked_cves
+    )
 
     return {
         "generated_at": datetime.now(
