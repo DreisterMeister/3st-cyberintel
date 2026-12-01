@@ -1,37 +1,106 @@
 
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3ST Cyber Intelligence</title>
-    <style>
-        body {
-            background: #0d1117;
-            color: #e6edf3;
-            font-family: Arial, sans-serif;
-            text-align: center;
-            padding-top: 100px;
-        }
-
-        h1 {
-            color: #00ff88;
-        }
-
-        .status {
-            color: #00ff88;
-            margin-top: 30px;
-        }
-    </style>
+    <meta name="description" content="Cybersecurity news and vulnerability intelligence.">
+    <title>3ST CyberIntel</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <script src="assets/js/app.js" defer></script>
 </head>
 <body>
-    <h1>3ST Cyber Intelligence</h1>
 
-    <p>Cybersecurity News & Vulnerability Intelligence</p>
-    <p>Platform under development.</p>
+    <header>
+        <div class="brand">
+            <h1>3ST <span>CyberIntel</span></h1>
+            <p>Cyber Threat Intelligence Platform</p>
+        </div>
 
-    <div class="status">
-        ● System Online
-    </div>
+        <div id="system-status" class="status">
+            Awaiting data
+        </div>
+    </header>
+
+    <nav>
+        <a href="#overview">Overview</a>
+        <a href="#news">Cyber News</a>
+        <a href="#vulnerabilities">CVE Explorer</a>
+        <a href="https://3st.ch">Main Website</a>
+    </nav>
+
+    <main>
+
+        <section id="overview">
+            <h2>Threat Overview</h2>
+            <p class="muted">Latest collected data</p>
+
+            <div class="stats-grid">
+
+                <article class="stat-card">
+                    <h3>New CVEs</h3>
+                    <strong id="cve-count">--</strong>
+                </article>
+
+                <article class="stat-card critical">
+                    <h3>Critical CVEs</h3>
+                    <strong id="critical-count">--</strong>
+                </article>
+
+                <article class="stat-card exploited">
+                    <h3>Known Exploited</h3>
+                    <strong id="kev-count">--</strong>
+                </article>
+
+                <article class="stat-card">
+                    <h3>News Articles</h3>
+                    <strong id="news-count">--</strong>
+                </article>
+
+            </div>
+        </section>
+
+        <section id="vulnerabilities">
+            <h2>CVE Explorer</h2>
+
+            <div class="filters">
+                <input
+                    type="search"
+                    id="cve-search"
+                    placeholder="Search CVEs..."
+                    aria-label="Search CVEs">
+
+                <select id="severity-filter"
+                        aria-label="Filter severity">
+                    <option value="ALL">All Severities</option>
+                    <option value="CRITICAL">Critical</option>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                    <option value="UNKNOWN">Unknown</option>
+                </select>
+            </div>
+
+            <div id="cve-list">
+                <p class="muted">No vulnerability data loaded.</p>
+            </div>
+        </section>
+
+        <section id="news">
+            <h2>Latest Cybersecurity News</h2>
+
+            <div id="news-list">
+                <p class="muted">No news data loaded.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>3ST CyberIntel | v0.1.0</p>
+        <p>Last update: <span id="last-update">Unavailable</span></p>
+        <p>Open Source Cyber Threat Intelligence</p>
+    </footer>
+
 </body>
 </html>
