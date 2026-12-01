@@ -63,7 +63,9 @@ function updateStatistics() {
         ).length;
 
     $("kev-count").textContent =
-        vulnerabilities.filter(
+    vulnerabilities.some(cve => cve.kev === null)
+        ? "N/A"
+        : vulnerabilities.filter(
             cve => cve.kev === true
         ).length;
 
