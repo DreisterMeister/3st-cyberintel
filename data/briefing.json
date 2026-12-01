@@ -1,11 +1,29 @@
 {
-    "generated_at": "2026-12-01T13:07:21.527807+00:00",
-    "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "generated_at": "2026-12-01T13:29:41.250919+00:00",
+    "model": "particle-ai/particle-1:free",
     "ai_generated": true,
     "cost": 0,
-    "content": "EXECUTIVE SUMMARY  \nFour critical vulnerabilities (CVE-2026-132165, CVE-2026-136716, CVE-2026-129243, CVE-2026-120705) are actively exploited (KEV-listed). Two critical CVEs (CVE-2026-135789, CVE-2026-129514) show high impact but lack KEV status. EPSS probabilities range from 0.03% to 13.98%.\n\nPRIORITY VULNERABILITIES  \nCVE-2026-132165 (Drupal): CVSS 9.8, EPSS 13.98%, KEV-listed. Affects Drupal core versions up to 10.6.22, 11.3.22, 11.4.13.  \nCVE-2026-136716 (Drupal): CVSS 9.8, EPSS 5.48%, KEV-listed. Affects Drupal core versions up to 10.6.23, 11.3.23, 11.4.14.  \nCVE-2026-129243 (GeoServer): CVSS 8.8, KEV-listed. Affects GeoServer versions prior to 2.27.7, 2.28.6, 3.0.2.  \nCVE-2026-120705 (GeoServer): CVSS 8.6, KEV-listed. Affects GeoServer versions prior to 2.27.7, 2.28.6, 3.0.2 and geotools versions prior to 33.7, 34.6, 35.2.  \nCVE-2026-135789 (Mitel OpenScape): CVSS 10.0, EPSS 3.23%, not KEV-listed. Affects OpenScape 4000 and Manager versions V11 R0.22-V11 R2.11 and V10 R1.68 and earlier.  \nCVE-2026-129514 (hexpm): CVSS 10.0, EPSS 3.16%, not KEV-listed. Actively exploited against hex.pm on 2026-11-23.  \n\nCYBERSECURITY NEWS  \n- Microsoft Entra ID MFA checks to block automated fraud (BleepingComputer, 2026-12-01)  \n- CISA warns of hackers using AI tools to target federal agencies (BleepingComputer, 2026-12-01)  \n- React2Keys Campaign steals 50,000 credentials via React2Shell exploitation (SecurityWeek, 2026-12-01)  \n- Canadian Government detects suspected AI-assisted cyberattack, warns services may go offline (SecurityWeek, 2026-12-01)  \n- Critical WordPress WP Rocket vulnerability exploited days after patching (SecurityWeek, 2026-12-01)  \n- ARTEX AI Hacking Tool used by cybercriminals can be hacked by targets (The Hacker News, 2026-12-01)  \n- New Protopterus Windows Spyware targets families of Azerbaijani political prisoners (The Hacker News, 2026-12-01)  \n- Hackers exfiltrate data from Japanese power giant JERA (SecurityWeek, 2026-12-01)  \n- USB2Shell Linux kernel flaw allows root access via malicious USB devices (The Hacker News, 2026-12-01)  \n\nRECOMMENDED ACTIONS  \n- Patch Drupal to versions 10.6.23+, 11.3.23+, 11.4.14+ to mitigate CVE-2026-132165 and CVE-2026-136716.  \n- Patch GeoServer to versions 2.27.7+, 2.28.6+, 3.0.2+ and geotools to 33.7+, 34.6+, 35.2+ to address CVE-2026-129243 and CVE-2026-120705.  \n- Apply VMware vCenter fixes: 9.1.2, 9.0.2.0300, 8.0 U3m, 5.2.5, and KB463501 for Telco/Cloud platforms.  \n- Monitor for active exploitation of CVE-2026-135789 (Mitel) and CVE-2026-129514 (hexpm) despite non-KEV status.  \n- Implement MFA for Entra ID and enforce strict access controls per Microsoft advisory.  \n- Block suspicious USB devices and restrict administrative privileges for high-risk services.  \n\nINTELLIGENCE LIMITATIONS  \n- EPSS probabilities are estimates; actual risk may vary.  \n- KEV status is solely based on supplied \"kev\" field; no external verification performed.  \n- News articles describe incidents but do not confirm exploitation of listed CVEs.  \n- Vulnerability details are limited to supplied descriptions; no additional context or attack vectors inferred.  \n- No CVSS/EPSS scores assigned to news sources.  \n- Fixed software versions explicitly stated in CVE descriptions are the only recommended patches.  \n- Total CVEs (4204) and news articles (45) indicate high-volume threat landscape requiring prioritization.",
+    "content": "EXECUTIVE SUMMARY\n\nThis briefing covers 4,169 CVEs from the past 7 days, of which 247 are rated critical. Four CVEs in the supplied dataset are explicitly KEV-listed. News reporting highlights active exploitation themes, including a CISA patch deadline for HFS servers, WordPress WP Rocket exploitation, and a credential-theft campaign tied to React2Shell. All news items are treated as unverified headlines; no incident is confirmed beyond what the supplied data states.\n\nPRIORITY VULNERABILITIES\n\nCVE-2026-132165 (Drupal core): CVSS 9.8, CRITICAL. EPSS 13.98 percent. KEV: true. Missing authentication for a critical function.\n\nCVE-2026-136716 (Drupal core): CVSS 9.8, CRITICAL. EPSS 5.48 percent. KEV: true. Improper check for unusual conditions enabling forceful browsing.\n\nCVE-2026-129243 (GeoServer gs-ows): CVSS 8.8, HIGH. EPSS unknown. KEV: true. Service-security bypass allowing anonymous stored query creation and deletion. Fixed in 2.27.7, 2.28.6, and 3.0.2.\n\nCVE-2026-120705 (GeoServer gs-wfs-core / geotools gt-metadata): CVSS 8.6, HIGH. EPSS unknown. KEV: true. XML injection via the GetFeatureById stored query. Fixed in gs-wfs-core 2.27.7, 2.28.6, 3.0.2 and gt-metadata 33.7, 34.6, 35.2.\n\nCVE-2026-123903 (VMware vCenter): CVSS 9.8, CRITICAL. EPSS 9.23 percent. KEV: false. Authentication bypass in VMware Directory Service. Fixed versions include vCenter 9.1.2, 9.0.2.0300, 8.0 U3m, and Cloud Foundation 5.2.5.\n\nCVE-2026-137721 (Mitel OpenScape 4000): CVSS 10.0, CRITICAL. EPSS 3.23 percent. KEV: false. Command injection from insufficient parameter sanitization.\n\nCVE-2026-129514 (hexpm): CVSS 10.0, CRITICAL. EPSS 3.16 percent. KEV: false. Deserialization of untrusted data; the description states it was actively exploited against hex.pm on 2026-11-23.\n\nAdditional high-severity items include CVE-2026-136552 (Tenda RX3, CVSS 8.5), CVE-2026-135789 (D-Link R95, CVSS 8.5), and CVE-2026-82313 (SolarWinds Serv-U, CVSS 8.4), all KEV false.\n\nCYBERSECURITY NEWS\n\nSecurityWeek reports an AI-found attack on PQC amid encryption rumors, a React2Keys campaign stealing 50,000 credentials via React2Shell exploitation, a suspected AI-assisted cyberattack on the Canadian government, and exploitation of a critical WordPress WP Rocket vulnerability days after patching. BleepingComputer reports CISA ordering federal agencies to patch HFS servers by Thursday and CISA warning of hackers using AI tools against federal agencies. The Hacker News reports 5,000+ fake game cheat malware lures on Hugging Face and GitHub and an ARTEX AI hacking tool. These are headline-level claims only.\n\nRECOMMENDED ACTIONS\n\nPrioritize patching the four KEV-listed CVEs (Drupal, GeoServer). Apply the fixed versions explicitly named for GeoServer, VMware vCenter, and Mitel where available. Track EPSS for prioritization but do not treat it as CVSS. Review Drupal and GeoServer exposure to untrusted input. Monitor CISA KEV updates and vendor advisories. Treat news-reported campaigns as leads requiring independent verification.\n\nINTELLIGENCE LIMITATIONS\n\nEPSS is unknown for CVE-2026-129243 and CVE-2026-120705. News details are unverified headlines; no incident is confirmed beyond supplied data. Attack vectors and impact are not inferred from headlines. Only fixed versions explicitly present in the data are cited.",
     "sources": {
         "news": [
+            {
+                "title": "Amid Encryption Rumors, Anthropic Reveals AI-Found Attack on PQC",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T13:17:08+00:00",
+                "url": "https://www.securityweek.com/amid-encryption-rumors-anthropic-reveals-ai-found-attack-on-pqc/"
+            },
+            {
+                "title": "CISA orders federal agencies to patch HFS servers by Thursday",
+                "source": "BleepingComputer",
+                "published": "2026-12-01T13:08:08+00:00",
+                "url": "https://www.bleepingcomputer.com/news/security/cisa-orders-feds-to-patch-critical-hfs-flaw-exploited-in-attacks-by-thursday/"
+            },
+            {
+                "title": "Hackers Flood Hugging Face and GitHub With 5,000+ Fake Game Cheat Malware Lures",
+                "source": "The Hacker News",
+                "published": "2026-12-01T12:36:27+00:00",
+                "url": "https://thehackernews.com/2026/12/hackers-flood-hugging-face-and-github.html"
+            },
             {
                 "title": "Microsoft rolls out Entra ID MFA checks to block automated fraud",
                 "source": "BleepingComputer",
@@ -47,24 +65,6 @@
                 "source": "The Hacker News",
                 "published": "2026-12-01T10:23:27+00:00",
                 "url": "https://thehackernews.com/2026/12/artex-ai-hacking-tool-used-by.html"
-            },
-            {
-                "title": "New Protopterus Windows Spyware Found Targeting Families of Azerbaijani Political Prisoners",
-                "source": "The Hacker News",
-                "published": "2026-12-01T09:37:01+00:00",
-                "url": "https://thehackernews.com/2026/12/new-protopterus-windows-spyware-found.html"
-            },
-            {
-                "title": "Hackers Exfiltrate Data From Japanese Power Giant JERA",
-                "source": "SecurityWeek",
-                "published": "2026-12-01T09:01:01+00:00",
-                "url": "https://www.securityweek.com/hackers-exfiltrate-data-from-japanese-power-giant-jera/"
-            },
-            {
-                "title": "USB2Shell Linux Kernel Flaw Lets Malicious USB Devices Gain Root Access Without Login",
-                "source": "The Hacker News",
-                "published": "2026-12-01T07:38:25+00:00",
-                "url": "https://thehackernews.com/2026/12/usb2shell-linux-kernel-flaw-lets.html"
             }
         ],
         "cves": [
