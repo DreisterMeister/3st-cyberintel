@@ -1,0 +1,60 @@
+
+name: Generate Python Dependency Lockfile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  generate-lockfile:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-tools
+        run: |
+          python -m venv .lockenv
+          .lockenv/bin/python -m pip install pip-tools==7.6.2
+
+      - name: Generate hashed requirements
+        run: |
+          .lockenv/bin/pip-compile \
+            --generate-hashes \
+            --output-file=requirements.txt \
+            requirements.in
+
+      - name: Verify hashed dependencies
+        run: |
+          python -m venv .verifyenv
+
+          .verifyenv/bin/python -m pip install \
+            --require-hashes \
+            -r requirements.txt
+
+          .verifyenv/bin/python -m pip check
+
+      - name: Display generated lockfile
+        run: cat requirements.txt
+
+      - name: Upload requirements lockfile
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: python-requirements-lockfile
+          path: requirements.txt
+          retention-days: 7
+          if-no-files-found: error
