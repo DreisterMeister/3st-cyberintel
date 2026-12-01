@@ -14,8 +14,8 @@ DATA_DIR = BASE_DIR / "data"
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "openrouter/free"
 
-MAX_NEWS = 15
-MAX_CVES = 15
+MAX_NEWS = 10
+MAX_CVES = 10
 
 
 logging.basicConfig(
@@ -79,7 +79,7 @@ def generate_briefing(news, cves, metadata):
         "priority_cves": [
             {
                 "id": cve["id"],
-                "description": cve["description"][:1500],
+                "description": cve["description"][:800],
                 "cvss": cve.get("cvss"),
                 "severity": cve.get("severity"),
                 "epss": cve.get("epss"),
@@ -139,8 +139,11 @@ INTELLIGENCE LIMITATIONS
                 )
             }
         ],
-        "max_tokens": 4096,
-        "temperature": 0.2
+        "max_tokens": 8192,
+        "temperature": 0.2,
+        "reasoning": {
+            "enabled": False
+        }
     }
 
     logging.info("Requesting AI intelligence briefing")
@@ -165,6 +168,9 @@ INTELLIGENCE LIMITATIONS
         raise RuntimeError("OpenRouter returned an error")
 
     choice = result["choices"][0]
+    logging.info("AI model: %s", result.get("model"))
+    logging.info("Finish reason: %s", choice.get("finish_reason"))
+    logging.info("Token usage: %s", result.get("usage", {}))
 
     content = choice["message"]["content"]
 
