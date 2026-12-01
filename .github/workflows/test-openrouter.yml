@@ -1,0 +1,80 @@
+
+name: Test OpenRouter API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Test OpenRouter connection
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+        run: |
+          python3 <<'PY'
+          import os
+          import json
+          import urllib.request
+          import urllib.error
+
+          api_key = os.environ.get("OPENROUTER_API_KEY")
+
+          if not api_key:
+              raise SystemExit("ERROR: API key missing")
+
+          payload = {
+              "model": "openrouter/free",
+              "messages": [
+                  {
+                      "role": "user",
+                      "content": "Reply with: 3ST CyberIntel AI connection successful."
+                  }
+              ],
+              "max_tokens": 128
+          }
+
+          request = urllib.request.Request(
+              "https://openrouter.ai/api/v1/chat/completions",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {api_key}",
+                  "Content-Type": "application/json",
+                  "HTTP-Referer": "https://intel.3st.ch",
+                  "X-Title": "3ST CyberIntel"
+              },
+              method="POST"
+          )
+
+          try:
+              with urllib.request.urlopen(
+                  request, timeout=90
+              ) as response:
+                  result = json.load(response)
+
+              if result.get("error"):
+                  raise SystemExit(
+                      "ERROR: API returned an error"
+                  )
+
+              content = result["choices"][0]["message"]["content"]
+
+              if not content or not content.strip():
+                  raise SystemExit("ERROR: Empty AI response")
+
+              print("SUCCESS: OpenRouter API connected")
+              print("Model:", result.get("model", "Unknown"))
+              print("Response:", content)
+              print("Usage:", result.get("usage", {}))
+
+          except urllib.error.HTTPError as error:
+              print("ERROR: HTTP", error.code)
+              raise SystemExit(1)
+
+          PY
