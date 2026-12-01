@@ -401,6 +401,10 @@ footer {
     font-size: 11px;
 }
 
+/* ========================================
+   Responsive Layout
+   ======================================== */
+
 @media (max-width: 1200px) {
     .stats-grid,
     .news-grid {
@@ -452,4 +456,35 @@ footer {
         padding: 16px;
         flex-wrap: wrap;
     }
+}
+
+/* ========================================
+   Briefing Generation Status
+   ======================================== */
+
+.briefing-mode {
+    display: inline-block;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.briefing-mode-ai {
+    background: #123429;
+    color: var(--accent);
+    border-color: #205440;
+}
+
+.briefing-mode-fallback {
+    background: #431407;
+    color: var(--high);
+    border-color: #9a3412;
+}
+
+.briefing-mode-unavailable {
+    background: #334155;
+    color: #cbd5e1;
 }
