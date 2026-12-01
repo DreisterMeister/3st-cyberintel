@@ -25,6 +25,7 @@ if __package__:
     )
 
     from .fallback import build_fallback_report
+    from .api_retry import post_with_retry
 
 else:
 
@@ -43,6 +44,7 @@ else:
     )
 
     from fallback import build_fallback_report
+    from api_retry import post_with_retry
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -327,9 +329,11 @@ def request_ai_analysis(context):
 
     try:
 
-        response = requests.post(
+        response = post_with_retry(
 
             API_URL,
+
+            post=requests.post,
 
             headers={
                 "Authorization": f"Bearer {api_key}",
