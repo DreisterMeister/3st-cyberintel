@@ -1,11 +1,95 @@
 {
-    "generated_at": "2026-12-01T13:29:41.250919+00:00",
-    "model": "particle-ai/particle-1:free",
+    "generated_at": "2026-12-01T13:40:52.841385+00:00",
+    "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "ai_generated": true,
     "cost": 0,
-    "content": "EXECUTIVE SUMMARY\n\nThis briefing covers 4,169 CVEs from the past 7 days, of which 247 are rated critical. Four CVEs in the supplied dataset are explicitly KEV-listed. News reporting highlights active exploitation themes, including a CISA patch deadline for HFS servers, WordPress WP Rocket exploitation, and a credential-theft campaign tied to React2Shell. All news items are treated as unverified headlines; no incident is confirmed beyond what the supplied data states.\n\nPRIORITY VULNERABILITIES\n\nCVE-2026-132165 (Drupal core): CVSS 9.8, CRITICAL. EPSS 13.98 percent. KEV: true. Missing authentication for a critical function.\n\nCVE-2026-136716 (Drupal core): CVSS 9.8, CRITICAL. EPSS 5.48 percent. KEV: true. Improper check for unusual conditions enabling forceful browsing.\n\nCVE-2026-129243 (GeoServer gs-ows): CVSS 8.8, HIGH. EPSS unknown. KEV: true. Service-security bypass allowing anonymous stored query creation and deletion. Fixed in 2.27.7, 2.28.6, and 3.0.2.\n\nCVE-2026-120705 (GeoServer gs-wfs-core / geotools gt-metadata): CVSS 8.6, HIGH. EPSS unknown. KEV: true. XML injection via the GetFeatureById stored query. Fixed in gs-wfs-core 2.27.7, 2.28.6, 3.0.2 and gt-metadata 33.7, 34.6, 35.2.\n\nCVE-2026-123903 (VMware vCenter): CVSS 9.8, CRITICAL. EPSS 9.23 percent. KEV: false. Authentication bypass in VMware Directory Service. Fixed versions include vCenter 9.1.2, 9.0.2.0300, 8.0 U3m, and Cloud Foundation 5.2.5.\n\nCVE-2026-137721 (Mitel OpenScape 4000): CVSS 10.0, CRITICAL. EPSS 3.23 percent. KEV: false. Command injection from insufficient parameter sanitization.\n\nCVE-2026-129514 (hexpm): CVSS 10.0, CRITICAL. EPSS 3.16 percent. KEV: false. Deserialization of untrusted data; the description states it was actively exploited against hex.pm on 2026-11-23.\n\nAdditional high-severity items include CVE-2026-136552 (Tenda RX3, CVSS 8.5), CVE-2026-135789 (D-Link R95, CVSS 8.5), and CVE-2026-82313 (SolarWinds Serv-U, CVSS 8.4), all KEV false.\n\nCYBERSECURITY NEWS\n\nSecurityWeek reports an AI-found attack on PQC amid encryption rumors, a React2Keys campaign stealing 50,000 credentials via React2Shell exploitation, a suspected AI-assisted cyberattack on the Canadian government, and exploitation of a critical WordPress WP Rocket vulnerability days after patching. BleepingComputer reports CISA ordering federal agencies to patch HFS servers by Thursday and CISA warning of hackers using AI tools against federal agencies. The Hacker News reports 5,000+ fake game cheat malware lures on Hugging Face and GitHub and an ARTEX AI hacking tool. These are headline-level claims only.\n\nRECOMMENDED ACTIONS\n\nPrioritize patching the four KEV-listed CVEs (Drupal, GeoServer). Apply the fixed versions explicitly named for GeoServer, VMware vCenter, and Mitel where available. Track EPSS for prioritization but do not treat it as CVSS. Review Drupal and GeoServer exposure to untrusted input. Monitor CISA KEV updates and vendor advisories. Treat news-reported campaigns as leads requiring independent verification.\n\nINTELLIGENCE LIMITATIONS\n\nEPSS is unknown for CVE-2026-129243 and CVE-2026-120705. News details are unverified headlines; no incident is confirmed beyond supplied data. Attack vectors and impact are not inferred from headlines. Only fixed versions explicitly present in the data are cited.",
+    "content": "EXECUTIVE SUMMARY\n\nMultiple high and critical vulnerabilities were disclosed across diverse technologies including GeoServer, Drupal, VMware, WordPress, and IoT devices. GeoServer flaws enable unauthenticated remote code execution and query manipulation. Drupal core issues allow privilege escalation and directory traversal. VMware vCenter authentication bypass poses severe network compromise risk. WordPress plugin and router vulnerabilities facilitate remote command execution. TRENDnet, Tenda, and D-Link devices are affected by command injection flaws. CISA directives and AI-related attack claims highlight ongoing threat landscape pressures.\n\nPRIORITY VULNERABILITIES\n\nSource-derived metrics:\n\n- CVE-2026-129243\n  Severity: HIGH\n  CVSS: 8.8\n  EPSS: 71.19%\n  KEV: Confirmed in CISA catalog\n\n- CVE-2026-120705\n  Severity: HIGH\n  CVSS: 8.6\n  EPSS: 21.24%\n  KEV: Confirmed in CISA catalog\n\n- CVE-2026-132165\n  Severity: CRITICAL\n  CVSS: 9.8\n  EPSS: 13.98%\n  KEV: Confirmed in CISA catalog\n\n- CVE-2026-136716\n  Severity: CRITICAL\n  CVSS: 9.8\n  EPSS: 5.56%\n  KEV: Confirmed in CISA catalog\n\n- CVE-2026-123903\n  Severity: CRITICAL\n  CVSS: 9.8\n  EPSS: 20.71%\n  KEV: Not listed\n\n- CVE-2026-125812\n  Severity: CRITICAL\n  CVSS: 9.8\n  EPSS: 7.32%\n  KEV: Not listed\n\n- CVE-2026-138436\n  Severity: HIGH\n  CVSS: 8.5\n  EPSS: 3.95%\n  KEV: Not listed\n\n- CVE-2026-136552\n  Severity: HIGH\n  CVSS: 8.5\n  EPSS: 3.64%\n  KEV: Not listed\n\n- CVE-2026-138356\n  Severity: HIGH\n  CVSS: 8.5\n  EPSS: 3.56%\n  KEV: Not listed\n\n- CVE-2026-135789\n  Severity: HIGH\n  CVSS: 8.5\n  EPSS: 3.56%\n  KEV: Not listed\n\nCYBERSECURITY NEWS\n\nSecurityWeek and BleepingComputer reported on breaches involving easyDNS and Typo3, alongside CISA mandates to patch HFS servers. Fake game cheat malware flooded Hugging Face and GitHub. Microsoft enhanced Entra ID MFA to counter automated fraud. AI-assisted attacks on post-quantum cryptography were alleged by Anthropic. Canadian authorities warned of potential service outages due to suspected AI cyberattacks. These developments reflect heightened geopolitical and AI-driven threat activity.\n\nRECOMMENDED ACTIONS\n\nImmediately patch GeoServer to versions 2.27.7, 2.28.6, or 3.0.2 and update related GeoTools components. Apply critical Drupal core updates to address authentication and path traversal flaws. Upgrade VMware vCenter and Telco Cloud Platforms per vendor advisories. Enforce MFA enforcement and monitor for anomalous authentication patterns. Segment networks and restrict administrative access. Regularly audit third-party software for command injection vulnerabilities in IoT and web services.\n\nINTELLIGENCE LIMITATIONS\n\nNarrative analysis is AI-generated and may contain errors. Vulnerability metrics are copied from collected source data. Missing metrics remain unknown. Absence from the CISA catalog does not prove absence of exploitation. Verify affected versions and remediation against original vendor advisories.",
+    "priority_vulnerabilities": [
+        {
+            "id": "CVE-2026-129243",
+            "cvss": 8.8,
+            "epss": 0.71195,
+            "kev": true,
+            "severity": "HIGH"
+        },
+        {
+            "id": "CVE-2026-120705",
+            "cvss": 8.6,
+            "epss": 0.2124,
+            "kev": true,
+            "severity": "HIGH"
+        },
+        {
+            "id": "CVE-2026-132165",
+            "cvss": 9.8,
+            "epss": 0.13979,
+            "kev": true,
+            "severity": "CRITICAL"
+        },
+        {
+            "id": "CVE-2026-136716",
+            "cvss": 9.8,
+            "epss": 0.05559,
+            "kev": true,
+            "severity": "CRITICAL"
+        },
+        {
+            "id": "CVE-2026-123903",
+            "cvss": 9.8,
+            "epss": 0.20709,
+            "kev": false,
+            "severity": "CRITICAL"
+        },
+        {
+            "id": "CVE-2026-125812",
+            "cvss": 9.8,
+            "epss": 0.07323,
+            "kev": false,
+            "severity": "CRITICAL"
+        },
+        {
+            "id": "CVE-2026-138436",
+            "cvss": 8.5,
+            "epss": 0.03949,
+            "kev": false,
+            "severity": "HIGH"
+        },
+        {
+            "id": "CVE-2026-136552",
+            "cvss": 8.5,
+            "epss": 0.03643,
+            "kev": false,
+            "severity": "HIGH"
+        },
+        {
+            "id": "CVE-2026-138356",
+            "cvss": 8.5,
+            "epss": 0.03561,
+            "kev": false,
+            "severity": "HIGH"
+        },
+        {
+            "id": "CVE-2026-135789",
+            "cvss": 8.5,
+            "epss": 0.03561,
+            "kev": false,
+            "severity": "HIGH"
+        }
+    ],
     "sources": {
         "news": [
+            {
+                "title": "easyDNS Data Breach Impacts Customer Information",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T13:37:38+00:00",
+                "url": "https://www.securityweek.com/easydns-data-breach-impacts-customer-information/"
+            },
+            {
+                "title": "Typo3 CMS Vulnerability Exploited in Attacks",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T13:27:50+00:00",
+                "url": "https://www.securityweek.com/typo3-cms-vulnerability-exploited-in-attacks/"
+            },
             {
                 "title": "Amid Encryption Rumors, Anthropic Reveals AI-Found Attack on PQC",
                 "source": "SecurityWeek",
@@ -53,29 +137,9 @@
                 "source": "SecurityWeek",
                 "published": "2026-12-01T10:59:57+00:00",
                 "url": "https://www.securityweek.com/critical-wordpress-wp-rocket-vulnerability-exploited-days-after-patching/"
-            },
-            {
-                "title": "CISA warns of hackers using AI tools to target federal agencies",
-                "source": "BleepingComputer",
-                "published": "2026-12-01T10:47:28+00:00",
-                "url": "https://www.bleepingcomputer.com/news/security/cisa-warns-of-hackers-using-ai-tools-to-target-federal-agencies/"
-            },
-            {
-                "title": "ARTEX AI Hacking Tool Used by Cybercriminals Can Be Hacked by Its Own Targets",
-                "source": "The Hacker News",
-                "published": "2026-12-01T10:23:27+00:00",
-                "url": "https://thehackernews.com/2026/12/artex-ai-hacking-tool-used-by.html"
             }
         ],
         "cves": [
-            {
-                "id": "CVE-2026-132165",
-                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-132165"
-            },
-            {
-                "id": "CVE-2026-136716",
-                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-136716"
-            },
             {
                 "id": "CVE-2026-129243",
                 "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-129243"
@@ -85,28 +149,36 @@
                 "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-120705"
             },
             {
+                "id": "CVE-2026-132165",
+                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-132165"
+            },
+            {
+                "id": "CVE-2026-136716",
+                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-136716"
+            },
+            {
                 "id": "CVE-2026-123903",
                 "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-123903"
+            },
+            {
+                "id": "CVE-2026-125812",
+                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-125812"
+            },
+            {
+                "id": "CVE-2026-138436",
+                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138436"
             },
             {
                 "id": "CVE-2026-136552",
                 "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-136552"
             },
             {
+                "id": "CVE-2026-138356",
+                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-138356"
+            },
+            {
                 "id": "CVE-2026-135789",
                 "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-135789"
-            },
-            {
-                "id": "CVE-2026-137721",
-                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-137721"
-            },
-            {
-                "id": "CVE-2026-129514",
-                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-129514"
-            },
-            {
-                "id": "CVE-2026-82313",
-                "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-82313"
             }
         ]
     }
