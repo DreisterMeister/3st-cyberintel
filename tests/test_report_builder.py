@@ -29,10 +29,7 @@ VALID_ANALYSIS = {
         "Recent vulnerabilities require attention.",
 
     "news_analysis":
-        "Security reports highlight ongoing risks.",
-
-    "recommendations":
-        "Review vendor advisories and apply patches."
+        "Security reports highlight ongoing risks."
 }
 
 
@@ -62,7 +59,7 @@ class TestReportBuilder(unittest.TestCase):
 
         data = dict(VALID_ANALYSIS)
 
-        del data["recommendations"]
+        del data["news_analysis"]
 
         with self.assertRaises(
             ReportValidationError
@@ -133,7 +130,7 @@ class TestReportBuilder(unittest.TestCase):
 
         data = dict(VALID_ANALYSIS)
 
-        data["recommendations"] = (
+        data["news_analysis"] = (
             "Visit https://example.invalid"
         )
 
@@ -288,7 +285,33 @@ class TestReportBuilder(unittest.TestCase):
             "EPSS: 13.98%",
             validated
         )
+    def test_ai_recommendation_field_rejected(self):
 
+        data = dict(VALID_ANALYSIS)
+
+        data["recommendations"] = (
+            "Apply security updates."
+        )
+
+        with self.assertRaises(
+            ReportValidationError
+        ):
+            parse_ai_response(
+                json.dumps(data)
+            )
+
+    def test_duplicate_json_field(self):
+
+        raw = (
+            '{"executive_summary": "Valid summary",'
+            '"executive_summary": "Duplicate summary",'
+            '"news_analysis": "Valid analysis"}'
+        )
+
+        with self.assertRaises(
+            ReportValidationError
+        ):
+            parse_ai_response(raw)
 
 if __name__ == "__main__":
     unittest.main()
