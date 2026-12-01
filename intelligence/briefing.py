@@ -7,18 +7,42 @@ import requests
 from pathlib import Path
 from datetime import datetime, timezone
 
-from validation import validate_briefing
 
-from report_builder import (
-    normalize_cve,
-    parse_ai_response,
-    build_report
-)
+if __package__:
 
-from input_sanitizer import (
-    sanitize_news_for_ai,
-    sanitize_cve_description
-)
+    from .validation import validate_briefing
+
+    from .report_builder import (
+        normalize_cve,
+        parse_ai_response,
+        build_report,
+        ReportValidationError
+    )
+
+    from .input_sanitizer import (
+        sanitize_news_for_ai,
+        sanitize_cve_description
+    )
+
+    from .fallback import build_fallback_report
+
+else:
+
+    from validation import validate_briefing
+
+    from report_builder import (
+        normalize_cve,
+        parse_ai_response,
+        build_report,
+        ReportValidationError
+    )
+
+    from input_sanitizer import (
+        sanitize_news_for_ai,
+        sanitize_cve_description
+    )
+
+    from fallback import build_fallback_report
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -35,6 +59,10 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s"
 )
+
+
+class AIUnavailableError(RuntimeError):
+    """Expected AI service or generation failure."""
 
 
 SYSTEM_PROMPT = """
@@ -149,23 +177,42 @@ def rank_cves(cves, metadata):
     )[:MAX_CVES]
 
 
-def generate_briefing(news, cves, metadata):
+def prepare_intelligence(news, cves, metadata):
 
-    api_key = os.getenv("OPENROUTER_API_KEY")
-
-    if not api_key:
-        raise RuntimeError(
-            "OpenRouter API key missing"
-        )
+    # Validate source data before attempting AI.
 
     if not isinstance(news, list):
-        raise RuntimeError("Invalid news dataset")
+
+        raise ValueError("Invalid news dataset")
 
     if not isinstance(cves, list):
-        raise RuntimeError("Invalid CVE dataset")
+
+        raise ValueError("Invalid CVE dataset")
 
     if not isinstance(metadata, dict):
-        raise RuntimeError("Invalid metadata")
+
+        raise ValueError("Invalid metadata")
+
+    if not isinstance(
+        metadata.get("sources", {}),
+        dict
+    ):
+
+        raise ValueError("Invalid source metadata")
+
+    if any(
+        not isinstance(item, dict)
+        for item in cves
+    ):
+
+        raise ValueError("Invalid CVE record")
+
+    if any(
+        not isinstance(item, dict)
+        for item in news
+    ):
+
+        raise ValueError("Invalid news record")
 
     ranked_cves = rank_cves(
         cves,
@@ -188,20 +235,12 @@ def generate_briefing(news, cves, metadata):
         }
 
         for article in news[:MAX_NEWS]
-
-        if isinstance(article, dict)
     ]
-
-    # SECURITY:
-    # Normalize external news before AI processing.
 
     sanitized_news = [
         sanitize_news_for_ai(article)
         for article in selected_news
     ]
-
-    # SECURITY:
-    # Normalize external vulnerability descriptions.
 
     descriptions = {
         cve["id"]: sanitize_cve_description(
@@ -219,6 +258,7 @@ def generate_briefing(news, cves, metadata):
         "news": sanitized_news,
 
         "priority_vulnerabilities": [
+
             {
                 "description": descriptions.get(
                     cve["id"], ""
@@ -240,6 +280,19 @@ def generate_briefing(news, cves, metadata):
         len(sanitized_news),
         len(ranked_cves)
     )
+
+    return ranked_cves, selected_news, context
+
+
+def request_ai_analysis(context):
+
+    api_key = os.getenv("OPENROUTER_API_KEY")
+
+    if not api_key:
+
+        raise AIUnavailableError(
+            "missing_api_key"
+        )
 
     payload = {
 
@@ -272,54 +325,102 @@ def generate_briefing(news, cves, metadata):
         "Requesting structured AI analysis"
     )
 
-    response = requests.post(
+    try:
 
-        API_URL,
+        response = requests.post(
 
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "HTTP-Referer": "https://intel.3st.ch",
-            "X-Title": "3ST CyberIntel"
-        },
+            API_URL,
 
-        json=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://intel.3st.ch",
+                "X-Title": "3ST CyberIntel"
+            },
 
-        timeout=(10, 180),
+            json=payload,
 
-        allow_redirects=False
-    )
+            timeout=(10, 180),
 
-    if response.status_code != 200:
-        raise RuntimeError(
-            f"Unexpected API status: "
-            f"{response.status_code}"
+            allow_redirects=False
         )
 
-    result = response.json()
+    except requests.RequestException as error:
+
+        raise AIUnavailableError(
+            "api_connection_failure"
+        ) from error
+
+    if response.status_code != 200:
+
+        raise AIUnavailableError(
+            f"api_http_{response.status_code}"
+        )
+
+    try:
+
+        result = response.json()
+
+    except ValueError as error:
+
+        raise AIUnavailableError(
+            "invalid_api_json"
+        ) from error
+
+    if not isinstance(result, dict):
+
+        raise AIUnavailableError(
+            "invalid_api_response"
+        )
 
     if result.get("error"):
+
+        raise AIUnavailableError(
+            "api_error_response"
+        )
+
+    usage = result.get("usage") or {}
+
+    if not isinstance(usage, dict):
+
+        raise AIUnavailableError(
+            "invalid_usage_metadata"
+        )
+
+    cost = usage.get("cost")
+
+    # Unexpected charges must not be hidden
+    # behind a successful fallback report.
+
+    if cost is not None and cost != 0:
+
         raise RuntimeError(
-            "OpenRouter returned an error"
+            "Unexpected API cost"
         )
 
     choices = result.get("choices")
 
     if not isinstance(choices, list) or not choices:
-        raise RuntimeError(
-            "OpenRouter returned no choices"
+
+        raise AIUnavailableError(
+            "missing_api_choices"
         )
 
     choice = choices[0]
 
+    if not isinstance(choice, dict):
+
+        raise AIUnavailableError(
+            "invalid_api_choice"
+        )
+
     finish_reason = choice.get("finish_reason")
 
-    usage = result.get("usage") or {}
-    cost = usage.get("cost")
+    model = result.get("model", "Unknown")
 
     logging.info(
         "AI model: %s",
-        result.get("model", "Unknown")
+        model
     )
 
     logging.info(
@@ -338,21 +439,20 @@ def generate_briefing(news, cves, metadata):
     )
 
     if finish_reason != "stop":
-        raise RuntimeError(
-            "AI response did not finish normally"
+
+        raise AIUnavailableError(
+            "incomplete_ai_response"
         )
 
-    if cost is not None and cost != 0:
-        raise RuntimeError(
-            "Unexpected API cost"
+    message = choice.get("message")
+
+    if not isinstance(message, dict):
+
+        raise AIUnavailableError(
+            "invalid_ai_message"
         )
 
-    raw_content = choice.get(
-        "message", {}
-    ).get("content")
-
-    # Layer 1:
-    # Validate the restricted AI response.
+    raw_content = message.get("content")
 
     analysis = parse_ai_response(
         raw_content
@@ -362,28 +462,118 @@ def generate_briefing(news, cves, metadata):
         "Structured AI analysis validated"
     )
 
-    # Layer 2:
-    # Generate authoritative metrics and actions.
+    return analysis, model, cost
 
-    content = build_report(
-        analysis,
-        ranked_cves
+
+def generate_briefing(
+    news,
+    cves,
+    metadata,
+    *,
+    allow_fallback=False
+):
+
+    # Source validation is deliberately
+    # outside the AI error handler.
+
+    ranked_cves, selected_news, context = (
+        prepare_intelligence(
+            news,
+            cves,
+            metadata
+        )
     )
 
-    logging.info(
-        "Deterministic CVE report generated"
-    )
+    ai_generated = True
+    generation_mode = "ai"
+    fallback_reason = None
+
+    try:
+
+        analysis, model, cost = (
+            request_ai_analysis(context)
+        )
+
+    except (
+        AIUnavailableError,
+        ReportValidationError
+    ) as error:
+
+        # The security laboratory uses strict mode.
+
+        if not allow_fallback:
+
+            raise
+
+        ai_generated = False
+        generation_mode = "fallback"
+
+        model = "Deterministic Python Engine"
+
+        # Do not claim zero cost when a failed
+        # API request has unknown billing data.
+
+        cost = None
+
+        if isinstance(error, ReportValidationError):
+
+            fallback_reason = (
+                "ai_output_validation_failed"
+            )
+
+        else:
+
+            fallback_reason = str(error)
+
+        logging.warning(
+            "AI analysis unavailable: %s",
+            fallback_reason
+        )
+
+    # Report construction is outside the
+    # exception handler to avoid masking bugs.
+
+    if generation_mode == "fallback":
+
+        content = build_fallback_report(
+            ranked_cves,
+            selected_news
+        )
+
+        logging.info(
+            "Deterministic fallback report generated"
+        )
+
+    else:
+
+        content = build_report(
+            analysis,
+            ranked_cves
+        )
+
+        logging.info(
+            "Deterministic CVE report generated"
+        )
 
     logging.info(
         "Rule-based recommendations generated"
     )
 
-    # Layer 3:
-    # Validate the complete publication.
+    # Both modes must pass final validation.
+    # An integrity failure remains fatal.
 
     content = validate_briefing(
         content,
         ranked_cves
+    )
+
+    logging.info(
+        "Final report validation passed"
+    )
+
+    logging.info(
+        "Generation mode: %s",
+        generation_mode.upper()
     )
 
     return {
@@ -392,11 +582,13 @@ def generate_briefing(news, cves, metadata):
             timezone.utc
         ).isoformat(),
 
-        "model": result.get(
-            "model", "Unknown"
-        ),
+        "model": model,
 
-        "ai_generated": True,
+        "ai_generated": ai_generated,
+
+        "generation_mode": generation_mode,
+
+        "fallback_reason": fallback_reason,
 
         "cost": cost,
 
@@ -409,6 +601,7 @@ def generate_briefing(news, cves, metadata):
             "news": selected_news,
 
             "cves": [
+
                 {
                     "id": cve["id"],
 
@@ -430,10 +623,14 @@ def main():
     cves = load_json("cves.json")
     metadata = load_json("metadata.json")
 
+    # Only the production entry point
+    # explicitly enables fallback.
+
     briefing = generate_briefing(
         news,
         cves,
-        metadata
+        metadata,
+        allow_fallback=True
     )
 
     path = DATA_DIR / "briefing.json"
