@@ -6,6 +6,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from collectors.news import collect_news
+from collectors.nvd import collect_cves
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -44,14 +45,27 @@ def main():
     logging.info("Starting 3ST CyberIntel")
 
     news = collect_news()
+    cves = collect_cves()
 
     save_json("news.json", news)
+    save_json("cves.json", cves)
 
     metadata = {
-        "last_update": datetime.now(timezone.utc).isoformat(),
+        "last_update": datetime.now(
+            timezone.utc
+        ).isoformat(),
+
         "test_mode": False,
         "version": "0.1.0",
-        "news_count": len(news)
+        "news_count": len(news),
+        "cve_count": len(cves),
+
+        "critical_count": sum(
+            cve["severity"] == "CRITICAL"
+            for cve in cves
+        ),
+
+        "cve_days_back": 7
     }
 
     save_json("metadata.json", metadata)
