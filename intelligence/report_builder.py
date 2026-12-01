@@ -172,7 +172,7 @@ def parse_ai_response(raw):
                 f"{field}: empty field"
             )
 
-        if len(value.split()) > 100:
+        if len(value.split()) > 150:
             raise ReportValidationError(
                 f"{field}: word limit exceeded"
             )
