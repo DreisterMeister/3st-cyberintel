@@ -47,10 +47,13 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python intelligence/briefing.py
 
+      
       - name: Save daily briefing
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git restore -- data/news.json data/cves.json data/metadata.json
 
           git add data/briefing.json
 
@@ -61,3 +64,4 @@ jobs:
             git pull --rebase origin main
             git push origin main
           fi
+
