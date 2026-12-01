@@ -16,8 +16,7 @@ class ReportValidationError(ValueError):
 
 AI_FIELDS = {
     "executive_summary",
-    "news_analysis",
-    "recommendations"
+    "news_analysis"
 }
 
 
@@ -64,6 +63,22 @@ FORBIDDEN_AI_PATTERNS = {
         r"\d+(?:[.,]\d+)?\s*%"
     )
 }
+
+
+def reject_duplicate_keys(pairs):
+
+    result = {}
+
+    for key, value in pairs:
+
+        if key in result:
+            raise ReportValidationError(
+                "Duplicate JSON field"
+            )
+
+        result[key] = value
+
+    return result
 
 
 def valid_number(value, minimum, maximum):
@@ -136,7 +151,10 @@ def parse_ai_response(raw):
 
     try:
 
-        data = json.loads(raw)
+        data = json.loads(
+            raw,
+            object_pairs_hook=reject_duplicate_keys
+        )
 
     except json.JSONDecodeError as error:
 
@@ -259,10 +277,6 @@ def build_report(analysis, cves):
         vulnerabilities = (
             "No priority vulnerabilities available."
         )
-
-    # SECURITY:
-    # Never publish AI-generated recommendations.
-    # Use deterministic Python logic instead.
 
     recommendations = generate_recommendations(
         normalized_cves
