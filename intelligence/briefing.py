@@ -190,7 +190,10 @@ Rules:
 - Do not include URLs, HTML or Markdown.
 - Do not include credentials or secrets.
 - Each field must contain a single paragraph.
-- Each field must contain at most one hundred words.
+- Keep each field concise, preferably between forty and eighty words.
+- Never exceed one hundred words per field.
+- Summarize only the most relevant information.
+- Do not repeat information across fields.
 - Do not add extra JSON fields.
 - Do not wrap JSON inside code fences.
 
