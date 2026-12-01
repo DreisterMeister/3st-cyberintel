@@ -1,12 +1,140 @@
 
 "use strict";
 
-let vulnerabilities = [];
-let news = [];
+const $ = id => document.getElementById(id);
 
-const $ = (id) => document.getElementById(id);
+const state = {
+    cves: [],
+    news: [],
+    metadata: {},
+    briefing: null,
+    view: "overview",
+    page: 1,
+    pageSize: 25,
+    search: "",
+    severity: "ALL",
+    sort: "newest"
+};
 
-// Load JSON data
+const titles = {
+    overview: "Threat Overview",
+    briefing: "AI Intelligence Briefing",
+    news: "Cybersecurity News",
+    cves: "CVE Explorer",
+    kev: "Known Exploited Vulnerabilities",
+    epss: "EPSS Ranking",
+    sources: "Intelligence Source Status"
+};
+
+// Safe DOM helpers
+
+function el(tag, text = "", className = "") {
+    const node = document.createElement(tag);
+    node.textContent = text;
+
+    if (className) {
+        node.className = className;
+    }
+
+    return node;
+}
+
+function link(text, url) {
+    try {
+        const parsed = new URL(url);
+
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+            throw new Error("Invalid URL");
+        }
+
+        const node = el("a", text);
+
+        node.href = parsed.href;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+
+        return node;
+
+    } catch {
+        return el("span", "Link unavailable");
+    }
+}
+
+function button(text, handler) {
+    const node = el("button", text, "action-button");
+
+    node.type = "button";
+    node.addEventListener("click", handler);
+
+    return node;
+}
+
+function panel(title) {
+    const node = el("section", "", "panel");
+    node.append(el("h3", title));
+
+    return node;
+}
+
+// Formatting
+
+function formatDate(value) {
+    if (!value) return "Unavailable";
+
+    let dateString = value;
+
+    if (/^\d{4}-\d{2}-\d{2}T/.test(value) &&
+        !/(Z|[+-]\d{2}:\d{2})$/.test(value)) {
+        dateString += "Z";
+    }
+
+    const date = new Date(dateString);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Unavailable";
+    }
+
+    return date.toLocaleString("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short"
+    });
+}
+
+function formatNumber(value) {
+    return value == null
+        ? "N/A"
+        : Number(value).toLocaleString("en-CH");
+}
+
+function formatEPSS(value) {
+    return value == null
+        ? "N/A"
+        : `${(value * 100).toFixed(2)}%`;
+}
+
+function cveURL(id) {
+    return `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(id)}`;
+}
+
+function severityBadge(cve) {
+    const allowed = [
+        "CRITICAL", "HIGH", "MEDIUM",
+        "LOW", "NONE", "UNKNOWN"
+    ];
+
+    const severity = allowed.includes(cve.severity)
+        ? cve.severity
+        : "UNKNOWN";
+
+    return el(
+        "span",
+        `${cve.cvss ?? "N/A"} | ${severity}`,
+        `severity severity-${severity.toLowerCase()}`
+    );
+}
+
+// Fetch data
+
 async function fetchJSON(path) {
     const response = await fetch(path, {
         cache: "no-cache"
@@ -19,224 +147,759 @@ async function fetchJSON(path) {
     return response.json();
 }
 
-// Create elements safely to prevent XSS
-function createElement(tag, text, className = "") {
-    const element = document.createElement(tag);
-    element.textContent = text;
-
-    if (className) {
-        element.className = className;
-    }
-
-    return element;
-}
-
-// Only allow HTTP(S) links
-function createLink(label, url) {
-    try {
-        const parsed = new URL(url);
-
-        if (!["https:", "http:"].includes(parsed.protocol)) {
-            throw new Error("Invalid protocol");
-        }
-
-        const link = createElement("a", label);
-
-        link.href = parsed.href;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-
-        return link;
-
-    } catch {
-        return createElement("span", "Link unavailable");
-    }
-}
-
-// Update dashboard statistics
-function updateStatistics() {
-    $("cve-count").textContent = vulnerabilities.length;
-
-    $("critical-count").textContent =
-        vulnerabilities.filter(
-            cve => cve.severity === "CRITICAL"
-        ).length;
-
-    $("kev-count").textContent =
-    vulnerabilities.some(cve => cve.kev === null)
-        ? "N/A"
-        : vulnerabilities.filter(
-            cve => cve.kev === true
-        ).length;
-
-    $("news-count").textContent = news.length;
-}
-
-// Render CVE Explorer
-function renderCVEs() {
-    const container = $("cve-list");
-    const search = $("cve-search").value.toLowerCase();
-    const severity = $("severity-filter").value;
-
-    container.replaceChildren();
-
-    const filtered = vulnerabilities.filter(cve => {
-        const searchable = [
-            cve.id,
-            cve.description,
-            cve.vendor,
-            cve.product
-        ].join(" ").toLowerCase();
-
-        const matchesSearch = searchable.includes(search);
-
-        const matchesSeverity =
-            severity === "ALL" ||
-            cve.severity === severity;
-
-        return matchesSearch && matchesSeverity;
-    });
-
-    if (filtered.length === 0) {
-        container.append(
-            createElement(
-                "p",
-                "No matching vulnerabilities found.",
-                "muted"
-            )
-        );
-        return;
-    }
-
-    for (const cve of filtered) {
-        const card = createElement(
-            "article", "", "intel-card"
-        );
-
-        const title = createElement("h3", "");
-
-        title.append(
-            createLink(
-                cve.id,
-                `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cve.id)}`
-            )
-        );
-
-        card.append(title);
-
-        const severityBadge = createElement(
-            "span",
-            `${cve.cvss ?? "N/A"} | ${cve.severity}`,
-            `severity severity-${cve.severity.toLowerCase()}`
-        );
-
-        card.append(severityBadge);
-
-        if (cve.kev === true) {
-            card.append(
-                createElement(
-                    "span",
-                    "KNOWN EXPLOITED",
-                    "kev-badge"
-                )
-            );
-        }
-
-        card.append(
-            createElement("p", cve.description)
-        );
-
-        const epss = cve.epss != null
-            ? `${(cve.epss * 100).toFixed(2)}%`
-            : "N/A";
-
-        card.append(
-            createElement(
-                "p",
-                `EPSS: ${epss} | Published: ${cve.published ?? "N/A"}`,
-                "muted"
-            )
-        );
-
-        container.append(card);
-    }
-}
-
-// Render cybersecurity news
-function renderNews() {
-    const container = $("news-list");
-    container.replaceChildren();
-
-    if (news.length === 0) {
-        container.append(
-            createElement(
-                "p",
-                "No news articles available.",
-                "muted"
-            )
-        );
-        return;
-    }
-
-    for (const article of news) {
-        const card = createElement(
-            "article", "", "intel-card"
-        );
-
-        card.append(
-            createElement(
-                "p",
-                `${article.source} | ${article.published}`,
-                "muted"
-            ),
-            createElement("h3", article.title),
-            createElement("p", article.summary ?? ""),
-            createLink("Read original article", article.url)
-        );
-
-        container.append(card);
-    }
-}
-
-// Initialize dashboard
 async function initialize() {
-    $("system-status").textContent = "Loading data...";
-
     try {
-        const [cveData, newsData, metadata] =
-            await Promise.all([
-                fetchJSON("data/cves.json"),
-                fetchJSON("data/news.json"),
-                fetchJSON("data/metadata.json")
-            ]);
+        const [cves, news, metadata] = await Promise.all([
+            fetchJSON("data/cves.json"),
+            fetchJSON("data/news.json"),
+            fetchJSON("data/metadata.json")
+        ]);
 
-        vulnerabilities = cveData;
-        news = newsData;
+        if (!Array.isArray(cves) || !Array.isArray(news)) {
+            throw new Error("Invalid intelligence data");
+        }
 
-        updateStatistics();
-        renderCVEs();
-        renderNews();
+        state.cves = cves;
+        state.news = news;
+        state.metadata = metadata;
+
+        try {
+            state.briefing = await fetchJSON(
+                "data/briefing.json"
+            );
+        } catch (error) {
+            console.warn("Briefing unavailable:", error);
+        }
 
         $("last-update").textContent =
-            metadata.last_update ?? "Unavailable";
+            formatDate(metadata.last_update);
+
+        const sourceFailure = Object.values(
+            metadata.sources ?? {}
+        ).some(value => value === false);
+
+        const updated = Date.parse(metadata.last_update);
+        const stale = !Number.isFinite(updated) ||
+            Date.now() - updated > 2 * 60 * 60 * 1000;
 
         $("system-status").textContent =
             metadata.test_mode
                 ? "● TEST MODE"
-                : "● Data loaded";
+                : stale
+                    ? "● Data may be stale"
+                    : sourceFailure
+                        ? "● Partial data"
+                        : "● Data loaded";
+
+        if (sourceFailure || stale) {
+            $("system-status").style.color = "#fb923c";
+        }
+
+        const requested = location.hash.slice(1);
+
+        navigate(
+            Object.hasOwn(titles, requested)
+                ? requested
+                : "overview"
+        );
 
     } catch (error) {
-        console.error("CyberIntel:", error);
+        console.error(error);
 
         $("system-status").textContent =
             "● Data unavailable";
 
-        $("system-status").style.color = "#fb923c";
+        $("system-status").style.color = "#f87171";
+
+        $("content").replaceChildren(
+            el("p", "Unable to load intelligence data.")
+        );
     }
 }
 
-// Search and filter events
-$("cve-search").addEventListener("input", renderCVEs);
-$("severity-filter").addEventListener("change", renderCVEs);
+// Navigation
+
+function navigate(view) {
+    if (!Object.hasOwn(titles, view)) {
+        view = "overview";
+    }
+
+    state.view = view;
+    state.page = 1;
+    state.search = "";
+    state.severity = "ALL";
+    state.sort = view === "epss" ? "epss" : "newest";
+
+    $("view-title").textContent = titles[view];
+
+    document.querySelectorAll("[data-view]").forEach(node => {
+        const active = node.dataset.view === view;
+
+        node.classList.toggle("active", active);
+
+        if (active) {
+            node.setAttribute("aria-current", "page");
+        } else {
+            node.removeAttribute("aria-current");
+        }
+    });
+
+    history.replaceState(null, "", `#${view}`);
+
+    render();
+    window.scrollTo(0, 0);
+}
+
+function render() {
+    const content = $("content");
+
+    content.replaceChildren();
+
+    switch (state.view) {
+        case "overview":
+            renderOverview(content);
+            break;
+
+        case "briefing":
+            renderBriefing(content);
+            break;
+
+        case "news":
+            renderNews(content);
+            break;
+
+        case "cves":
+        case "kev":
+        case "epss":
+            renderCVEView(content);
+            break;
+
+        case "sources":
+            renderSources(content);
+            break;
+    }
+}
+
+// Overview
+
+function statCard(title, value, className = "") {
+    const node = el(
+        "article", "", `stat-card ${className}`
+    );
+
+    node.append(
+        el("h3", title),
+        el("strong", formatNumber(value))
+    );
+
+    return node;
+}
+
+function priorityCVEs() {
+    return [...state.cves].sort((a, b) =>
+        Number(b.kev === true) - Number(a.kev === true) ||
+        (b.epss ?? -1) - (a.epss ?? -1) ||
+        (b.cvss ?? -1) - (a.cvss ?? -1)
+    );
+}
+
+function renderOverview(content) {
+    const critical = state.cves.filter(
+        cve => cve.severity === "CRITICAL"
+    ).length;
+
+    const stats = el("div", "", "stats-grid");
+
+    stats.append(
+        statCard("New CVEs (7 days)", state.cves.length),
+        statCard("Critical CVEs", critical, "critical"),
+        statCard(
+            "KEV Matches (7-day dataset)",
+            state.metadata.kev_count ?? null,
+            "exploited"
+        ),
+        statCard("News Articles", state.news.length, "blue")
+    );
+
+    content.append(stats);
+
+    const briefing = panel("Daily AI Intelligence Briefing");
+
+    briefing.append(
+        el(
+            "p",
+            state.briefing?.ai_generated
+                ? `Generated: ${formatDate(state.briefing.generated_at)}`
+                : "No AI briefing available yet.",
+            "muted"
+        ),
+        button("Read full briefing", () =>
+            navigate("briefing"))
+    );
+
+    content.append(briefing);
+
+    const grid = el("div", "", "dashboard-grid");
+    const distribution = panel("Vulnerability Distribution");
+
+    for (const severity of [
+        "CRITICAL", "HIGH", "MEDIUM",
+        "LOW", "NONE", "UNKNOWN"
+    ]) {
+        const count = state.cves.filter(
+            cve => cve.severity === severity
+        ).length;
+
+        const row = el("div", "", "distribution-row");
+        const bar = document.createElement("progress");
+
+        bar.max = Math.max(state.cves.length, 1);
+        bar.value = count;
+        bar.setAttribute("aria-label", severity);
+
+        row.append(
+            el("span", severity, "muted"),
+            bar,
+            el("span", formatNumber(count))
+        );
+
+        distribution.append(row);
+    }
+
+    const priorities = panel("Priority Vulnerabilities");
+
+    for (const cve of priorityCVEs().slice(0, 5)) {
+        const row = el("div", "", "source-row");
+
+        row.append(
+            link(cve.id, cveURL(cve.id)),
+            severityBadge(cve)
+        );
+
+        priorities.append(row);
+    }
+
+    priorities.append(
+        button("Open CVE Explorer", () => navigate("cves"))
+    );
+
+    grid.append(distribution, priorities);
+    content.append(grid);
+
+    const latest = panel("Latest Cybersecurity News");
+
+    for (const article of state.news.slice(0, 5)) {
+        const row = el("div", "", "source-row");
+
+        row.append(
+            link(article.title, article.url),
+            el("span", article.source, "muted")
+        );
+
+        latest.append(row);
+    }
+
+    latest.append(
+        button("View all news", () => navigate("news"))
+    );
+
+    content.append(latest);
+}
+
+// Pagination
+
+function paginate(items, size) {
+    const pages = Math.max(1, Math.ceil(items.length / size));
+
+    state.page = Math.min(
+        Math.max(state.page, 1),
+        pages
+    );
+
+    const start = (state.page - 1) * size;
+
+    return {
+        items: items.slice(start, start + size),
+        pages,
+        total: items.length,
+        start
+    };
+}
+
+function pagination(container, result, size, refresh) {
+    const nav = el("div", "", "pagination");
+
+    const previous = button("Previous", () => {
+        state.page--;
+        refresh();
+    });
+
+    const next = button("Next", () => {
+        state.page++;
+        refresh();
+    });
+
+    previous.disabled = state.page <= 1;
+    next.disabled = state.page >= result.pages;
+
+    nav.append(
+        previous,
+        el(
+            "span",
+            `Page ${state.page} of ${result.pages} | ` +
+            `${formatNumber(result.total)} results`
+        ),
+        next
+    );
+
+    container.append(nav);
+}
+
+// CVE Explorer
+
+function filteredCVEs() {
+    let items = [...state.cves];
+
+    if (state.view === "kev") {
+        items = items.filter(cve => cve.kev === true);
+    }
+
+    if (state.view === "epss") {
+        items = items.filter(cve => cve.epss != null);
+    }
+
+    const query = state.search.toLowerCase().trim();
+
+    items = items.filter(cve => {
+        const searchable = [
+            cve.id, cve.description, cve.vendor, cve.product
+        ].join(" ").toLowerCase();
+
+        return searchable.includes(query) &&
+            (
+                state.severity === "ALL" ||
+                cve.severity === state.severity
+            );
+    });
+
+    items.sort((a, b) => {
+        switch (state.sort) {
+            case "cvss":
+                return (b.cvss ?? -1) - (a.cvss ?? -1);
+
+            case "epss":
+                return (b.epss ?? -1) - (a.epss ?? -1);
+
+            case "priority":
+                return Number(b.kev === true) -
+                    Number(a.kev === true) ||
+                    (b.epss ?? -1) - (a.epss ?? -1) ||
+                    (b.cvss ?? -1) - (a.cvss ?? -1);
+
+            default:
+                return (b.published ?? "").localeCompare(
+                    a.published ?? ""
+                );
+        }
+    });
+
+    return items;
+}
+
+function selectControl(options, value, callback, label) {
+    const select = document.createElement("select");
+
+    select.setAttribute("aria-label", label);
+
+    for (const [key, text] of options) {
+        const option = el("option", text);
+
+        option.value = key;
+        select.append(option);
+    }
+
+    select.value = value;
+
+    select.addEventListener("change", () =>
+        callback(select.value));
+
+    return select;
+}
+
+function renderCVEView(content) {
+    content.append(
+        el(
+            "p",
+            "Scope: CVEs published during the last 7 days. " +
+            "KEV and EPSS views use this same dataset.",
+            "muted"
+        )
+    );
+
+    const filters = el("div", "", "filters");
+    const results = el("div");
+
+    const refresh = () => {
+        renderCVETable(results);
+    };
+
+    const search = document.createElement("input");
+
+    search.type = "search";
+    search.placeholder = "Search CVE, vendor, product...";
+    search.setAttribute("aria-label", "Search vulnerabilities");
+    search.value = state.search;
+
+    search.addEventListener("input", () => {
+        state.search = search.value;
+        state.page = 1;
+        refresh();
+    });
+
+    filters.append(
+        search,
+
+        selectControl(
+            [
+                ["ALL", "All Severities"],
+                ["CRITICAL", "Critical"],
+                ["HIGH", "High"],
+                ["MEDIUM", "Medium"],
+                ["LOW", "Low"],
+                ["NONE", "None"],
+                ["UNKNOWN", "Unknown"]
+            ],
+            state.severity,
+            value => {
+                state.severity = value;
+                state.page = 1;
+                refresh();
+            },
+            "Severity"
+        ),
+
+        selectControl(
+            [
+                ["newest", "Newest first"],
+                ["cvss", "Highest CVSS"],
+                ["epss", "Highest EPSS"],
+                ["priority", "Threat priority"]
+            ],
+            state.sort,
+            value => {
+                state.sort = value;
+                state.page = 1;
+                refresh();
+            },
+            "Sort vulnerabilities"
+        ),
+
+        selectControl(
+            [
+                ["25", "25 per page"],
+                ["50", "50 per page"],
+                ["100", "100 per page"]
+            ],
+            String(state.pageSize),
+            value => {
+                state.pageSize = Number(value);
+                state.page = 1;
+                refresh();
+            },
+            "Results per page"
+        )
+    );
+
+    content.append(filters, results);
+    refresh();
+}
+
+function renderCVETable(container) {
+    container.replaceChildren();
+
+    if (state.view === "kev" &&
+        state.metadata.sources?.kev !== true) {
+        container.append(
+            el("p", "KEV source unavailable.", "warning")
+        );
+        return;
+    }
+
+    if (state.view === "epss" &&
+        state.metadata.sources?.epss !== true) {
+        container.append(
+            el("p", "EPSS source unavailable.", "warning")
+        );
+        return;
+    }
+
+    const result = paginate(
+        filteredCVEs(),
+        state.pageSize
+    );
+
+    if (!result.total) {
+        container.append(
+            el("p", "No matching vulnerabilities.", "muted")
+        );
+
+        return;
+    }
+
+    const wrapper = el("div", "", "panel table-wrapper");
+    const table = document.createElement("table");
+    const head = document.createElement("thead");
+    const header = document.createElement("tr");
+    const body = document.createElement("tbody");
+
+    for (const title of [
+        "CVE ID", "Severity", "EPSS",
+        "KEV", "Published", "Details"
+    ]) {
+        const cell = el("th", title);
+        cell.scope = "col";
+        header.append(cell);
+    }
+
+    head.append(header);
+
+    for (const cve of result.items) {
+        const row = document.createElement("tr");
+
+        const id = document.createElement("td");
+        id.append(link(cve.id, cveURL(cve.id)));
+
+        const severity = document.createElement("td");
+        severity.append(severityBadge(cve));
+
+        const kev = document.createElement("td");
+
+        kev.append(
+            cve.kev === true
+                ? el("span", "KEV", "kev-badge")
+                : el("span", cve.kev === false
+                    ? "Not listed"
+                    : "Unknown", "muted")
+        );
+
+        const detailCell = document.createElement("td");
+        const details = document.createElement("details");
+
+        details.append(
+            el("summary", "Show details"),
+            el("p", cve.description ?? "Unavailable")
+        );
+
+        if (cve.vendor || cve.product) {
+            details.append(
+                el(
+                    "p",
+                    `${cve.vendor ?? ""} ${cve.product ?? ""}`,
+                    "muted"
+                )
+            );
+        }
+
+        if (cve.required_action) {
+            details.append(
+                el("p", `CISA action: ${cve.required_action}`)
+            );
+        }
+
+        detailCell.append(details);
+
+        row.append(
+            id,
+            severity,
+            el("td", formatEPSS(cve.epss)),
+            kev,
+            el("td", formatDate(cve.published)),
+            detailCell
+        );
+
+        body.append(row);
+    }
+
+    table.append(head, body);
+    wrapper.append(table);
+    container.append(wrapper);
+
+    pagination(container, result, state.pageSize, () => {
+        renderCVETable(container);
+        window.scrollTo(0, 0);
+    });
+}
+
+// News
+
+function renderNews(content) {
+    content.append(
+        el("p", "Latest collected cybersecurity headlines.", "muted")
+    );
+
+    const result = paginate(state.news, 12);
+    const grid = el("div", "", "news-grid");
+
+    for (const article of result.items) {
+        const card = el("article", "", "intel-card");
+
+        card.append(
+            el("p", article.source, "muted"),
+            el("h3", article.title),
+            el("p", formatDate(article.published), "muted"),
+            link("Read original article ↗", article.url)
+        );
+
+        grid.append(card);
+    }
+
+    content.append(grid);
+
+    if (!result.total) {
+        content.append(el("p", "No news available.", "muted"));
+    }
+
+    pagination(content, result, 12, () => {
+        render();
+        window.scrollTo(0, 0);
+    });
+}
+
+// AI Briefing
+
+function renderBriefing(content) {
+    const data = state.briefing;
+    const report = panel("Daily Intelligence Report");
+
+    if (!data?.ai_generated) {
+        report.append(el("p", "No briefing available yet."));
+        content.append(report);
+        return;
+    }
+
+    report.append(
+        el("p", `Generated: ${formatDate(data.generated_at)}`, "muted"),
+        el("p", `Model: ${data.model ?? "Unknown"}`, "muted"),
+        el(
+            "p",
+            data.cost === 0
+                ? "API cost: $0.00"
+                : `API cost: ${data.cost ?? "Unknown"}`,
+            "muted"
+        ),
+        el(
+            "p",
+            "AI-generated analysis. Verify all claims against original sources.",
+            "warning"
+        ),
+        el("div", data.content ?? "", "briefing-text")
+    );
+
+    content.append(report);
+
+    const sources = panel("Referenced Sources");
+
+    for (const article of data.sources?.news ?? []) {
+        const row = el("div", "", "source-row");
+
+        row.append(
+            link(article.title, article.url),
+            el("span", article.source, "muted")
+        );
+
+        sources.append(row);
+    }
+
+    for (const cve of data.sources?.cves ?? []) {
+        const row = el("div", "", "source-row");
+
+        row.append(link(cve.id, cveURL(cve.id)));
+        sources.append(row);
+    }
+
+    content.append(sources);
+}
+
+// Source status
+
+function renderSources(content) {
+    const status = panel("Latest Collection Status");
+
+    const sources = [
+        ["RSS News Collection", state.metadata.sources?.news],
+        ["NIST NVD", state.metadata.sources?.nvd],
+        ["CISA KEV", state.metadata.sources?.kev],
+        ["FIRST EPSS", state.metadata.sources?.epss]
+    ];
+
+    for (const [name, value] of sources) {
+        const row = el("div", "", "source-row");
+
+        row.append(
+            el("span", name),
+            el(
+                "span",
+                value === true
+                    ? "● Successful"
+                    : value === false
+                        ? "● Failed"
+                        : "● Unknown",
+                value === true
+                    ? "online"
+                    : value === false
+                        ? "offline"
+                        : "warning"
+            )
+        );
+
+        status.append(row);
+    }
+
+    status.append(
+        el(
+            "p",
+            `Last collection: ${formatDate(state.metadata.last_update)}`,
+            "muted"
+        ),
+        el(
+            "p",
+            "Status reflects the last published collection, not a live health check.",
+            "muted"
+        )
+    );
+
+    const ai = panel("AI Briefing Status");
+
+    ai.append(
+        el(
+            "p",
+            state.briefing?.ai_generated
+                ? "● Briefing available"
+                : "● No briefing available",
+            state.briefing?.ai_generated
+                ? "online"
+                : "warning"
+        ),
+        el(
+            "p",
+            `Last generation: ${formatDate(state.briefing?.generated_at)}`,
+            "muted"
+        ),
+        el("p", "AI generation runs separately once daily.", "muted")
+    );
+
+    content.append(status, ai);
+}
+
+// Event handlers
+
+document.querySelectorAll("[data-view]").forEach(node => {
+    node.addEventListener("click", () =>
+        navigate(node.dataset.view));
+});
+
+window.addEventListener("hashchange", () => {
+    navigate(location.hash.slice(1));
+});
 
 initialize();
