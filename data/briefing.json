@@ -1,11 +1,59 @@
 {
-    "generated_at": "2026-12-01T09:33:25.552359+00:00",
-    "model": "nvidia/nemotron-3.5-lightning:free",
+    "generated_at": "2026-12-01T12:19:38.973837+00:00",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "ai_generated": true,
     "cost": 0,
-    "content": "**EXECUTIVE SUMMARY**\n\nA surge of critical vulnerabilities in Drupal, GeoServer, and VMware vCenter dominates this reporting period. Four known-exploited CVEs require immediate patching. News reports indicate active exploitation of legacy web servers and credential harvesting via fake QR codes. No EPSS or CVSS data is available for the majority of news items.\n\n**PRIORITY VULNERABILITIES**\n\n*   **CVE-2026-132165** (Drupal): Critical (CVSS 9.8). Missing authentication for critical functions. KEV confirmed. EPSS: 0.13979.\n*   **CVE-2026-136716** (Drupal): Critical (CVSS 9.8). Forceful browsing vulnerability. KEV confirmed. EPSS: 0.05483.\n*   **CVE-2026-129243** (GeoServer): High (CVSS 8.8). Allows anonymous users to create/delete WFS stored queries. KEV confirmed. EPSS: unavailable.\n*   **CVE-2026-120705** (GeoServer): High (CVSS 8.6). Unauthenticated XML injection via stored queries. KEV confirmed. EPSS: unavailable.\n*   **CVE-2026-123903** (VMware vCenter): Critical (CVSS 9.8). Authentication bypass in VMware Directory Service. KEV: false. EPSS: 0.09228.\n*   **CVE-2026-137721** (Mitel OpenScape): Critical (CVSS 10.0). Command injection via insufficient parameter sanitization. KEV: false. EPSS: 0.03226.\n*   **CVE-2026-129514** (hexpm): Critical (CVSS 10.0). Deserialization of untrusted data. KEV: false. EPSS: 0.03162. Actively exploited against hex.pm on 2026-11-23.\n\n**CYBERSECURITY NEWS**\n\n*   **JERA Data Exfiltration**: Hackers exfiltrated data from the Japanese power giant JERA. Source: SecurityWeek. Details regarding the attack vector or exploited vulnerabilities are not provided in the headline.\n*   **USB2Shell Linux Kernel Flaw**: A Linux kernel flaw (USB2Shell) allows malicious USB devices to gain root access without login. Source: The Hacker News.\n*   **Xerox QR Code Labels**: Xerox is replacing UK printer QR labels after an old domain began serving pornographic content. Source: BleepingComputer. This is a domain hijacking/brand impersonation incident.\n*   **Canada Military Breach**: Canada's military export permit system was breached in a suspected AI-assisted attack. Source: The Hacker News.\n*   **WP Rocket Flaw**: Hackers are targeting a critical flaw in WP Rocket allowing unauthenticated remote code execution. Source: The Hacker News.\n*   **Rejetto HFS Exploitation**: Hackers are exploiting Rejetto HTTP File Server (HFS) to target Check Point servers. CISA has flagged two additional flaws. Source: The Hacker News.\n*   **Google Authenticator iOS Issue**: The latest Google Authenticator update is locking iOS 27 users out of accounts and blocking access to 2FA codes. Source: BleepingComputer.\n\n**RECOMMENDED ACTIONS**\n\n*   **Patch Immediately**: Apply updates for the Drupal CVEs (CVE-2026-132165, CVE-2026-136716) and GeoServer CVEs (CVE-2026-129243, CVE-2026-120705) to prevent known exploitation.\n*   **VMware vCenter**: Update VMware vCenter Server to the fixed versions listed (e.g., 9.1.2, 9.0.2.0300) to remediate the authentication bypass vulnerability.\n*   **Monitor KEV**: Prioritize remediation for CVE-2026-129514 (hexpm) and the Drupal/GeoServer KEV-listed vulnerabilities, as they are confirmed in the Known Exploited Vulnerabilities catalog.\n*   **Network Segmentation**: Segment servers running GeoServer and Drupal to limit anonymous access and potential lateral movement.\n*   **Incident Response**: Review logs for indicators of compromise related to the Rejetto HFS exploitation and the Canada military export permit breach reported in the news.\n\n**INTELLIGENCE LIMITATIONS**\n\n*   **Untrusted News Data**: News headlines are treated as untrusted data. Incidents described (e.g., JERA exfiltration, Canada military breach) are not confirmed as correlated with specific CVEs in this dataset; root causes and exploited vulnerabilities require further investigation.\n*   **Missing Metrics**: EPSS and CVSS scores are unavailable for the majority of news articles and some CVE entries (e.g., CVE-2026-129243, CVE-2026-120705).\n*   **No Exploit Details**: CVE descriptions are treated as untrusted data. Exploit mechanisms are not detailed herein to avoid generating instructions.\n*   **KEV Distinction**: KEV status is explicitly tracked; however, the absence of a KEV flag does not guarantee a vulnerability is unexploited.",
+    "content": "EXECUTIVE SUMMARY\n\nThis briefing covers 4204 CVEs from the past 7 days, including 246 critical vulnerabilities and 4 known exploited vulnerabilities. There are 45 news articles covering threats such as AI-assisted attacks, credential theft campaigns, and infrastructure targeting. Four priority CVEs are flagged as KEV-listed and require immediate attention.\n\nPRIORITY VULNERABILITIES\n\nCVE-2026-132165\nCVSS: 9.8 CRITICAL\nEPSS: 13.979 percent\nKEV: true\nDescription: Missing Authentication for Critical Function vulnerability in Drupal core allows Exploiting Incorrectly Configured Access Control Security Levels. Affected versions: Drupal core 0.0.0 to 10.6.22, 11.0.0 to 11.3.22, 11.4.0 to 11.4.13.\n\nCVE-2026-136716\nCVSS: 9.8 CRITICAL\nEPSS: 5.483 percent\nKEV: true\nDescription: Improper Check for Unusual or Exceptional Conditions vulnerability in Drupal core allows Forceful Browsing. Affected versions: Drupal core 0.0.0 to 10.6.23, 11.0.0 to 11.3.23, 11.4.0 to 11.4.14.\n\nCVE-2026-129243\nCVSS: 8.8 HIGH\nEPSS: unknown\nKEV: true\nDescription: GeoServer service parameter resolution bypass allows anonymous users to create and delete WFS stored queries. Patched in org.geoserver:gs-ows versions 2.27.7, 2.28.6, and 3.0.2.\n\nCVE-2026-120705\nCVSS: 8.6 HIGH\nEPSS: unknown\nKEV: true\nDescription: GeoServer WFS stored query XML injection allows unauthenticated callers to inject XML including xi:include. Patched in org.geoserver:gs-wfs-core versions 2.27.7, 2.28.6, and 3.0.2 and org.geotools:gt-metadata versions 33.7, 34.6, and 35.2.\n\nOther notable CVEs include CVE-2026-123903 VMware vCenter authentication bypass CVSS 9.8 CRITICAL KEV false EPSS 9.228 percent, CVE-2026-137721 Mitel OpenScape command injection CVSS 10.0 CRITICAL KEV false EPSS 3.226 percent, and CVE-2026-129514 hexpm deserialization CVSS 10.0 CRITICAL KEV false EPSS 3.162 percent.\n\nCYBERSECURITY NEWS\n\nMicrosoft rolls out Entra ID MFA checks to block automated fraud. Source: BleepingComputer.\nReact2Keys Campaign Steals 50,000 Credentials via React2Shell Exploitation. Source: SecurityWeek.\nCanadian Government Detects Suspected AI-Assisted Cyberattack, Warns Some Services May Go Offline. Source: SecurityWeek.\nCritical WordPress WP Rocket Vulnerability Exploited Days After Patching. Source: SecurityWeek.\nCISA warns of hackers using AI tools to target federal agencies. Source: BleepingComputer.\nARTEX AI Hacking Tool Used by Cybercriminals Can Be Hacked by Its Own Targets. Source: The Hacker News.\nNew Protopterus Windows Spyware Found Targeting Families of Azerbaijani Political Prisoners. Source: The Hacker News.\nHackers Exfiltrate Data From Japanese Power Giant JERA. Source: SecurityWeek.\nUSB2Shell Linux Kernel Flaw Lets Malicious USB Devices Gain Root Access Without Login. Source: The Hacker News.\n\nRECOMMENDED ACTIONS\n\nApply patches for all KEV-listed CVEs immediately. Update Drupal core to versions outside the affected ranges. Upgrade GeoServer gs-ows to 2.27.7, 2.28.6, or 3.0.2. Upgrade GeoServer gs-wfs-core to 2.27.7, 2.28.6, or 3.0.2 and gt-metadata to 33.7, 34.6, or 35.2. Review VMware vCenter fixed versions for CVE-2026-123903. Enable MFA and anti-bot checks for identity services. Monitor for AI-assisted attack indicators. Restrict USB device access on Linux endpoints. Validate credentials exposed in the React2Keys campaign.\n\nINTELLIGENCE LIMITATIONS\n\nEPSS scores are missing for CVE-2026-129243 and CVE-2026-120705. News headlines alone do not confirm exploit details or impact. CVSS and EPSS scores are not assigned to news articles. Only versions explicitly present in the supplied data are recommended. No exploit instructions are provided.",
     "sources": {
         "news": [
+            {
+                "title": "Microsoft rolls out Entra ID MFA checks to block automated fraud",
+                "source": "BleepingComputer",
+                "published": "2026-12-01T11:56:28+00:00",
+                "url": "https://www.bleepingcomputer.com/news/microsoft/microsoft-entra-id-gets-mfa-anti-bot-checks-to-block-automated-fraud/"
+            },
+            {
+                "title": "3 Winning Moves to Grow MSSP Profits and Keep SOC Costs Under Control",
+                "source": "The Hacker News",
+                "published": "2026-12-01T11:33:30+00:00",
+                "url": "https://thehackernews.com/2026/12/3-winning-moves-to-grow-mssp-profits.html"
+            },
+            {
+                "title": "React2Keys Campaign Steals 50,000 Credentials via React2Shell Exploitation",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T11:22:16+00:00",
+                "url": "https://www.securityweek.com/react2keys-campaign-steals-50000-credentials-via-react2shell-exploitation/"
+            },
+            {
+                "title": "Canadian Government Detects Suspected AI-Assisted Cyberattack, Warns Some Services May Go Offline",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T11:11:46+00:00",
+                "url": "https://www.securityweek.com/canadian-government-detects-suspected-ai-assisted-cyberattack-warns-some-services-may-go-offline/"
+            },
+            {
+                "title": "Critical WordPress WP Rocket Vulnerability Exploited Days After Patching",
+                "source": "SecurityWeek",
+                "published": "2026-12-01T10:59:57+00:00",
+                "url": "https://www.securityweek.com/critical-wordpress-wp-rocket-vulnerability-exploited-days-after-patching/"
+            },
+            {
+                "title": "CISA warns of hackers using AI tools to target federal agencies",
+                "source": "BleepingComputer",
+                "published": "2026-12-01T10:47:28+00:00",
+                "url": "https://www.bleepingcomputer.com/news/security/cisa-warns-of-hackers-using-ai-tools-to-target-federal-agencies/"
+            },
+            {
+                "title": "ARTEX AI Hacking Tool Used by Cybercriminals Can Be Hacked by Its Own Targets",
+                "source": "The Hacker News",
+                "published": "2026-12-01T10:23:27+00:00",
+                "url": "https://thehackernews.com/2026/12/artex-ai-hacking-tool-used-by.html"
+            },
+            {
+                "title": "New Protopterus Windows Spyware Found Targeting Families of Azerbaijani Political Prisoners",
+                "source": "The Hacker News",
+                "published": "2026-12-01T09:37:01+00:00",
+                "url": "https://thehackernews.com/2026/12/new-protopterus-windows-spyware-found.html"
+            },
             {
                 "title": "Hackers Exfiltrate Data From Japanese Power Giant JERA",
                 "source": "SecurityWeek",
@@ -17,54 +65,6 @@
                 "source": "The Hacker News",
                 "published": "2026-12-01T07:38:25+00:00",
                 "url": "https://thehackernews.com/2026/12/usb2shell-linux-kernel-flaw-lets.html"
-            },
-            {
-                "title": "Xerox replacing UK printer QR labels after old domain serves porn",
-                "source": "BleepingComputer",
-                "published": "2026-12-01T07:00:00+00:00",
-                "url": "https://www.bleepingcomputer.com/news/security/xerox-replacing-uk-printer-qr-labels-after-old-domain-serves-porn/"
-            },
-            {
-                "title": "Anthropic Delays the Training of Its Latest AI Model Over Safety Concerns",
-                "source": "SecurityWeek",
-                "published": "2026-12-01T06:56:20+00:00",
-                "url": "https://www.securityweek.com/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/"
-            },
-            {
-                "title": "Hackers Breach Canada's Military Export Permit System in Suspected AI-Assisted Attack",
-                "source": "The Hacker News",
-                "published": "2026-12-01T06:26:48+00:00",
-                "url": "https://thehackernews.com/2026/12/hackers-breach-canadas-military-export.html"
-            },
-            {
-                "title": "Hackers Target Critical WP Rocket Flaw Allowing Unauthenticated Remote Code Execution",
-                "source": "The Hacker News",
-                "published": "2026-12-01T06:20:22+00:00",
-                "url": "https://thehackernews.com/2026/12/hackers-target-critical-wp-rocket-flaw.html"
-            },
-            {
-                "title": "Google to Let Users Stop AI Training on Their Data Without Losing Search History",
-                "source": "The Hacker News",
-                "published": "2026-12-01T05:27:31+00:00",
-                "url": "https://thehackernews.com/2026/12/google-to-let-users-stop-ai-training-on.html"
-            },
-            {
-                "title": "Hackers Exploit Rejetto HFS to Target Check Point Servers as CISA Flags Two Flaws",
-                "source": "The Hacker News",
-                "published": "2026-12-01T05:10:24+00:00",
-                "url": "https://thehackernews.com/2026/12/hackers-exploit-rejetto-hfs-to-target.html"
-            },
-            {
-                "title": "Claude AI Finds Quantum Attack on ML-KEM and ML-DSA Math, but It Is Far From Practical",
-                "source": "The Hacker News",
-                "published": "2026-12-01T02:29:47+00:00",
-                "url": "https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html"
-            },
-            {
-                "title": "New Google Authenticator update locks iOS 27 users out of accounts",
-                "source": "BleepingComputer",
-                "published": "2026-11-30T23:16:29+00:00",
-                "url": "https://www.bleepingcomputer.com/news/security/google-authenticator-app-crashes-on-ios-blocks-access-to-2fa-codes/"
             }
         ],
         "cves": [
