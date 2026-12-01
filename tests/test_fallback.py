@@ -78,6 +78,16 @@ class TestFallback(unittest.TestCase):
 
     def setUp(self):
 
+        sleep_patch = patch(
+            "intelligence.api_retry.time.sleep"
+        )
+
+        sleep_patch.start()
+
+        self.addCleanup(
+            sleep_patch.stop
+        )
+
         # Synthetic API key. Never use real credentials.
 
         environment = patch.dict(
