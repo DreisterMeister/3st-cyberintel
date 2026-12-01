@@ -26,7 +26,10 @@ const titles = {
     sources: "Intelligence Source Status"
 };
 
-// Safe DOM helpers
+
+// ========================================
+// Safe DOM Helpers
+// ========================================
 
 function el(tag, text = "", className = "") {
     const node = document.createElement(tag);
@@ -71,20 +74,26 @@ function button(text, handler) {
 
 function panel(title) {
     const node = el("section", "", "panel");
+
     node.append(el("h3", title));
 
     return node;
 }
 
+
+// ========================================
 // Formatting
+// ========================================
 
 function formatDate(value) {
     if (!value) return "Unavailable";
 
     let dateString = value;
 
-    if (/^\d{4}-\d{2}-\d{2}T/.test(value) &&
-        !/(Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    if (
+        /^\d{4}-\d{2}-\d{2}T/.test(value) &&
+        !/(Z|[+-]\d{2}:\d{2})$/.test(value)
+    ) {
         dateString += "Z";
     }
 
@@ -118,8 +127,12 @@ function cveURL(id) {
 
 function severityBadge(cve) {
     const allowed = [
-        "CRITICAL", "HIGH", "MEDIUM",
-        "LOW", "NONE", "UNKNOWN"
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "NONE",
+        "UNKNOWN"
     ];
 
     const severity = allowed.includes(cve.severity)
@@ -133,7 +146,45 @@ function severityBadge(cve) {
     );
 }
 
-// Fetch data
+
+// ========================================
+// Sorting Helpers
+// ========================================
+
+function compareNewest(a, b) {
+    return (b.published ?? "").localeCompare(
+        a.published ?? ""
+    );
+}
+
+function compareEPSS(a, b) {
+    return (
+        (b.epss ?? -1) - (a.epss ?? -1) ||
+        (b.cvss ?? -1) - (a.cvss ?? -1) ||
+        String(a.id).localeCompare(String(b.id))
+    );
+}
+
+function compareCVSS(a, b) {
+    return (
+        (b.cvss ?? -1) - (a.cvss ?? -1) ||
+        (b.epss ?? -1) - (a.epss ?? -1) ||
+        compareNewest(a, b)
+    );
+}
+
+function comparePriority(a, b) {
+    return (
+        Number(b.kev === true) -
+        Number(a.kev === true) ||
+        compareEPSS(a, b)
+    );
+}
+
+
+// ========================================
+// Fetch Data
+// ========================================
 
 async function fetchJSON(path) {
     const response = await fetch(path, {
@@ -141,7 +192,9 @@ async function fetchJSON(path) {
     });
 
     if (!response.ok) {
-        throw new Error(`${path}: HTTP ${response.status}`);
+        throw new Error(
+            `${path}: HTTP ${response.status}`
+        );
     }
 
     return response.json();
@@ -149,14 +202,20 @@ async function fetchJSON(path) {
 
 async function initialize() {
     try {
-        const [cves, news, metadata] = await Promise.all([
-            fetchJSON("data/cves.json"),
-            fetchJSON("data/news.json"),
-            fetchJSON("data/metadata.json")
-        ]);
+        const [cves, news, metadata] =
+            await Promise.all([
+                fetchJSON("data/cves.json"),
+                fetchJSON("data/news.json"),
+                fetchJSON("data/metadata.json")
+            ]);
 
-        if (!Array.isArray(cves) || !Array.isArray(news)) {
-            throw new Error("Invalid intelligence data");
+        if (
+            !Array.isArray(cves) ||
+            !Array.isArray(news)
+        ) {
+            throw new Error(
+                "Invalid intelligence data"
+            );
         }
 
         state.cves = cves;
@@ -167,8 +226,12 @@ async function initialize() {
             state.briefing = await fetchJSON(
                 "data/briefing.json"
             );
+
         } catch (error) {
-            console.warn("Briefing unavailable:", error);
+            console.warn(
+                "Briefing unavailable:",
+                error
+            );
         }
 
         $("last-update").textContent =
@@ -178,9 +241,14 @@ async function initialize() {
             metadata.sources ?? {}
         ).some(value => value === false);
 
-        const updated = Date.parse(metadata.last_update);
-        const stale = !Number.isFinite(updated) ||
-            Date.now() - updated > 2 * 60 * 60 * 1000;
+        const updated = Date.parse(
+            metadata.last_update
+        );
+
+        const stale =
+            !Number.isFinite(updated) ||
+            Date.now() - updated >
+            2 * 60 * 60 * 1000;
 
         $("system-status").textContent =
             metadata.test_mode
@@ -192,10 +260,12 @@ async function initialize() {
                         : "● Data loaded";
 
         if (sourceFailure || stale) {
-            $("system-status").style.color = "#fb923c";
+            $("system-status").style.color =
+                "#fb923c";
         }
 
-        const requested = location.hash.slice(1);
+        const requested =
+            location.hash.slice(1);
 
         navigate(
             Object.hasOwn(titles, requested)
@@ -209,15 +279,22 @@ async function initialize() {
         $("system-status").textContent =
             "● Data unavailable";
 
-        $("system-status").style.color = "#f87171";
+        $("system-status").style.color =
+            "#f87171";
 
         $("content").replaceChildren(
-            el("p", "Unable to load intelligence data.")
+            el(
+                "p",
+                "Unable to load intelligence data."
+            )
         );
     }
 }
 
+
+// ========================================
 // Navigation
+// ========================================
 
 function navigate(view) {
     if (!Object.hasOwn(titles, view)) {
@@ -228,25 +305,47 @@ function navigate(view) {
     state.page = 1;
     state.search = "";
     state.severity = "ALL";
-    state.sort = view === "epss" ? "epss" : "newest";
 
-    $("view-title").textContent = titles[view];
+    state.sort =
+        view === "epss"
+            ? "epss"
+            : "newest";
 
-    document.querySelectorAll("[data-view]").forEach(node => {
-        const active = node.dataset.view === view;
+    $("view-title").textContent =
+        titles[view];
 
-        node.classList.toggle("active", active);
+    document.querySelectorAll(
+        "[data-view]"
+    ).forEach(node => {
+
+        const active =
+            node.dataset.view === view;
+
+        node.classList.toggle(
+            "active",
+            active
+        );
 
         if (active) {
-            node.setAttribute("aria-current", "page");
+            node.setAttribute(
+                "aria-current",
+                "page"
+            );
         } else {
-            node.removeAttribute("aria-current");
+            node.removeAttribute(
+                "aria-current"
+            );
         }
     });
 
-    history.replaceState(null, "", `#${view}`);
+    history.replaceState(
+        null,
+        "",
+        `#${view}`
+    );
 
     render();
+
     window.scrollTo(0, 0);
 }
 
@@ -256,6 +355,7 @@ function render() {
     content.replaceChildren();
 
     switch (state.view) {
+
         case "overview":
             renderOverview(content);
             break;
@@ -280,11 +380,20 @@ function render() {
     }
 }
 
-// Overview
 
-function statCard(title, value, className = "") {
+// ========================================
+// Overview
+// ========================================
+
+function statCard(
+    title,
+    value,
+    className = ""
+) {
     const node = el(
-        "article", "", `stat-card ${className}`
+        "article",
+        "",
+        `stat-card ${className}`
     );
 
     node.append(
@@ -296,10 +405,8 @@ function statCard(title, value, className = "") {
 }
 
 function priorityCVEs() {
-    return [...state.cves].sort((a, b) =>
-        Number(b.kev === true) - Number(a.kev === true) ||
-        (b.epss ?? -1) - (a.epss ?? -1) ||
-        (b.cvss ?? -1) - (a.cvss ?? -1)
+    return [...state.cves].sort(
+        comparePriority
     );
 }
 
@@ -308,54 +415,106 @@ function renderOverview(content) {
         cve => cve.severity === "CRITICAL"
     ).length;
 
-    const stats = el("div", "", "stats-grid");
+    const stats = el(
+        "div",
+        "",
+        "stats-grid"
+    );
 
     stats.append(
-        statCard("New CVEs (7 days)", state.cves.length),
-        statCard("Critical CVEs", critical, "critical"),
+
+        statCard(
+            "New CVEs (7 days)",
+            state.cves.length
+        ),
+
+        statCard(
+            "Critical CVEs",
+            critical,
+            "critical"
+        ),
+
         statCard(
             "KEV Matches (7-day dataset)",
             state.metadata.kev_count ?? null,
             "exploited"
         ),
-        statCard("News Articles", state.news.length, "blue")
+
+        statCard(
+            "News Articles",
+            state.news.length,
+            "blue"
+        )
     );
 
     content.append(stats);
 
-    const briefing = panel("Daily AI Intelligence Briefing");
+    const briefing = panel(
+        "Daily AI Intelligence Briefing"
+    );
 
     briefing.append(
         el(
             "p",
             state.briefing?.ai_generated
-                ? `Generated: ${formatDate(state.briefing.generated_at)}`
+                ? `Generated: ${formatDate(
+                    state.briefing.generated_at
+                )}`
                 : "No AI briefing available yet.",
             "muted"
         ),
-        button("Read full briefing", () =>
-            navigate("briefing"))
+
+        button(
+            "Read full briefing",
+            () => navigate("briefing")
+        )
     );
 
     content.append(briefing);
 
-    const grid = el("div", "", "dashboard-grid");
-    const distribution = panel("Vulnerability Distribution");
+    const grid = el(
+        "div",
+        "",
+        "dashboard-grid"
+    );
+
+    const distribution = panel(
+        "Vulnerability Distribution"
+    );
 
     for (const severity of [
-        "CRITICAL", "HIGH", "MEDIUM",
-        "LOW", "NONE", "UNKNOWN"
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "NONE",
+        "UNKNOWN"
     ]) {
+
         const count = state.cves.filter(
             cve => cve.severity === severity
         ).length;
 
-        const row = el("div", "", "distribution-row");
-        const bar = document.createElement("progress");
+        const row = el(
+            "div",
+            "",
+            "distribution-row"
+        );
 
-        bar.max = Math.max(state.cves.length, 1);
+        const bar =
+            document.createElement("progress");
+
+        bar.max = Math.max(
+            state.cves.length,
+            1
+        );
+
         bar.value = count;
-        bar.setAttribute("aria-label", severity);
+
+        bar.setAttribute(
+            "aria-label",
+            severity
+        );
 
         row.append(
             el("span", severity, "muted"),
@@ -366,13 +525,26 @@ function renderOverview(content) {
         distribution.append(row);
     }
 
-    const priorities = panel("Priority Vulnerabilities");
+    const priorities = panel(
+        "Priority Vulnerabilities"
+    );
 
-    for (const cve of priorityCVEs().slice(0, 5)) {
-        const row = el("div", "", "source-row");
+    for (
+        const cve of priorityCVEs().slice(0, 5)
+    ) {
+
+        const row = el(
+            "div",
+            "",
+            "source-row"
+        );
 
         row.append(
-            link(cve.id, cveURL(cve.id)),
+            link(
+                cve.id,
+                cveURL(cve.id)
+            ),
+
             severityBadge(cve)
         );
 
@@ -380,219 +552,364 @@ function renderOverview(content) {
     }
 
     priorities.append(
-        button("Open CVE Explorer", () => navigate("cves"))
+        button(
+            "Open CVE Explorer",
+            () => navigate("cves")
+        )
     );
 
-    grid.append(distribution, priorities);
+    grid.append(
+        distribution,
+        priorities
+    );
+
     content.append(grid);
 
-    const latest = panel("Latest Cybersecurity News");
+    const latest = panel(
+        "Latest Cybersecurity News"
+    );
 
-    for (const article of state.news.slice(0, 5)) {
-        const row = el("div", "", "source-row");
+    for (
+        const article of state.news.slice(0, 5)
+    ) {
+
+        const row = el(
+            "div",
+            "",
+            "source-row"
+        );
 
         row.append(
-            link(article.title, article.url),
-            el("span", article.source, "muted")
+            link(
+                article.title,
+                article.url
+            ),
+
+            el(
+                "span",
+                article.source,
+                "muted"
+            )
         );
 
         latest.append(row);
     }
 
     latest.append(
-        button("View all news", () => navigate("news"))
+        button(
+            "View all news",
+            () => navigate("news")
+        )
     );
 
     content.append(latest);
 }
 
+
+// ========================================
 // Pagination
+// ========================================
 
 function paginate(items, size) {
-    const pages = Math.max(1, Math.ceil(items.length / size));
+
+    const pages = Math.max(
+        1,
+        Math.ceil(items.length / size)
+    );
 
     state.page = Math.min(
         Math.max(state.page, 1),
         pages
     );
 
-    const start = (state.page - 1) * size;
+    const start =
+        (state.page - 1) * size;
 
     return {
-        items: items.slice(start, start + size),
+        items: items.slice(
+            start,
+            start + size
+        ),
         pages,
         total: items.length,
         start
     };
 }
 
-function pagination(container, result, size, refresh) {
-    const nav = el("div", "", "pagination");
+function pagination(
+    container,
+    result,
+    size,
+    refresh
+) {
 
-    const previous = button("Previous", () => {
-        state.page--;
-        refresh();
-    });
+    const nav = el(
+        "div",
+        "",
+        "pagination"
+    );
 
-    const next = button("Next", () => {
-        state.page++;
-        refresh();
-    });
+    const previous = button(
+        "Previous",
+        () => {
+            state.page--;
+            refresh();
+        }
+    );
 
-    previous.disabled = state.page <= 1;
-    next.disabled = state.page >= result.pages;
+    const next = button(
+        "Next",
+        () => {
+            state.page++;
+            refresh();
+        }
+    );
+
+    previous.disabled =
+        state.page <= 1;
+
+    next.disabled =
+        state.page >= result.pages;
 
     nav.append(
         previous,
+
         el(
             "span",
             `Page ${state.page} of ${result.pages} | ` +
             `${formatNumber(result.total)} results`
         ),
+
         next
     );
 
     container.append(nav);
 }
 
+
+// ========================================
 // CVE Explorer
+// ========================================
 
 function filteredCVEs() {
+
     let items = [...state.cves];
 
+    // Only known exploited vulnerabilities
     if (state.view === "kev") {
-        items = items.filter(cve => cve.kev === true);
+
+        items = items.filter(
+            cve => cve.kev === true
+        );
     }
 
+    // Only valid EPSS scores
     if (state.view === "epss") {
-        items = items.filter(cve => cve.epss != null);
+
+        items = items.filter(cve =>
+            typeof cve.epss === "number" &&
+            Number.isFinite(cve.epss) &&
+            cve.epss >= 0 &&
+            cve.epss <= 1
+        );
     }
 
-    const query = state.search.toLowerCase().trim();
+    const query =
+        state.search.toLowerCase().trim();
 
+    // Search and severity filter
     items = items.filter(cve => {
+
         const searchable = [
-            cve.id, cve.description, cve.vendor, cve.product
+            cve.id,
+            cve.description,
+            cve.vendor,
+            cve.product
         ].join(" ").toLowerCase();
 
-        return searchable.includes(query) &&
+        return (
+            searchable.includes(query) &&
             (
                 state.severity === "ALL" ||
                 cve.severity === state.severity
-            );
+            )
+        );
     });
 
-    items.sort((a, b) => {
-        switch (state.sort) {
-            case "cvss":
-                return (b.cvss ?? -1) - (a.cvss ?? -1);
+    // Always enforce descending EPSS ranking
+    if (state.view === "epss") {
 
-            case "epss":
-                return (b.epss ?? -1) - (a.epss ?? -1);
+        return items.sort(compareEPSS);
+    }
 
-            case "priority":
-                return Number(b.kev === true) -
-                    Number(a.kev === true) ||
-                    (b.epss ?? -1) - (a.epss ?? -1) ||
-                    (b.cvss ?? -1) - (a.cvss ?? -1);
+    // Normal CVE Explorer sorting
+    switch (state.sort) {
 
-            default:
-                return (b.published ?? "").localeCompare(
-                    a.published ?? ""
-                );
-        }
-    });
+        case "cvss":
+            return items.sort(compareCVSS);
 
-    return items;
+        case "epss":
+            return items.sort(compareEPSS);
+
+        case "priority":
+            return items.sort(comparePriority);
+
+        default:
+            return items.sort(compareNewest);
+    }
 }
 
-function selectControl(options, value, callback, label) {
-    const select = document.createElement("select");
+function selectControl(
+    options,
+    value,
+    callback,
+    label
+) {
 
-    select.setAttribute("aria-label", label);
+    const select =
+        document.createElement("select");
+
+    select.setAttribute(
+        "aria-label",
+        label
+    );
 
     for (const [key, text] of options) {
-        const option = el("option", text);
+
+        const option = el(
+            "option",
+            text
+        );
 
         option.value = key;
+
         select.append(option);
     }
 
     select.value = value;
 
-    select.addEventListener("change", () =>
-        callback(select.value));
+    select.addEventListener(
+        "change",
+        () => callback(select.value)
+    );
 
     return select;
 }
 
 function renderCVEView(content) {
+
+    const scope =
+        state.view === "epss"
+            ? "EPSS ranking: CVEs published during the last 7 days, sorted by highest exploitation probability."
+            : "Scope: CVEs published during the last 7 days. KEV and EPSS views use this same dataset.";
+
     content.append(
-        el(
-            "p",
-            "Scope: CVEs published during the last 7 days. " +
-            "KEV and EPSS views use this same dataset.",
-            "muted"
-        )
+        el("p", scope, "muted")
     );
 
-    const filters = el("div", "", "filters");
+    const filters = el(
+        "div",
+        "",
+        "filters"
+    );
+
     const results = el("div");
 
     const refresh = () => {
         renderCVETable(results);
     };
 
-    const search = document.createElement("input");
+    const search =
+        document.createElement("input");
 
     search.type = "search";
-    search.placeholder = "Search CVE, vendor, product...";
-    search.setAttribute("aria-label", "Search vulnerabilities");
+
+    search.placeholder =
+        "Search CVE, vendor, product...";
+
+    search.setAttribute(
+        "aria-label",
+        "Search vulnerabilities"
+    );
+
     search.value = state.search;
 
-    search.addEventListener("input", () => {
-        state.search = search.value;
-        state.page = 1;
-        refresh();
-    });
+    search.addEventListener(
+        "input",
+        () => {
 
-    filters.append(
-        search,
+            state.search = search.value;
+            state.page = 1;
 
-        selectControl(
-            [
-                ["ALL", "All Severities"],
-                ["CRITICAL", "Critical"],
-                ["HIGH", "High"],
-                ["MEDIUM", "Medium"],
-                ["LOW", "Low"],
-                ["NONE", "None"],
-                ["UNKNOWN", "Unknown"]
-            ],
-            state.severity,
-            value => {
-                state.severity = value;
-                state.page = 1;
-                refresh();
-            },
-            "Severity"
-        ),
+            refresh();
+        }
+    );
 
-        selectControl(
-            [
+    const severityOptions = [
+        ["ALL", "All Severities"],
+        ["CRITICAL", "Critical"],
+        ["HIGH", "High"],
+        ["MEDIUM", "Medium"],
+        ["LOW", "Low"],
+        ["NONE", "None"],
+        ["UNKNOWN", "Unknown"]
+    ];
+
+    // EPSS Ranking has a fixed sort order
+    const sortOptions =
+        state.view === "epss"
+            ? [
+                ["epss", "Highest EPSS"]
+            ]
+            : [
                 ["newest", "Newest first"],
                 ["cvss", "Highest CVSS"],
                 ["epss", "Highest EPSS"],
                 ["priority", "Threat priority"]
-            ],
-            state.sort,
+            ];
+
+    const sortControl = selectControl(
+        sortOptions,
+
+        state.view === "epss"
+            ? "epss"
+            : state.sort,
+
+        value => {
+
+            state.sort = value;
+            state.page = 1;
+
+            refresh();
+        },
+
+        "Sort vulnerabilities"
+    );
+
+    if (state.view === "epss") {
+        sortControl.disabled = true;
+    }
+
+    filters.append(
+
+        search,
+
+        selectControl(
+            severityOptions,
+            state.severity,
+
             value => {
-                state.sort = value;
+
+                state.severity = value;
                 state.page = 1;
+
                 refresh();
             },
-            "Sort vulnerabilities"
+
+            "Severity"
         ),
+
+        sortControl,
 
         selectControl(
             [
@@ -600,36 +917,69 @@ function renderCVEView(content) {
                 ["50", "50 per page"],
                 ["100", "100 per page"]
             ],
+
             String(state.pageSize),
+
             value => {
-                state.pageSize = Number(value);
+
+                state.pageSize =
+                    Number(value);
+
                 state.page = 1;
+
                 refresh();
             },
+
             "Results per page"
         )
     );
 
-    content.append(filters, results);
+    content.append(
+        filters,
+        results
+    );
+
     refresh();
 }
 
+
+// ========================================
+// CVE Table
+// ========================================
+
 function renderCVETable(container) {
+
     container.replaceChildren();
 
-    if (state.view === "kev" &&
-        state.metadata.sources?.kev !== true) {
+    if (
+        state.view === "kev" &&
+        state.metadata.sources?.kev !== true
+    ) {
+
         container.append(
-            el("p", "KEV source unavailable.", "warning")
+            el(
+                "p",
+                "KEV source unavailable.",
+                "warning"
+            )
         );
+
         return;
     }
 
-    if (state.view === "epss" &&
-        state.metadata.sources?.epss !== true) {
+    if (
+        state.view === "epss" &&
+        state.metadata.sources?.epss !== true
+    ) {
+
         container.append(
-            el("p", "EPSS source unavailable.", "warning")
+            el(
+                "p",
+                "EPSS source unavailable.",
+                "warning"
+            )
         );
+
         return;
     }
 
@@ -639,58 +989,121 @@ function renderCVETable(container) {
     );
 
     if (!result.total) {
+
         container.append(
-            el("p", "No matching vulnerabilities.", "muted")
+            el(
+                "p",
+                "No matching vulnerabilities.",
+                "muted"
+            )
         );
 
         return;
     }
 
-    const wrapper = el("div", "", "panel table-wrapper");
-    const table = document.createElement("table");
-    const head = document.createElement("thead");
-    const header = document.createElement("tr");
-    const body = document.createElement("tbody");
+    const wrapper = el(
+        "div",
+        "",
+        "panel table-wrapper"
+    );
+
+    const table =
+        document.createElement("table");
+
+    const head =
+        document.createElement("thead");
+
+    const header =
+        document.createElement("tr");
+
+    const body =
+        document.createElement("tbody");
 
     for (const title of [
-        "CVE ID", "Severity", "EPSS",
-        "KEV", "Published", "Details"
+        "CVE ID",
+        "Severity",
+        "EPSS",
+        "KEV",
+        "Published",
+        "Details"
     ]) {
+
         const cell = el("th", title);
+
         cell.scope = "col";
+
         header.append(cell);
     }
 
     head.append(header);
 
     for (const cve of result.items) {
-        const row = document.createElement("tr");
 
-        const id = document.createElement("td");
-        id.append(link(cve.id, cveURL(cve.id)));
+        const row =
+            document.createElement("tr");
 
-        const severity = document.createElement("td");
-        severity.append(severityBadge(cve));
+        const id =
+            document.createElement("td");
 
-        const kev = document.createElement("td");
-
-        kev.append(
-            cve.kev === true
-                ? el("span", "KEV", "kev-badge")
-                : el("span", cve.kev === false
-                    ? "Not listed"
-                    : "Unknown", "muted")
+        id.append(
+            link(
+                cve.id,
+                cveURL(cve.id)
+            )
         );
 
-        const detailCell = document.createElement("td");
-        const details = document.createElement("details");
+        const severity =
+            document.createElement("td");
+
+        severity.append(
+            severityBadge(cve)
+        );
+
+        const kev =
+            document.createElement("td");
+
+        kev.append(
+
+            cve.kev === true
+
+                ? el(
+                    "span",
+                    "KEV",
+                    "kev-badge"
+                )
+
+                : el(
+                    "span",
+
+                    cve.kev === false
+                        ? "Not listed"
+                        : "Unknown",
+
+                    "muted"
+                )
+        );
+
+        const detailCell =
+            document.createElement("td");
+
+        const details =
+            document.createElement("details");
 
         details.append(
-            el("summary", "Show details"),
-            el("p", cve.description ?? "Unavailable")
+
+            el(
+                "summary",
+                "Show details"
+            ),
+
+            el(
+                "p",
+                cve.description ?? "Unavailable"
+            )
         );
 
         if (cve.vendor || cve.product) {
+
             details.append(
                 el(
                     "p",
@@ -701,8 +1114,12 @@ function renderCVETable(container) {
         }
 
         if (cve.required_action) {
+
             details.append(
-                el("p", `CISA action: ${cve.required_action}`)
+                el(
+                    "p",
+                    `CISA action: ${cve.required_action}`
+                )
             );
         }
 
@@ -720,34 +1137,85 @@ function renderCVETable(container) {
         body.append(row);
     }
 
-    table.append(head, body);
-    wrapper.append(table);
-    container.append(wrapper);
-
-    pagination(container, result, state.pageSize, () => {
-        renderCVETable(container);
-        window.scrollTo(0, 0);
-    });
-}
-
-// News
-
-function renderNews(content) {
-    content.append(
-        el("p", "Latest collected cybersecurity headlines.", "muted")
+    table.append(
+        head,
+        body
     );
 
-    const result = paginate(state.news, 12);
-    const grid = el("div", "", "news-grid");
+    wrapper.append(table);
+
+    container.append(wrapper);
+
+    pagination(
+        container,
+        result,
+        state.pageSize,
+        () => {
+
+            renderCVETable(container);
+
+            window.scrollTo(0, 0);
+        }
+    );
+}
+
+
+// ========================================
+// Cybersecurity News
+// ========================================
+
+function renderNews(content) {
+
+    content.append(
+        el(
+            "p",
+            "Latest collected cybersecurity headlines.",
+            "muted"
+        )
+    );
+
+    const result = paginate(
+        state.news,
+        12
+    );
+
+    const grid = el(
+        "div",
+        "",
+        "news-grid"
+    );
 
     for (const article of result.items) {
-        const card = el("article", "", "intel-card");
+
+        const card = el(
+            "article",
+            "",
+            "intel-card"
+        );
 
         card.append(
-            el("p", article.source, "muted"),
-            el("h3", article.title),
-            el("p", formatDate(article.published), "muted"),
-            link("Read original article ↗", article.url)
+
+            el(
+                "p",
+                article.source,
+                "muted"
+            ),
+
+            el(
+                "h3",
+                article.title
+            ),
+
+            el(
+                "p",
+                formatDate(article.published),
+                "muted"
+            ),
+
+            link(
+                "Read original article ↗",
+                article.url
+            )
         );
 
         grid.append(card);
@@ -756,94 +1224,204 @@ function renderNews(content) {
     content.append(grid);
 
     if (!result.total) {
-        content.append(el("p", "No news available.", "muted"));
+
+        content.append(
+            el(
+                "p",
+                "No news available.",
+                "muted"
+            )
+        );
     }
 
-    pagination(content, result, 12, () => {
-        render();
-        window.scrollTo(0, 0);
-    });
+    pagination(
+        content,
+        result,
+        12,
+        () => {
+
+            render();
+
+            window.scrollTo(0, 0);
+        }
+    );
 }
 
-// AI Briefing
+
+// ========================================
+// AI Intelligence Briefing
+// ========================================
 
 function renderBriefing(content) {
+
     const data = state.briefing;
-    const report = panel("Daily Intelligence Report");
+
+    const report = panel(
+        "Daily Intelligence Report"
+    );
 
     if (!data?.ai_generated) {
-        report.append(el("p", "No briefing available yet."));
+
+        report.append(
+            el(
+                "p",
+                "No briefing available yet."
+            )
+        );
+
         content.append(report);
+
         return;
     }
 
     report.append(
-        el("p", `Generated: ${formatDate(data.generated_at)}`, "muted"),
-        el("p", `Model: ${data.model ?? "Unknown"}`, "muted"),
+
         el(
             "p",
+            `Generated: ${formatDate(data.generated_at)}`,
+            "muted"
+        ),
+
+        el(
+            "p",
+            `Model: ${data.model ?? "Unknown"}`,
+            "muted"
+        ),
+
+        el(
+            "p",
+
             data.cost === 0
                 ? "API cost: $0.00"
                 : `API cost: ${data.cost ?? "Unknown"}`,
+
             "muted"
         ),
+
         el(
             "p",
             "AI-generated analysis. Verify all claims against original sources.",
             "warning"
         ),
-        el("div", data.content ?? "", "briefing-text")
+
+        el(
+            "div",
+            data.content ?? "",
+            "briefing-text"
+        )
     );
 
     content.append(report);
 
-    const sources = panel("Referenced Sources");
+    const sources = panel(
+        "Referenced Sources"
+    );
 
-    for (const article of data.sources?.news ?? []) {
-        const row = el("div", "", "source-row");
+    for (
+        const article of data.sources?.news ?? []
+    ) {
+
+        const row = el(
+            "div",
+            "",
+            "source-row"
+        );
 
         row.append(
-            link(article.title, article.url),
-            el("span", article.source, "muted")
+
+            link(
+                article.title,
+                article.url
+            ),
+
+            el(
+                "span",
+                article.source,
+                "muted"
+            )
         );
 
         sources.append(row);
     }
 
-    for (const cve of data.sources?.cves ?? []) {
-        const row = el("div", "", "source-row");
+    for (
+        const cve of data.sources?.cves ?? []
+    ) {
 
-        row.append(link(cve.id, cveURL(cve.id)));
+        const row = el(
+            "div",
+            "",
+            "source-row"
+        );
+
+        row.append(
+            link(
+                cve.id,
+                cveURL(cve.id)
+            )
+        );
+
         sources.append(row);
     }
 
     content.append(sources);
 }
 
-// Source status
+
+// ========================================
+// Intelligence Source Status
+// ========================================
 
 function renderSources(content) {
-    const status = panel("Latest Collection Status");
+
+    const status = panel(
+        "Latest Collection Status"
+    );
 
     const sources = [
-        ["RSS News Collection", state.metadata.sources?.news],
-        ["NIST NVD", state.metadata.sources?.nvd],
-        ["CISA KEV", state.metadata.sources?.kev],
-        ["FIRST EPSS", state.metadata.sources?.epss]
+
+        [
+            "RSS News Collection",
+            state.metadata.sources?.news
+        ],
+
+        [
+            "NIST NVD",
+            state.metadata.sources?.nvd
+        ],
+
+        [
+            "CISA KEV",
+            state.metadata.sources?.kev
+        ],
+
+        [
+            "FIRST EPSS",
+            state.metadata.sources?.epss
+        ]
     ];
 
     for (const [name, value] of sources) {
-        const row = el("div", "", "source-row");
+
+        const row = el(
+            "div",
+            "",
+            "source-row"
+        );
 
         row.append(
+
             el("span", name),
+
             el(
                 "span",
+
                 value === true
                     ? "● Successful"
                     : value === false
                         ? "● Failed"
                         : "● Unknown",
+
                 value === true
                     ? "online"
                     : value === false
@@ -856,11 +1434,15 @@ function renderSources(content) {
     }
 
     status.append(
+
         el(
             "p",
-            `Last collection: ${formatDate(state.metadata.last_update)}`,
+            `Last collection: ${formatDate(
+                state.metadata.last_update
+            )}`,
             "muted"
         ),
+
         el(
             "p",
             "Status reflects the last published collection, not a live health check.",
@@ -868,38 +1450,70 @@ function renderSources(content) {
         )
     );
 
-    const ai = panel("AI Briefing Status");
+    const ai = panel(
+        "AI Briefing Status"
+    );
 
     ai.append(
+
         el(
             "p",
+
             state.briefing?.ai_generated
                 ? "● Briefing available"
                 : "● No briefing available",
+
             state.briefing?.ai_generated
                 ? "online"
                 : "warning"
         ),
+
         el(
             "p",
-            `Last generation: ${formatDate(state.briefing?.generated_at)}`,
+            `Last generation: ${formatDate(
+                state.briefing?.generated_at
+            )}`,
             "muted"
         ),
-        el("p", "AI generation runs separately once daily.", "muted")
+
+        el(
+            "p",
+            "AI generation runs separately once daily.",
+            "muted"
+        )
     );
 
-    content.append(status, ai);
+    content.append(
+        status,
+        ai
+    );
 }
 
-// Event handlers
 
-document.querySelectorAll("[data-view]").forEach(node => {
-    node.addEventListener("click", () =>
-        navigate(node.dataset.view));
+// ========================================
+// Event Handlers
+// ========================================
+
+document.querySelectorAll(
+    "[data-view]"
+).forEach(node => {
+
+    node.addEventListener(
+        "click",
+        () => navigate(node.dataset.view)
+    );
 });
 
-window.addEventListener("hashchange", () => {
-    navigate(location.hash.slice(1));
-});
+window.addEventListener(
+    "hashchange",
+    () => {
+        navigate(location.hash.slice(1));
+    }
+);
+
+
+// ========================================
+// Application Initialization
+// ========================================
 
 initialize();
