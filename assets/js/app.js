@@ -422,7 +422,6 @@ function renderOverview(content) {
     );
 
     stats.append(
-
         statCard(
             "New CVEs (7 days)",
             state.cves.length
@@ -453,22 +452,41 @@ function renderOverview(content) {
         "Daily AI Intelligence Briefing"
     );
 
+    const mode = briefingMode(state.briefing);
+
     briefing.append(
+        briefingBadge(mode),
+
         el(
             "p",
-            state.briefing?.ai_generated
+            mode !== "unavailable"
                 ? `Generated: ${formatDate(
                     state.briefing.generated_at
                 )}`
-                : "No AI briefing available yet.",
+                : "No briefing available yet.",
             "muted"
-        ),
-
-        button(
-            "Read full briefing",
-            () => navigate("briefing")
         )
     );
+
+    if (mode === "fallback") {
+        briefing.append(
+            el(
+                "p",
+                "AI analysis unavailable for this report. Source data and rule-based recommendations remain available.",
+                "warning"
+            )
+        );
+    }
+
+    const readBriefing = button(
+        "Read full briefing",
+        () => navigate("briefing")
+    );
+
+    readBriefing.disabled =
+        mode === "unavailable";
+
+    briefing.append(readBriefing);
 
     content.append(briefing);
 
@@ -490,7 +508,6 @@ function renderOverview(content) {
         "NONE",
         "UNKNOWN"
     ]) {
-
         const count = state.cves.filter(
             cve => cve.severity === severity
         ).length;
@@ -532,7 +549,6 @@ function renderOverview(content) {
     for (
         const cve of priorityCVEs().slice(0, 5)
     ) {
-
         const row = el(
             "div",
             "",
@@ -572,7 +588,6 @@ function renderOverview(content) {
     for (
         const article of state.news.slice(0, 5)
     ) {
-
         const row = el(
             "div",
             "",
@@ -611,7 +626,6 @@ function renderOverview(content) {
 // ========================================
 
 function paginate(items, size) {
-
     const pages = Math.max(
         1,
         Math.ceil(items.length / size)
@@ -642,7 +656,6 @@ function pagination(
     size,
     refresh
 ) {
-
     const nav = el(
         "div",
         "",
@@ -692,12 +705,10 @@ function pagination(
 // ========================================
 
 function filteredCVEs() {
-
     let items = [...state.cves];
 
     // Only known exploited vulnerabilities
     if (state.view === "kev") {
-
         items = items.filter(
             cve => cve.kev === true
         );
@@ -705,7 +716,6 @@ function filteredCVEs() {
 
     // Only valid EPSS scores
     if (state.view === "epss") {
-
         items = items.filter(cve =>
             typeof cve.epss === "number" &&
             Number.isFinite(cve.epss) &&
@@ -738,7 +748,6 @@ function filteredCVEs() {
 
     // Always enforce descending EPSS ranking
     if (state.view === "epss") {
-
         return items.sort(compareEPSS);
     }
 
@@ -765,7 +774,6 @@ function selectControl(
     callback,
     label
 ) {
-
     const select =
         document.createElement("select");
 
@@ -775,7 +783,6 @@ function selectControl(
     );
 
     for (const [key, text] of options) {
-
         const option = el(
             "option",
             text
@@ -797,7 +804,6 @@ function selectControl(
 }
 
 function renderCVEView(content) {
-
     const scope =
         state.view === "epss"
             ? "EPSS ranking: CVEs published during the last 7 days, sorted by highest exploitation probability."
@@ -837,7 +843,6 @@ function renderCVEView(content) {
     search.addEventListener(
         "input",
         () => {
-
             state.search = search.value;
             state.page = 1;
 
@@ -876,7 +881,6 @@ function renderCVEView(content) {
             : state.sort,
 
         value => {
-
             state.sort = value;
             state.page = 1;
 
@@ -891,7 +895,6 @@ function renderCVEView(content) {
     }
 
     filters.append(
-
         search,
 
         selectControl(
@@ -899,7 +902,6 @@ function renderCVEView(content) {
             state.severity,
 
             value => {
-
                 state.severity = value;
                 state.page = 1;
 
@@ -921,7 +923,6 @@ function renderCVEView(content) {
             String(state.pageSize),
 
             value => {
-
                 state.pageSize =
                     Number(value);
 
@@ -948,14 +949,12 @@ function renderCVEView(content) {
 // ========================================
 
 function renderCVETable(container) {
-
     container.replaceChildren();
 
     if (
         state.view === "kev" &&
         state.metadata.sources?.kev !== true
     ) {
-
         container.append(
             el(
                 "p",
@@ -971,7 +970,6 @@ function renderCVETable(container) {
         state.view === "epss" &&
         state.metadata.sources?.epss !== true
     ) {
-
         container.append(
             el(
                 "p",
@@ -989,7 +987,6 @@ function renderCVETable(container) {
     );
 
     if (!result.total) {
-
         container.append(
             el(
                 "p",
@@ -1027,7 +1024,6 @@ function renderCVETable(container) {
         "Published",
         "Details"
     ]) {
-
         const cell = el("th", title);
 
         cell.scope = "col";
@@ -1038,7 +1034,6 @@ function renderCVETable(container) {
     head.append(header);
 
     for (const cve of result.items) {
-
         const row =
             document.createElement("tr");
 
@@ -1063,7 +1058,6 @@ function renderCVETable(container) {
             document.createElement("td");
 
         kev.append(
-
             cve.kev === true
 
                 ? el(
@@ -1090,7 +1084,6 @@ function renderCVETable(container) {
             document.createElement("details");
 
         details.append(
-
             el(
                 "summary",
                 "Show details"
@@ -1103,7 +1096,6 @@ function renderCVETable(container) {
         );
 
         if (cve.vendor || cve.product) {
-
             details.append(
                 el(
                     "p",
@@ -1114,7 +1106,6 @@ function renderCVETable(container) {
         }
 
         if (cve.required_action) {
-
             details.append(
                 el(
                     "p",
@@ -1151,7 +1142,6 @@ function renderCVETable(container) {
         result,
         state.pageSize,
         () => {
-
             renderCVETable(container);
 
             window.scrollTo(0, 0);
@@ -1165,7 +1155,6 @@ function renderCVETable(container) {
 // ========================================
 
 function renderNews(content) {
-
     content.append(
         el(
             "p",
@@ -1186,7 +1175,6 @@ function renderNews(content) {
     );
 
     for (const article of result.items) {
-
         const card = el(
             "article",
             "",
@@ -1194,7 +1182,6 @@ function renderNews(content) {
         );
 
         card.append(
-
             el(
                 "p",
                 article.source,
@@ -1224,7 +1211,6 @@ function renderNews(content) {
     content.append(grid);
 
     if (!result.total) {
-
         content.append(
             el(
                 "p",
@@ -1239,7 +1225,6 @@ function renderNews(content) {
         result,
         12,
         () => {
-
             render();
 
             window.scrollTo(0, 0);
@@ -1252,16 +1237,79 @@ function renderNews(content) {
 // AI Intelligence Briefing
 // ========================================
 
-function renderBriefing(content) {
+// Determine the generation mode of the
+// last published intelligence report.
 
+function briefingMode(data) {
+    if (
+        !data ||
+        typeof data.content !== "string" ||
+        !data.content.trim()
+    ) {
+        return "unavailable";
+    }
+
+    if (
+        data.generation_mode === "fallback" &&
+        data.ai_generated === false
+    ) {
+        return "fallback";
+    }
+
+    // Support older AI reports without
+    // the generation_mode property.
+
+    if (
+        (
+            data.generation_mode === "ai" ||
+            data.generation_mode == null
+        ) &&
+        data.ai_generated === true
+    ) {
+        return "ai";
+    }
+
+    return "unavailable";
+}
+
+function briefingBadge(mode) {
+    const labels = {
+        ai: "AI Mode",
+        fallback: "Fallback Mode",
+        unavailable: "Briefing unavailable"
+    };
+
+    return el(
+        "span",
+        labels[mode],
+        `briefing-mode briefing-mode-${mode}`
+    );
+}
+
+function formatBriefingCost(cost) {
+    return (
+        typeof cost === "number" &&
+        Number.isFinite(cost) &&
+        cost >= 0
+    )
+        ? `$${cost === 0 ? "0.00" : String(cost)}`
+        : "Unknown";
+}
+
+function renderBriefing(content) {
     const data = state.briefing;
 
     const report = panel(
         "Daily Intelligence Report"
     );
 
-    if (!data?.ai_generated) {
+    const mode = briefingMode(data);
 
+    report.append(
+        briefingBadge(mode)
+    );
+
+    if (mode === "unavailable") {
         report.append(
             el(
                 "p",
@@ -1275,7 +1323,6 @@ function renderBriefing(content) {
     }
 
     report.append(
-
         el(
             "p",
             `Generated: ${formatDate(data.generated_at)}`,
@@ -1290,17 +1337,15 @@ function renderBriefing(content) {
 
         el(
             "p",
-
-            data.cost === 0
-                ? "API cost: $0.00"
-                : `API cost: ${data.cost ?? "Unknown"}`,
-
+            `API cost: ${formatBriefingCost(data.cost)}`,
             "muted"
         ),
 
         el(
             "p",
-            "AI-generated analysis. Verify all claims against original sources.",
+            mode === "fallback"
+                ? "AI analysis was unavailable for this report. Generated using source data and deterministic application rules. Verify information against original sources."
+                : "AI-generated analysis. Verify all claims against original sources.",
             "warning"
         ),
 
@@ -1320,7 +1365,6 @@ function renderBriefing(content) {
     for (
         const article of data.sources?.news ?? []
     ) {
-
         const row = el(
             "div",
             "",
@@ -1328,7 +1372,6 @@ function renderBriefing(content) {
         );
 
         row.append(
-
             link(
                 article.title,
                 article.url
@@ -1347,7 +1390,6 @@ function renderBriefing(content) {
     for (
         const cve of data.sources?.cves ?? []
     ) {
-
         const row = el(
             "div",
             "",
@@ -1373,13 +1415,11 @@ function renderBriefing(content) {
 // ========================================
 
 function renderSources(content) {
-
     const status = panel(
         "Latest Collection Status"
     );
 
     const sources = [
-
         [
             "RSS News Collection",
             state.metadata.sources?.news
@@ -1402,7 +1442,6 @@ function renderSources(content) {
     ];
 
     for (const [name, value] of sources) {
-
         const row = el(
             "div",
             "",
@@ -1410,7 +1449,6 @@ function renderSources(content) {
         );
 
         row.append(
-
             el("span", name),
 
             el(
@@ -1434,7 +1472,6 @@ function renderSources(content) {
     }
 
     status.append(
-
         el(
             "p",
             `Last collection: ${formatDate(
@@ -1454,19 +1491,12 @@ function renderSources(content) {
         "AI Briefing Status"
     );
 
+    const mode = briefingMode(
+        state.briefing
+    );
+
     ai.append(
-
-        el(
-            "p",
-
-            state.briefing?.ai_generated
-                ? "● Briefing available"
-                : "● No briefing available",
-
-            state.briefing?.ai_generated
-                ? "online"
-                : "warning"
-        ),
+        briefingBadge(mode),
 
         el(
             "p",
@@ -1478,7 +1508,17 @@ function renderSources(content) {
 
         el(
             "p",
-            "AI generation runs separately once daily.",
+            mode === "fallback"
+                ? "The last published briefing used the deterministic fallback."
+                : mode === "ai"
+                    ? "The last published briefing contains AI-generated analysis."
+                    : "No valid briefing is available.",
+            "muted"
+        ),
+
+        el(
+            "p",
+            "AI generation runs separately once daily. This status is not a live API health check.",
             "muted"
         )
     );
