@@ -201,3 +201,62 @@ footer {
         gap: 12px;
     }
 }
+
+.intel-card h3 {
+    margin-top: 0;
+    margin-bottom: 12px;
+}
+
+.severity,
+.kev-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    margin: 4px 8px 4px 0;
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.severity-critical {
+    background: #450a0a;
+    color: #f87171;
+}
+
+.severity-high {
+    background: #431407;
+    color: #fb923c;
+}
+
+.severity-medium {
+    background: #422006;
+    color: #facc15;
+}
+
+.severity-low {
+    background: #052e16;
+    color: #4ade80;
+}
+
+.severity-unknown {
+    background: #334155;
+    color: #cbd5e1;
+}
+
+.kev-badge {
+    background: #450a0a;
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+}
+
+.intel-card .muted {
+    font-size: 12px;
+}
+
+.intel-card a {
+    text-decoration: none;
+}
+
+.intel-card a:hover {
+    text-decoration: underline;
+}
