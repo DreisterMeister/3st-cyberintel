@@ -182,7 +182,10 @@ Rules:
 - Do not provide exploit instructions.
 - Do not include CVE identifiers.
 - Do not include CVSS, EPSS or KEV claims.
-- Do not include numbers or numeric characters.
+- Technical terms containing digits, such as IPv6,
+  IPv4, 2FA and SHA-256, are permitted.
+- Do not invent numerical statistics, incident
+  counts, percentages or vulnerability metrics.
 - Do not include software version numbers.
 - Do not include URLs, HTML or Markdown.
 - Do not include credentials or secrets.
