@@ -14,21 +14,50 @@ AI_FIELDS = {
     "recommendations"
 }
 
+
 CVE_ID_PATTERN = re.compile(
     r"CVE-\d{4}-\d{4,}"
 )
 
-FORBIDDEN_AI_PATTERN = re.compile(
-    r"\bCVE-\d{4}-\d{4,}\b"
-    r"|\b(?:CVSS|EPSS|KEV)\b"
-    r"|https?://"
-    r"|javascript\s*:"
-    r"|data\s*:"
-    r"|sk-or-v1-"
-    r"|[<>]"
-    r"|\d",
-    re.IGNORECASE
-)
+
+FORBIDDEN_AI_PATTERNS = {
+
+    "CVE identifier": (
+        r"\bCVE-\d{4}-\d{4,}\b"
+    ),
+
+    "Vulnerability metric": (
+        r"\b(?:CVSS|EPSS|KEV)\b"
+    ),
+
+    "External URL": (
+        r"https?://"
+    ),
+
+    "Unsafe URI": (
+        r"(?:javascript|data)\s*:"
+    ),
+
+    "Potential API credential": (
+        r"sk-or-v1-"
+    ),
+
+    "HTML markup": (
+        r"[<>]"
+    ),
+
+    "Numeric incident claim": (
+        r"\b\d[\d,.]*\s+"
+        r"(?:incidents?|attacks?|victims?|"
+        r"vulnerabilities|breaches|"
+        r"exploits?|organisations?|"
+        r"organizations?|users?)\b"
+    ),
+
+    "Percentage claim": (
+        r"\d+(?:[.,]\d+)?\s*%"
+    )
+}
 
 
 def valid_number(value, minimum, maximum):
@@ -64,8 +93,12 @@ def normalize_cve(cve):
     ).upper()
 
     if severity not in {
-        "CRITICAL", "HIGH", "MEDIUM",
-        "LOW", "NONE", "UNKNOWN"
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "NONE",
+        "UNKNOWN"
     }:
         severity = "UNKNOWN"
 
@@ -119,31 +152,48 @@ def parse_ai_response(raw):
 
     cleaned = {}
 
-    for field in AI_FIELDS:
+    for field in sorted(AI_FIELDS):
 
         value = data[field]
 
         if not isinstance(value, str):
             raise ReportValidationError(
-                "AI field must contain text"
+                f"{field}: expected text"
             )
 
         value = value.strip()
 
-        if not value or len(value.split()) > 100:
+        if not value:
             raise ReportValidationError(
-                "Invalid AI field length"
+                f"{field}: empty field"
             )
 
-        if FORBIDDEN_AI_PATTERN.search(value):
+        if len(value.split()) > 100:
             raise ReportValidationError(
-                "Forbidden content in AI response"
+                f"{field}: word limit exceeded"
             )
 
-        # Prevent injected report sections.
+        if len(value) > 2500:
+            raise ReportValidationError(
+                f"{field}: character limit exceeded"
+            )
+
+        for rule, pattern in (
+            FORBIDDEN_AI_PATTERNS.items()
+        ):
+
+            if re.search(
+                pattern,
+                value,
+                re.IGNORECASE
+            ):
+                raise ReportValidationError(
+                    f"{field}: blocked rule: {rule}"
+                )
+
         if "\n" in value or "\r" in value:
             raise ReportValidationError(
-                "Unexpected multiline AI field"
+                f"{field}: unexpected multiline content"
             )
 
         cleaned[field] = value
@@ -168,12 +218,15 @@ def format_cve(cve):
     )
 
     if item["kev"] is True:
+
         kev = "Confirmed in CISA catalog"
 
     elif item["kev"] is False:
+
         kev = "Not listed"
 
     else:
+
         kev = "Unknown"
 
     return (
@@ -193,6 +246,7 @@ def build_report(analysis, cves):
     )
 
     if not vulnerabilities:
+
         vulnerabilities = (
             "No priority vulnerabilities available."
         )
