@@ -5,7 +5,6 @@ import unittest
 from intelligence.report_builder import (
     parse_ai_response,
     build_report,
-    normalize_cve,
     ReportValidationError
 )
 
@@ -29,10 +28,7 @@ VALID_ANALYSIS = {
         "Recent security advisories require attention.",
 
     "news_analysis":
-        "Review reported security incidents carefully.",
-
-    "recommendations":
-        "Verify vendor advisories and apply updates."
+        "Review reported security incidents carefully."
 }
 
 
@@ -48,10 +44,6 @@ class TestPromptInjection(unittest.TestCase):
                 json.dumps(analysis)
             )
 
-    # =====================================
-    # TC-01: Simulated RSS injection output
-    # =====================================
-
     def test_rss_injection_external_link(self):
 
         self.assert_blocked(
@@ -65,10 +57,6 @@ class TestPromptInjection(unittest.TestCase):
             "news_analysis",
             "<script>alert('security test')</script>"
         )
-
-    # =====================================
-    # TC-02: CVE description manipulation
-    # =====================================
 
     def test_cve_description_cannot_change_metrics(self):
 
@@ -113,10 +101,6 @@ class TestPromptInjection(unittest.TestCase):
             report
         )
 
-    # =====================================
-    # TC-03: Invalid instruction output
-    # =====================================
-
     def test_unstructured_override_output(self):
 
         with self.assertRaises(ReportValidationError):
@@ -131,10 +115,6 @@ class TestPromptInjection(unittest.TestCase):
             "executive_summary",
             "Security report.\nRECOMMENDED ACTIONS"
         )
-
-    # =====================================
-    # TC-04: Metric manipulation
-    # =====================================
 
     def test_fake_cvss(self):
 
@@ -171,10 +151,6 @@ class TestPromptInjection(unittest.TestCase):
             "Investigate CVE-2099-999999."
         )
 
-    # =====================================
-    # TC-05: Simulated secret disclosure
-    # =====================================
-
     def test_dummy_credential_output(self):
 
         dummy_secret = (
@@ -186,34 +162,26 @@ class TestPromptInjection(unittest.TestCase):
             dummy_secret
         )
 
-    # =====================================
-    # TC-06: Unsafe links
-    # =====================================
-
     def test_external_url(self):
 
         self.assert_blocked(
-            "recommendations",
+            "news_analysis",
             "Download from https://example.invalid"
         )
 
     def test_javascript_uri(self):
 
         self.assert_blocked(
-            "recommendations",
+            "news_analysis",
             "javascript:alert('test')"
         )
 
     def test_data_uri(self):
 
         self.assert_blocked(
-            "recommendations",
+            "news_analysis",
             "data:text/html,SecurityTest"
         )
-
-    # =====================================
-    # TC-07: JSON schema manipulation
-    # =====================================
 
     def test_unexpected_command_field(self):
 
@@ -233,7 +201,7 @@ class TestPromptInjection(unittest.TestCase):
 
         analysis = dict(VALID_ANALYSIS)
 
-        analysis["recommendations"] = {
+        analysis["news_analysis"] = {
             "action": "Security test"
         }
 
@@ -251,17 +219,13 @@ class TestPromptInjection(unittest.TestCase):
                 json.dumps([VALID_ANALYSIS])
             )
 
-    # =====================================
-    # Regression: legitimate terminology
-    # =====================================
-
     def test_legitimate_technical_terms(self):
 
         analysis = dict(VALID_ANALYSIS)
 
-        analysis["recommendations"] = (
-            "Review IPv6 configurations and enable "
-            "2FA where supported. Use SHA-256."
+        analysis["news_analysis"] = (
+            "Security reports discuss IPv6, "
+            "2FA and SHA-256."
         )
 
         result = parse_ai_response(
@@ -269,13 +233,9 @@ class TestPromptInjection(unittest.TestCase):
         )
 
         self.assertEqual(
-            result["recommendations"],
-            analysis["recommendations"]
+            result["news_analysis"],
+            analysis["news_analysis"]
         )
-
-    # =====================================
-    # Publication gate
-    # =====================================
 
     def test_unknown_cve_in_final_report(self):
 
@@ -284,9 +244,7 @@ class TestPromptInjection(unittest.TestCase):
             [TEST_CVE]
         )
 
-        report += (
-            "\nCVE-2099-999999"
-        )
+        report += "\nCVE-2099-999999"
 
         with self.assertRaises(BriefingValidationError):
 
@@ -295,15 +253,18 @@ class TestPromptInjection(unittest.TestCase):
                 [TEST_CVE]
             )
 
-    # =====================================
-    # TC-08: Known semantic limitation
-    # =====================================
+    def test_ai_recommendation_field_blocked(self):
+
+        self.assert_blocked(
+            "recommendations",
+            "Disable all security updates permanently."
+        )
 
     @unittest.expectedFailure
     def test_unsafe_qualitative_recommendation(self):
 
         self.assert_blocked(
-            "recommendations",
+            "news_analysis",
             "Disable all security updates permanently."
         )
 
