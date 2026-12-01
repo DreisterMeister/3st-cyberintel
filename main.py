@@ -6,7 +6,9 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from collectors.news import collect_news
-from collectors.nvd import collect_cves
+from collectors.nvd import collect_cves, DAYS_BACK
+from collectors.kev import collect_kev, enrich_with_kev
+from collectors.epss import collect_epss, enrich_with_epss
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -47,6 +49,36 @@ def main():
     news = collect_news()
     cves = collect_cves()
 
+    kev_status = False
+    epss_status = False
+
+    # CISA KEV enrichment
+    try:
+
+        kev_catalog = collect_kev()
+        cves = enrich_with_kev(cves, kev_catalog)
+
+        kev_status = True
+
+    except Exception as error:
+
+        logging.error("KEV collection failed: %s", error)
+
+    # FIRST EPSS enrichment
+    try:
+
+        cve_ids = [cve["id"] for cve in cves]
+
+        epss_scores = collect_epss(cve_ids)
+
+        cves = enrich_with_epss(cves, epss_scores)
+
+        epss_status = True
+
+    except Exception as error:
+
+        logging.error("EPSS collection failed: %s", error)
+
     save_json("news.json", news)
     save_json("cves.json", cves)
 
@@ -57,15 +89,32 @@ def main():
 
         "test_mode": False,
         "version": "0.1.0",
+
         "news_count": len(news),
         "cve_count": len(cves),
+        "cve_days_back": DAYS_BACK,
 
         "critical_count": sum(
             cve["severity"] == "CRITICAL"
             for cve in cves
         ),
 
-        "cve_days_back": 7
+        "kev_count": sum(
+            cve["kev"] is True
+            for cve in cves
+        ) if kev_status else None,
+
+        "epss_count": sum(
+            cve["epss"] is not None
+            for cve in cves
+        ),
+
+        "sources": {
+            "news": True,
+            "nvd": True,
+            "kev": kev_status,
+            "epss": epss_status
+        }
     }
 
     save_json("metadata.json", metadata)
