@@ -11,6 +11,9 @@ const state = {
     view: "overview",
     page: 1,
     pageSize: 25,
+    newsSource: "ALL",
+    newsLanguage: "ALL",
+    newsSort: "newest",
     search: "",
     severity: "ALL",
     sort: "newest"
@@ -44,9 +47,10 @@ function el(tag, text = "", className = "") {
 
 function link(text, url) {
     try {
+        if (typeof url !== "string" || url.length > 2048 || /[\x00-\x20\x7f\\]/.test(url)) throw new Error("Invalid URL");
         const parsed = new URL(url);
 
-        if (!["http:", "https:"].includes(parsed.protocol)) {
+        if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
             throw new Error("Invalid URL");
         }
 
@@ -1157,82 +1161,92 @@ function renderCVETable(container) {
 // Cybersecurity News
 // ========================================
 
+const NEWS_SOURCES = Object.freeze({
+    "the-hacker-news": ["The Hacker News", "en"],
+    "bleeping-computer": ["BleepingComputer", "en"],
+    "security-week": ["SecurityWeek", "en"],
+    "heise-security": ["heise security", "de"]
+});
+
+function newsIdentity(article) {
+    return typeof article?.source_id === "string" && Object.hasOwn(NEWS_SOURCES, article.source_id)
+        ? article.source_id : "legacy";
+}
+
+function newsTime(value) {
+    return typeof value === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+        && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+}
+
+function filteredNews() {
+    const records = Array.isArray(state.news) ? state.news : [];
+    return records.filter(a => a && typeof a === "object" && typeof a.title === "string")
+        .filter(a => state.newsSource === "ALL" || newsIdentity(a) === state.newsSource)
+        .filter(a => state.newsLanguage === "ALL" ||
+            (NEWS_SOURCES[newsIdentity(a)]?.[1] ?? "unknown") === state.newsLanguage)
+        .slice().sort((a, b) => {
+            const x = newsTime(a.published), y = newsTime(b.published);
+            if (x == null || y == null) return x == null && y == null ?
+                String(a.url).localeCompare(String(b.url)) : x == null ? 1 : -1;
+            return (state.newsSort === "oldest" ? x - y : y - x) ||
+                newsIdentity(a).localeCompare(newsIdentity(b)) || String(a.url).localeCompare(String(b.url));
+        });
+}
+
+function newsFeedStates() {
+    const feeds = state.metadata?.source_details?.news?.feeds;
+    return Object.entries(NEWS_SOURCES).map(([id, [name, language]]) => {
+        const d = feeds && typeof feeds === "object" && !Array.isArray(feeds) ? feeds[id] : null;
+        const valid = d && typeof d === "object" && !Array.isArray(d) && d.source_id === id;
+        const status = valid && ["fresh", "cached", "unavailable"].includes(d.status) ? d.status : "unknown";
+        const time = newsTime(valid ? d.last_success : null);
+        const age = time != null && time <= Date.now() ? (Date.now() - time) / 1000 : null;
+        const count = valid && Number.isInteger(d.article_count) && d.article_count >= 0 && d.article_count <= 20 ? d.article_count : null;
+        const attempt = valid && ["success", "failed", "skipped_budget"].includes(d.attempt_status) ? d.attempt_status : "unknown";
+        return {id, name, language, status, age, count, attempt,
+            lastSuccess: age == null ? null : d.last_success,
+            available: valid && d.available === true && age != null && age <= 172800 && ["fresh", "cached"].includes(status)};
+    });
+}
+
+function appendNewsStatus(container) {
+    const details = state.metadata?.source_details?.news;
+    const coverage = typeof details?.complete_coverage === "boolean" ?
+        details.complete_coverage ? "Complete source coverage" : "Partial source coverage" : "Source coverage unknown (older metadata)";
+    container.append(el("p", coverage, "muted"));
+    for (const f of newsFeedStates()) {
+        container.append(el("p", `${f.name} [${f.id}] | ${f.language.toUpperCase()} | ${f.status} | Available: ${f.available ? "yes" : "no / unknown"} | Age: ${f.age == null ? "Unknown" : Math.floor(f.age / 60) + " min"} | Last success: ${formatDate(f.lastSuccess)} | Attempt: ${f.attempt} | Articles: ${f.count ?? "Unknown"}`, f.available && f.status === "fresh" ? "muted" : "warning"));
+    }
+}
+
 function renderNews(content) {
-    content.append(
-        el(
-            "p",
-            "Latest collected cybersecurity headlines.",
-            "muted"
-        )
+    content.append(el("p", "Collected cybersecurity headlines. Missing publication dates appear last.", "muted"));
+    const filters = el("div", "", "filters");
+    const change = key => value => {state[key] = value; state.page = 1; render();};
+    filters.append(
+        selectControl([["ALL", "All sources"], ...Object.entries(NEWS_SOURCES).map(([id, c]) => [id, c[0]]), ["legacy", "Legacy / unknown source"]], state.newsSource, change("newsSource"), "News source"),
+        selectControl([["ALL", "All languages"], ["en", "English"], ["de", "German"]], state.newsLanguage, change("newsLanguage"), "News language"),
+        selectControl([["newest", "Newest first"], ["oldest", "Oldest first"]], state.newsSort, change("newsSort"), "News chronology")
     );
-
-    const result = paginate(
-        state.news,
-        12
-    );
-
-    const grid = el(
-        "div",
-        "",
-        "news-grid"
-    );
-
+    content.append(filters);
+    const results = filteredNews();
+    content.append(el("p", `${results.length} articles matching filters`, "muted"));
+    const status = panel("News source availability");
+    appendNewsStatus(status);
+    content.append(status);
+    const result = paginate(results, 12);
+    const grid = el("div", "", "news-grid");
     for (const article of result.items) {
-        const card = el(
-            "article",
-            "",
-            "intel-card"
-        );
-
-        card.append(
-            el(
-                "p",
-                article.source,
-                "muted"
-            ),
-
-            el(
-                "h3",
-                article.title
-            ),
-
-            el(
-                "p",
-                formatDate(article.published),
-                "muted"
-            ),
-
-            link(
-                "Read original article ↗",
-                article.url
-            )
-        );
-
+        const identity = NEWS_SOURCES[newsIdentity(article)];
+        const card = el("article", "", "intel-card");
+        card.append(el("p", `${identity?.[0] ?? String(article.source ?? "Unknown source")} | ${identity?.[1]?.toUpperCase() ?? "Language unknown"}`, "muted"),
+            el("h3", article.title), el("p", formatDate(article.published), "muted"),
+            link("Read original article", article.url));
         grid.append(card);
     }
-
     content.append(grid);
-
-    if (!result.total) {
-        content.append(
-            el(
-                "p",
-                "No news available.",
-                "muted"
-            )
-        );
-    }
-
-    pagination(
-        content,
-        result,
-        12,
-        () => {
-            render();
-
-            window.scrollTo(0, 0);
-        }
-    );
+    if (!result.total) content.append(el("p", state.news.length ? "No articles match these filters." : "News unavailable: no usable articles were published.", "muted"));
+    pagination(content, result, 12, () => render());
 }
 
 
@@ -1472,12 +1486,7 @@ function renderSources(content) {
 
         status.append(row);
         if (key === "news") {
-            const feeds = state.metadata.source_details?.news?.feed_status;
-            for (const feed of ["The Hacker News", "BleepingComputer", "SecurityWeek"]) {
-                const feedState = feeds && typeof feeds === "object" &&
-                    ["fresh", "unavailable"].includes(feeds[feed]) ? feeds[feed] : "unknown";
-                status.append(el("p", `${feed}: ${feedState} (latest attempt)`, "muted"));
-            }
+            appendNewsStatus(status);
         }
     }
 
@@ -1573,6 +1582,7 @@ function sourceStates() {
                 Date.now() - timestamp < 21600000 && age <= 172800
             : status === "fresh" && age != null && age <= 7200;
         if (details?.available === false || (key === "epss" && details?.dataset_date != null && datasetDate == null)) healthy = false;
+        if (key === "news" && (details?.complete_coverage === false || details?.fresh_coverage === false)) healthy = false;
         result[key] = { status, age, lastSuccess, datasetDate, dailyCache, refreshFailed, healthy };
     }
     return result;

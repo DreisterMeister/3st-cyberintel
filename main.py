@@ -14,6 +14,7 @@ from intelligence.runtime_budget import collection_budget, check_budget, BudgetE
 
 from collectors.news import (
     FEEDS,
+    NewsResult,
     collect_news,
     NewsCollectionError
 )
@@ -374,9 +375,13 @@ def collect_with_cache(
 
     try:
 
-        data = validator(
-            collector()
-        )
+        collected = collector()
+        if source == "news" and isinstance(collected, NewsResult):
+            if collected:
+                validator(collected)
+            details = collected.source_details
+            return collected, details["fresh_coverage"], details
+        data = validator(collected)
         check_budget()
 
     except COLLECTION_ERRORS as error:
@@ -772,6 +777,12 @@ def _collect_intelligence():
                 datetime.fromisoformat(metadata["last_update"])
                 - (dataset_time(details["dataset_date"]) if "dataset_date" in details
                    else datetime.fromisoformat(details["last_success"]))
+            ).total_seconds()))
+    for feed in news_details.get("feeds", {}).values():
+        if feed["last_success"] is not None:
+            feed["age_seconds"] = max(0, int((
+                datetime.fromisoformat(metadata["last_update"])
+                - datetime.fromisoformat(feed["last_success"])
             ).total_seconds()))
 
     return news, cves, metadata
