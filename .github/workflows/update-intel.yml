@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cyberintel-pages
+  group: cyberintel-production-cache
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -55,8 +56,25 @@ jobs:
           restore-keys: |
             cyberintel-collectors-v1-
 
+      - name: Restore EPSS dataset cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .epss-cache/dataset.bin
+          key: cyberintel-epss-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cyberintel-epss-v1-
+
       - name: Collect cybersecurity intelligence
         run: python main.py
+
+      - name: Save validated EPSS dataset cache
+        if: github.ref == 'refs/heads/main' && hashFiles('.epss-cache/dataset.bin') != ''
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .epss-cache/dataset.bin
+          key: cyberintel-epss-v1-${{ hashFiles('.epss-cache/dataset.bin') }}
+        continue-on-error: true
 
       - name: Save collector cache
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3

@@ -58,3 +58,11 @@ Verified on 2026-12-02 through [Dependabot alert #1](https://github.com/Dreister
 - Remediation: schedule a separate approved dependency update to at least 2.33.0, regenerate/verify hashes through the established lock workflow, and run Python 3.12 CI plus local regressions. Do not introduce direct use of the affected utility while the old version remains.
 
 The alert remains open. Dependencies, lockfile and system settings are unchanged by this task. DEV-05 does not apply the advisory's environment-variable workaround or dismiss the alert.
+
+## Phase 5.6 cache boundary and residuals
+
+PR #10 is merged and its automatic production run 46861113023 verified; this does not verify Phase 5.6 in production. EPSS now has bounded full-source validation on every load, original source-date expiry, future/schema/source/digest checks, duplicate/finite/range validation and atomic replacement. Checksums do not prove authenticity, and valid gzip/CSV does not prove complete publisher coverage. Unknown/missing scores never become zero. RSS/NVD controls are preserved.
+
+Production writers share concurrency and reject a live dataset older than the validated restored cache. GitHub cache eviction, failed persistence, external writers, historical workflow reruns and rollout overlap prevent a durable cross-run monotonicity guarantee. Shared concurrency uses `queue: max` to retain up to 100 pending runs; queue saturation can reject additional work, and waiting order is not guaranteed dispatch order. No scheduled daily execution or fairness claim is made. Full reload validation costs CPU/memory and shares the cooperative budget; its resource ceilings are not a process-memory or hard-deadline guarantee. Cache files contain public source data only, are ignored and excluded from Pages; they must never hold secrets. Review these limitations, storage growth, rollout ordering and actual workflows in Phase 5.7.
+
+AI-001, AI-002 and AI-003 remain open, with the documented expected failure preserved. EX-001 remains an intentional architectural exception, not a newly confirmed vulnerability. DEP-001 (GHSA-gc5v-m9x4-r6x2 / CVE-2026-25645, installed Requests 2.32.5, patched from 2.33.0) remains open for a separate remediation PR before Phase 6.0. No dependency, permissions or device-policy change is part of Phase 5.6.
