@@ -1,20 +1,48 @@
 
-import requests
 import logging
-import time
+import math
 import os
+import re
+import time
 
 from datetime import datetime, timedelta, timezone
+
+from intelligence.api_retry import get_with_retry
 
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
 DAYS_BACK = 7
 
+PAGE_SIZE = 2000
+
+MAX_PAGES = 8
+
+HTTP_TIMEOUT = (5, 25)
+
+PAGE_DELAY = 6
+
+CVE_PATTERN = re.compile(
+    r"CVE-[0-9]{4}-[0-9]{4,}"
+)
+
+SEVERITIES = {
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "NONE",
+    "UNKNOWN"
+}
+
 
 def extract_cvss(cve):
 
     metrics = cve.get("metrics", {})
+
+    if not isinstance(metrics, dict):
+
+        raise ValueError("Invalid NVD metrics")
 
     for version in (
         "cvssMetricV40",
@@ -25,28 +53,223 @@ def extract_cvss(cve):
 
         entries = metrics.get(version, [])
 
+        if not isinstance(entries, list):
+
+            raise ValueError("Invalid NVD metric list")
+
         if not entries:
+
             continue
 
+        if any(
+            not isinstance(entry, dict)
+            for entry in entries
+        ):
+
+            raise ValueError("Invalid NVD metric record")
+
         metric = next(
-            (entry for entry in entries
-             if entry.get("type") == "Primary"),
+
+            (
+                entry for entry in entries
+                if entry.get("type") == "Primary"
+            ),
+
             entries[0]
         )
 
-        data = metric.get("cvssData", {})
+        data = metric.get("cvssData")
+
+        if not isinstance(data, dict):
+
+            raise ValueError("Invalid NVD CVSS data")
 
         score = data.get("baseScore")
 
-        severity = (
-            data.get("baseSeverity")
-            or metric.get("baseSeverity")
-            or "UNKNOWN"
+        if (
+
+            type(score) not in (int, float)
+
+            or not 0 <= score <= 10
+
+            or not math.isfinite(score)
+        ):
+
+            raise ValueError("Invalid NVD CVSS score")
+
+        severity = data.get(
+
+            "baseSeverity",
+
+            metric.get("baseSeverity", "UNKNOWN")
         )
 
-        return score, severity.upper(), data.get("version")
+        if (
+
+            not isinstance(severity, str)
+
+            or severity.upper() not in SEVERITIES
+        ):
+
+            raise ValueError("Invalid NVD severity")
+
+        expected = {
+
+            "cvssMetricV40": "4.0",
+
+            "cvssMetricV31": "3.1",
+
+            "cvssMetricV30": "3.0",
+
+            "cvssMetricV2": "2.0"
+
+        }[version]
+
+        if data.get("version") != expected:
+
+            raise ValueError("Invalid NVD CVSS version")
+
+        return score, severity.upper(), expected
 
     return None, "UNKNOWN", None
+
+
+def normalize_cve(cve):
+
+    descriptions = cve.get("descriptions", [])
+
+    if not isinstance(descriptions, list):
+
+        raise ValueError("Invalid NVD descriptions")
+
+    for entry in descriptions:
+
+        if (
+
+            not isinstance(entry, dict)
+
+            or not isinstance(entry.get("lang"), str)
+
+            or not isinstance(entry.get("value"), str)
+        ):
+
+            raise ValueError(
+                "Invalid NVD description record"
+            )
+
+    description = next(
+
+        (
+            entry["value"]
+            for entry in descriptions
+            if entry["lang"] == "en"
+        ),
+
+        "No description available."
+    )
+
+    for field in ("published", "lastModified"):
+
+        value = cve.get(field)
+
+        if not isinstance(value, str):
+
+            raise ValueError("Invalid NVD timestamp")
+
+        datetime.fromisoformat(value)
+
+    score, severity, version = extract_cvss(cve)
+
+    return {
+
+        "id": cve["id"],
+
+        "description": description,
+
+        "published": cve["published"],
+
+        "last_modified": cve["lastModified"],
+
+        "cvss": score,
+
+        "cvss_version": version,
+
+        "severity": severity,
+
+        "vendor": "",
+
+        "product": "",
+
+        "kev": None,
+
+        "epss": None
+    }
+
+
+def validate_page(data, offset, expected_total):
+
+    if not isinstance(data, dict):
+
+        raise ValueError("Invalid NVD response")
+
+    index = data.get("startIndex")
+
+    total = data.get("totalResults")
+
+    size = data.get("resultsPerPage")
+
+    entries = data.get("vulnerabilities")
+
+    if (
+
+        type(index) is not int
+
+        or index != offset
+
+        or type(total) is not int
+
+        or total < offset
+
+        or type(size) is not int
+
+        or not 0 <= size <= PAGE_SIZE
+
+        or not isinstance(entries, list)
+    ):
+
+        raise ValueError(
+            "Invalid NVD pagination metadata"
+        )
+
+    if (
+
+        expected_total is not None
+
+        and total != expected_total
+    ):
+
+        raise ValueError(
+            "NVD totalResults changed during collection"
+        )
+
+    if total > MAX_PAGES * PAGE_SIZE:
+
+        raise ValueError(
+            "NVD pagination limit exceeded"
+        )
+
+    remaining = total - offset
+
+    if (
+
+        (remaining > 0 and size == 0)
+
+        or len(entries) != min(size, remaining)
+    ):
+
+        raise ValueError("Incomplete NVD page")
+
+    return entries, total
 
 
 def collect_cves():
@@ -54,16 +277,19 @@ def collect_cves():
     logging.info("Fetching CVEs from NVD")
 
     now = datetime.now(timezone.utc)
-    start = now - timedelta(days=DAYS_BACK)
 
     params = {
-        "pubStartDate": start.isoformat(
-            timespec="milliseconds"
-        ),
+
+        "pubStartDate": (
+            now - timedelta(days=DAYS_BACK)
+        ).isoformat(timespec="milliseconds"),
+
         "pubEndDate": now.isoformat(
             timespec="milliseconds"
         ),
-        "resultsPerPage": 2000,
+
+        "resultsPerPage": PAGE_SIZE,
+
         "startIndex": 0
     }
 
@@ -74,78 +300,145 @@ def collect_cves():
     api_key = os.getenv("NVD_API_KEY")
 
     if api_key:
+
         headers["apiKey"] = api_key
 
     vulnerabilities = []
 
-    while True:
+    seen = set()
 
-        response = requests.get(
+    expected_total = None
+
+    for page in range(1, MAX_PAGES + 1):
+
+        offset = params["startIndex"]
+
+        response = get_with_retry(
+
             NVD_API,
-            params=params,
+
+            params=dict(params),
+
             headers=headers,
-            timeout=(10, 90)
+
+            timeout=HTTP_TIMEOUT,
+
+            allow_redirects=False
         )
 
-        response.raise_for_status()
+        try:
 
-        data = response.json()
-        entries = data["vulnerabilities"]
+            response.raise_for_status()
+
+            if response.status_code != 200:
+
+                raise ValueError(
+                    "Unexpected NVD HTTP status"
+                )
+
+            data = response.json()
+
+        finally:
+
+            response.close()
+
+        entries, expected_total = validate_page(
+
+            data,
+
+            offset,
+
+            expected_total
+        )
 
         for item in entries:
 
+            if (
+
+                not isinstance(item, dict)
+
+                or not isinstance(item.get("cve"), dict)
+            ):
+
+                raise ValueError(
+                    "Invalid NVD CVE record"
+                )
+
             cve = item["cve"]
 
-            if cve.get("vulnStatus") == "Rejected":
-                continue
+            cve_id = cve.get("id")
 
-            descriptions = cve.get("descriptions", [])
+            if (
 
-            description = next(
-                (
-                    entry["value"]
-                    for entry in descriptions
-                    if entry.get("lang") == "en"
-                ),
-                "No description available."
-            )
+                not isinstance(cve_id, str)
 
-            score, severity, version = extract_cvss(cve)
+                or not CVE_PATTERN.fullmatch(cve_id)
+            ):
 
-            vulnerabilities.append({
-                "id": cve["id"],
-                "description": description,
-                "published": cve.get("published"),
-                "last_modified": cve.get("lastModified"),
-                "cvss": score,
-                "cvss_version": version,
-                "severity": severity,
-                "vendor": "",
-                "product": "",
-                "kev": None,
-                "epss": None
-            })
+                raise ValueError(
+                    "Invalid NVD CVE identifier"
+                )
+
+            if cve_id in seen:
+
+                raise ValueError(
+                    "Duplicate NVD CVE identifier"
+                )
+
+            seen.add(cve_id)
+
+            status = cve.get("vulnStatus")
+
+            if (
+
+                status is not None
+
+                and not isinstance(status, str)
+            ):
+
+                raise ValueError(
+                    "Invalid NVD vulnerability status"
+                )
+
+            if status != "Rejected":
+
+                vulnerabilities.append(
+                    normalize_cve(cve)
+                )
 
         params["startIndex"] += len(entries)
 
-        if params["startIndex"] >= data["totalResults"]:
-            break
+        logging.info(
 
-        if not entries:
-            raise RuntimeError(
-                "Incomplete NVD pagination"
+            "NVD page %d: %d/%d records received",
+
+            page,
+
+            params["startIndex"],
+
+            expected_total
+        )
+
+        if params["startIndex"] == expected_total:
+
+            vulnerabilities.sort(
+
+                key=lambda cve: cve["published"],
+
+                reverse=True
             )
 
-        time.sleep(6)
+            logging.info(
 
-    vulnerabilities.sort(
-        key=lambda cve: cve["published"] or "",
-        reverse=True
-    )
+                "Collected %s CVEs from NVD",
 
-    logging.info(
-        "Collected %s CVEs from NVD",
-        len(vulnerabilities)
-    )
+                len(vulnerabilities)
+            )
 
-    return vulnerabilities
+            return vulnerabilities
+
+        if page < MAX_PAGES:
+
+            time.sleep(PAGE_DELAY)
+
+    raise ValueError("NVD pagination limit exceeded")
