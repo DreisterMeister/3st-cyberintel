@@ -1,18 +1,56 @@
 
 import json
 import logging
+import math
+import re
+import csv
+import requests
 
+from copy import deepcopy
 from pathlib import Path
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from collectors.news import collect_news
 from collectors.nvd import collect_cves, DAYS_BACK
 from collectors.kev import collect_kev, enrich_with_kev
 from collectors.epss import collect_epss, enrich_with_epss
 
+from collectors.cache import (
+    save_cache,
+    load_cache
+)
+
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
+
+VERSION = "0.1.0"
+
+CVE_PATTERN = re.compile(
+    r"CVE-[0-9]{4}-[0-9]{4,}"
+)
+
+SEVERITIES = {
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "NONE",
+    "UNKNOWN"
+}
+
+COLLECTION_ERRORS = (
+    requests.RequestException,
+    OSError,
+    ValueError,
+    RuntimeError,
+    KeyError,
+    TypeError,
+    EOFError,
+    csv.Error,
+    OverflowError
+)
 
 
 logging.basicConfig(
@@ -21,106 +59,651 @@ logging.basicConfig(
 )
 
 
+def utc_now():
+
+    return datetime.now(
+        timezone.utc
+    ).isoformat()
+
+
 def save_json(filename, data):
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DATA_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
 
     path = DATA_DIR / filename
+
     temporary_path = path.with_suffix(".tmp")
 
-    with temporary_path.open("w", encoding="utf-8") as file:
+    with temporary_path.open(
+        "w",
+        encoding="utf-8"
+    ) as file:
 
         json.dump(
             data,
             file,
             indent=4,
-            ensure_ascii=False
+            ensure_ascii=False,
+            allow_nan=False
         )
 
     temporary_path.replace(path)
 
-    logging.info("Saved %s", path)
+    logging.info(
+        "Saved %s",
+        filename
+    )
+
+
+def valid_number(value, minimum, maximum):
+
+    return (
+
+        isinstance(value, (int, float))
+
+        and not isinstance(value, bool)
+
+        and minimum <= value <= maximum
+
+        and math.isfinite(value)
+    )
+
+
+def valid_url(value):
+
+    if not isinstance(value, str):
+
+        return False
+
+    try:
+
+        parsed = urlparse(value)
+
+        return (
+
+            parsed.scheme in {"http", "https"}
+
+            and bool(parsed.hostname)
+
+            and parsed.username is None
+
+            and parsed.password is None
+        )
+
+    except ValueError:
+
+        return False
+
+
+def validate_news(news):
+
+    if not isinstance(news, list):
+
+        raise ValueError("Invalid news dataset")
+
+    if not news:
+
+        raise ValueError("Empty news dataset")
+
+    for article in news:
+
+        if not isinstance(article, dict):
+
+            raise ValueError("Invalid news record")
+
+        title = article.get("title")
+
+        source = article.get("source")
+
+        if (
+            not isinstance(title, str)
+            or not title.strip()
+        ):
+
+            raise ValueError("Invalid news title")
+
+        if (
+            not isinstance(source, str)
+            or not source.strip()
+        ):
+
+            raise ValueError("Invalid news source")
+
+        if not valid_url(article.get("url")):
+
+            raise ValueError("Invalid news URL")
+
+        published = article.get("published")
+
+        if (
+            published is not None
+            and not isinstance(published, str)
+        ):
+
+            raise ValueError("Invalid news timestamp")
+
+    return news
+
+
+def validate_cves(cves):
+
+    if not isinstance(cves, list):
+
+        raise ValueError("Invalid CVE dataset")
+
+    seen = set()
+
+    for cve in cves:
+
+        if not isinstance(cve, dict):
+
+            raise ValueError("Invalid CVE record")
+
+        cve_id = cve.get("id")
+
+        if (
+
+            not isinstance(cve_id, str)
+
+            or not CVE_PATTERN.fullmatch(cve_id)
+        ):
+
+            raise ValueError("Invalid CVE identifier")
+
+        if cve_id in seen:
+
+            raise ValueError("Duplicate CVE identifier")
+
+        seen.add(cve_id)
+
+        score = cve.get("cvss")
+
+        if (
+            score is not None
+            and not valid_number(score, 0, 10)
+        ):
+
+            raise ValueError("Invalid CVSS score")
+
+        if cve.get("severity") not in SEVERITIES:
+
+            raise ValueError("Invalid CVE severity")
+
+        if not isinstance(
+            cve.get("description"),
+            str
+        ):
+
+            raise ValueError("Invalid CVE description")
+
+        published = cve.get("published")
+
+        if (
+            published is not None
+            and not isinstance(published, str)
+        ):
+
+            raise ValueError("Invalid CVE timestamp")
+
+    return cves
+
+
+def validate_enrichment(cves):
+
+    validate_cves(cves)
+
+    for cve in cves:
+
+        kev = cve.get("kev")
+
+        if kev is not None and type(kev) is not bool:
+
+            raise ValueError("Invalid KEV status")
+
+        for field in (
+            "epss",
+            "epss_percentile"
+        ):
+
+            value = cve.get(field)
+
+            if (
+
+                value is not None
+
+                and not valid_number(
+                    value,
+                    0,
+                    1
+                )
+            ):
+
+                raise ValueError("Invalid EPSS metric")
+
+    return cves
+
+
+def source_info(
+    status,
+    last_success=None,
+    age_seconds=None
+):
+
+    return {
+
+        "status": status,
+
+        "last_success": last_success,
+
+        "age_seconds": age_seconds
+    }
+
+
+def collect_with_cache(
+    source,
+    collector,
+    validator
+):
+
+    logging.info(
+        "Starting collector: %s",
+        source
+    )
+
+    try:
+
+        data = validator(
+            collector()
+        )
+
+    except COLLECTION_ERRORS as error:
+
+        logging.warning(
+            "Collector failed: %s (%s)",
+            source,
+            type(error).__name__
+        )
+
+    else:
+
+        try:
+
+            save_cache(source, data)
+
+        except OSError:
+
+            logging.warning(
+                "Unable to persist cache: %s",
+                source
+            )
+
+        logging.info(
+            "Collector successful: %s",
+            source
+        )
+
+        return (
+
+            data,
+
+            True,
+
+            source_info(
+                "fresh",
+                utc_now(),
+                0
+            )
+        )
+
+    # The live collector failed.
+    # Try the previous validated dataset.
+
+    cached = load_cache(source)
+
+    if cached is not None:
+
+        try:
+
+            data = validator(
+                cached["data"]
+            )
+
+        except COLLECTION_ERRORS:
+
+            logging.warning(
+                "Cached dataset rejected: %s",
+                source
+            )
+
+        else:
+
+            logging.warning(
+                "Using last known good data: %s",
+                source
+            )
+
+            return (
+
+                data,
+
+                False,
+
+                source_info(
+                    "cached",
+                    cached["cached_at"],
+                    cached["age_seconds"]
+                )
+            )
+
+    logging.error(
+        "Source unavailable without usable cache: %s",
+        source
+    )
+
+    return (
+
+        [],
+
+        False,
+
+        source_info("unavailable")
+    )
+
+
+def reset_kev(cves):
+
+    for cve in cves:
+
+        cve["kev"] = None
+
+        cve["vendor"] = ""
+
+        cve["product"] = ""
+
+        for field in (
+            "kev_date_added",
+            "required_action",
+            "kev_due_date",
+            "ransomware_use"
+        ):
+
+            cve.pop(field, None)
+
+    return cves
+
+
+def reset_epss(cves):
+
+    for cve in cves:
+
+        cve["epss"] = None
+
+        cve["epss_percentile"] = None
+
+    return cves
+
+
+def collect_intelligence():
+
+    # RSS and NVD are independent collectors.
+
+    news, news_status, news_details = (
+        collect_with_cache(
+            "news",
+            collect_news,
+            validate_news
+        )
+    )
+
+    cves, nvd_status, nvd_details = (
+        collect_with_cache(
+            "nvd",
+            collect_cves,
+            validate_cves
+        )
+    )
+
+    if (
+
+        news_details["status"] == "unavailable"
+
+        and nvd_details["status"] == "unavailable"
+    ):
+
+        raise RuntimeError(
+            "No usable primary intelligence datasets"
+        )
+
+    # Never modify cached source objects directly.
+    # Remove any previous enrichment values.
+
+    cves = deepcopy(cves)
+
+    cves = reset_kev(cves)
+
+    cves = reset_epss(cves)
+
+    kev_status = False
+
+    epss_status = False
+
+    kev_details = source_info("unavailable")
+
+    epss_details = source_info("unavailable")
+
+    # CISA KEV enrichment
+
+    if nvd_details["status"] != "unavailable":
+
+        try:
+
+            kev_catalog = collect_kev()
+
+            if (
+                not isinstance(kev_catalog, dict)
+                or not kev_catalog
+            ):
+
+                raise ValueError("Invalid KEV catalog")
+
+            candidate = enrich_with_kev(
+                deepcopy(cves),
+                kev_catalog
+            )
+
+            cves = validate_enrichment(
+                candidate
+            )
+
+            kev_status = True
+
+            kev_details = source_info(
+                "fresh",
+                utc_now(),
+                0
+            )
+
+        except COLLECTION_ERRORS as error:
+
+            logging.warning(
+                "KEV collection failed: %s",
+                type(error).__name__
+            )
+
+            cves = reset_kev(cves)
+
+        # FIRST EPSS enrichment
+
+        try:
+
+            cve_ids = [
+                cve["id"]
+                for cve in cves
+            ]
+
+            epss_scores = collect_epss(
+                cve_ids
+            )
+
+            if not isinstance(epss_scores, dict):
+
+                raise ValueError("Invalid EPSS dataset")
+
+            candidate = enrich_with_epss(
+                deepcopy(cves),
+                epss_scores
+            )
+
+            cves = validate_enrichment(
+                candidate
+            )
+
+            epss_status = True
+
+            epss_details = source_info(
+                "fresh",
+                utc_now(),
+                0
+            )
+
+        except COLLECTION_ERRORS as error:
+
+            logging.warning(
+                "EPSS collection failed: %s",
+                type(error).__name__
+            )
+
+            cves = reset_epss(cves)
+
+    else:
+
+        logging.warning(
+            "Skipping enrichment: CVE dataset unavailable"
+        )
+
+    # Final validation before publication.
+
+    validate_enrichment(cves)
+
+    sources = {
+
+        "news": news_status,
+
+        "nvd": nvd_status,
+
+        "kev": kev_status,
+
+        "epss": epss_status
+    }
+
+    collection_mode = (
+
+        "normal"
+
+        if all(sources.values())
+
+        else "degraded"
+    )
+
+    metadata = {
+
+        "last_update": utc_now(),
+
+        "test_mode": False,
+
+        "version": VERSION,
+
+        "collection_mode": collection_mode,
+
+        "news_count": len(news),
+
+        "cve_count": len(cves),
+
+        "cve_days_back": DAYS_BACK,
+
+        "critical_count": sum(
+
+            cve["severity"] == "CRITICAL"
+
+            for cve in cves
+        ),
+
+        "kev_count": (
+
+            sum(
+
+                cve["kev"] is True
+
+                for cve in cves
+            )
+
+            if kev_status
+
+            else None
+        ),
+
+        "epss_count": sum(
+
+            cve["epss"] is not None
+
+            for cve in cves
+        ),
+
+        "sources": sources,
+
+        "source_details": {
+
+            "news": news_details,
+
+            "nvd": nvd_details,
+
+            "kev": kev_details,
+
+            "epss": epss_details
+        }
+    }
+
+    return news, cves, metadata
 
 
 def main():
 
-    logging.info("Starting 3ST CyberIntel")
+    logging.info(
+        "Starting 3ST CyberIntel"
+    )
 
-    news = collect_news()
-    cves = collect_cves()
+    news, cves, metadata = (
+        collect_intelligence()
+    )
 
-    kev_status = False
-    epss_status = False
+    save_json(
+        "news.json",
+        news
+    )
 
-    # CISA KEV enrichment
-    try:
+    save_json(
+        "cves.json",
+        cves
+    )
 
-        kev_catalog = collect_kev()
-        cves = enrich_with_kev(cves, kev_catalog)
+    save_json(
+        "metadata.json",
+        metadata
+    )
 
-        kev_status = True
+    logging.info(
+        "Collection mode: %s",
+        metadata["collection_mode"].upper()
+    )
 
-    except Exception as error:
-
-        logging.error("KEV collection failed: %s", error)
-
-    # FIRST EPSS enrichment
-    try:
-
-        cve_ids = [cve["id"] for cve in cves]
-
-        epss_scores = collect_epss(cve_ids)
-
-        cves = enrich_with_epss(cves, epss_scores)
-
-        epss_status = True
-
-    except Exception as error:
-
-        logging.error("EPSS collection failed: %s", error)
-
-    save_json("news.json", news)
-    save_json("cves.json", cves)
-
-    metadata = {
-        "last_update": datetime.now(
-            timezone.utc
-        ).isoformat(),
-
-        "test_mode": False,
-        "version": "0.1.0",
-
-        "news_count": len(news),
-        "cve_count": len(cves),
-        "cve_days_back": DAYS_BACK,
-
-        "critical_count": sum(
-            cve["severity"] == "CRITICAL"
-            for cve in cves
-        ),
-
-        "kev_count": sum(
-            cve["kev"] is True
-            for cve in cves
-        ) if kev_status else None,
-
-        "epss_count": sum(
-            cve["epss"] is not None
-            for cve in cves
-        ),
-
-        "sources": {
-            "news": True,
-            "nvd": True,
-            "kev": kev_status,
-            "epss": epss_status
-        }
-    }
-
-    save_json("metadata.json", metadata)
-
-    logging.info("CyberIntel update completed")
+    logging.info(
+        "CyberIntel update completed"
+    )
 
 
 if __name__ == "__main__":
+
     main()
