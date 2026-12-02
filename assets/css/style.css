@@ -430,6 +430,20 @@ details p {
     border-bottom: 1px solid var(--border);
 }
 
+.scanner-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: 16px;
+}
+.scanner-form label { display: flex; flex-direction: column; gap: 8px; }
+.scanner-form input, .scanner-form select { min-width: 0; width: 100%; padding: 10px; }
+.scanner-form input[type="checkbox"] { width: auto; align-self: flex-start; }
+.scanner-form > p, .scanner-actions { grid-column: 1 / -1; }
+.scanner-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.scanner-results p, .scanner-results a { overflow-wrap: anywhere; }
+.scanner-results a { margin-right: 12px; }
+.scanner-form :focus-visible, .scanner-results summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 .distribution-row {
     display: grid;
     grid-template-columns: 80px 1fr 55px;
