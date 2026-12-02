@@ -8,10 +8,10 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 
 | Phase | Planned work |
 | --- | --- |
-| 5.5b.3.2 | CISA KEV Collector Hardening: implemented and verified locally and by Python 3.12 CI/CodeQL in PR #9; merge and production verification pending. |
-| 5.5b.3.3 | FIRST EPSS Collector Hardening: implemented with bounded download/decompression and full observed-row validation; local/Python 3.12 CI/CodeQL verified in PR #9, merge and production verification pending. |
-| 5.5b.4 | Integration and Runtime Budget: account for retries, pagination, downloads and workflow deadlines. |
-| 5.5c | Stale Data Detection and Frontend Source Status: build on existing overall age warning and backend source details. |
+| 5.5b.3.2 | CISA KEV Collector Hardening: implemented and verified locally and by Python 3.12 CI/CodeQL in PR #9; merged as PR #9 and production-verified by run 46857927954. |
+| 5.5b.3.3 | FIRST EPSS Collector Hardening: implemented with bounded download/decompression and full observed-row validation; local/Python 3.12 CI/CodeQL verified in PR #9, merged as PR #9 and production-verified by run 46857927954. |
+| 5.5b.4 | Cooperative collection deadline, cache/window integration and daily briefing cache support implemented on isolated branch; integration/production verification pending. |
+| 5.5c | Per-source freshness details and frontend status implemented with deterministic checks; integration/production and responsive visual verification pending. |
 | 5.6 | EPSS Caching. |
 | 5.7 | Interim Security Audit, including the daily briefing direct-main-push exception, conflicts with proposed required PR reviews/status checks, bot identity and least-privilege alternatives, token/permission scope, effective deployment triggers, update races and auditability; reassess AI-001 through AI-003 and tooling supply-chain controls. |
 | 6.0 | Additional Intelligence Sources. |
@@ -33,3 +33,5 @@ Historical vulnerability search must operate independently of the current seven-
 Prefer local, privacy-preserving screenshot/OCR processing. Treat manual input, Nmap text/XML and OCR output as untrusted. Define parser limits, safe handling and regression coverage before exposing import features. These capabilities are future work, not current product features.
 
 The Phase 5.7 review is a roadmap commitment, not a newly scheduled automation or permission to execute workflows. Owner review is required for production changes.
+
+Before Phase 6.0, prepare a separate dependency remediation PR for Requests GHSA-gc5v-m9x4-r6x2 / CVE-2026-25645 (upgrade to >= 2.33.0 with verified hashes and Python 3.12 regressions). No dependency change or alert dismissal is included in collector resilience work. Next source-data feature remains Phase 5.6 EPSS Caching.

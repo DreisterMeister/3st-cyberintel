@@ -6,6 +6,7 @@ import re
 from datetime import date, datetime
 
 from intelligence.api_retry import get_with_retry
+from intelligence.runtime_budget import check_budget
 
 
 KEV_URL = (
@@ -63,6 +64,7 @@ def validate_catalog(data):
 
     catalog = {}
     for record in records:
+        check_budget()
         if not isinstance(record, dict):
             raise ValueError("Invalid KEV record")
         cve_id = record.get("cveID")
@@ -105,11 +107,13 @@ def collect_kev():
             raise ValueError("Unexpected KEV HTTP status")
         content = bytearray()
         for chunk in response.iter_content(chunk_size=64 * 1024):
+            check_budget()
             if len(content) + len(chunk) > MAX_CATALOG_BYTES:
                 raise ValueError("KEV catalog exceeds download limit")
             content.extend(chunk)
         data = json.loads(content, object_pairs_hook=unique_json_object)
         catalog = validate_catalog(data)
+        check_budget()
     finally:
         response.close()
 

@@ -8,8 +8,9 @@ import requests
 
 from copy import deepcopy
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
+from intelligence.runtime_budget import collection_budget, check_budget
 
 from collectors.news import (
     FEEDS,
@@ -68,6 +69,29 @@ def utc_now():
     return datetime.now(
         timezone.utc
     ).isoformat()
+
+
+def publication_time():
+    return datetime.now(timezone.utc)
+
+
+def publication_window(cves, now=None):
+    now = publication_time() if now is None else now
+    if now.tzinfo is None:
+        raise ValueError("Publication time requires timezone")
+    start = now - timedelta(days=DAYS_BACK)
+    result = []
+    for cve in cves:
+        value = cve.get("published")
+        if not isinstance(value, str):
+            raise ValueError("Missing cached CVE timestamp")
+        published = datetime.fromisoformat(value)
+        # NVD API timestamps without an offset are defined in UTC.
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        if start <= published <= now:
+            result.append(deepcopy(cve))
+    return result
 
 
 def save_json(filename, data):
@@ -302,7 +326,10 @@ def source_info(
 
         "last_success": last_success,
 
-        "age_seconds": age_seconds
+        "age_seconds": age_seconds,
+        "attempted_at": None,
+        "available": status in ("fresh", "cached"),
+        "cache_used": status == "cached"
     }
 
 
@@ -319,6 +346,7 @@ def collect_with_cache(
     )
 
     feed_status = None
+    attempted_at = utc_now()
 
     def build_details(
         status,
@@ -331,6 +359,9 @@ def collect_with_cache(
             last_success,
             age_seconds
         )
+        details["attempted_at"] = attempted_at
+        details["cache_used"] = status == "cached"
+        details["available"] = status in ("fresh", "cached")
 
         if feed_status is not None:
 
@@ -345,6 +376,7 @@ def collect_with_cache(
         data = validator(
             collector()
         )
+        check_budget()
 
     except COLLECTION_ERRORS as error:
 
@@ -413,6 +445,8 @@ def collect_with_cache(
             data = validator(
                 cached["data"]
             )
+            if source == "nvd":
+                data = publication_window(data)
 
         except COLLECTION_ERRORS:
 
@@ -493,6 +527,11 @@ def reset_epss(cves):
 
 
 def collect_intelligence():
+    with collection_budget():
+        return _collect_intelligence()
+
+
+def _collect_intelligence():
 
     # RSS and NVD are independent collectors.
 
@@ -546,6 +585,9 @@ def collect_intelligence():
 
         try:
 
+            kev_attempt = utc_now()
+            kev_details["attempted_at"] = kev_attempt
+            check_budget()
             kev_catalog = collect_kev()
 
             if (
@@ -563,6 +605,7 @@ def collect_intelligence():
             cves = validate_enrichment(
                 candidate
             )
+            check_budget()
 
             kev_status = True
 
@@ -571,6 +614,7 @@ def collect_intelligence():
                 utc_now(),
                 0
             )
+            kev_details["attempted_at"] = kev_attempt
 
         except COLLECTION_ERRORS as error:
 
@@ -585,6 +629,9 @@ def collect_intelligence():
 
         try:
 
+            epss_attempt = utc_now()
+            epss_details["attempted_at"] = epss_attempt
+            check_budget()
             cve_ids = [
                 cve["id"]
                 for cve in cves
@@ -606,6 +653,7 @@ def collect_intelligence():
             cves = validate_enrichment(
                 candidate
             )
+            check_budget()
 
             epss_status = True
 
@@ -614,6 +662,7 @@ def collect_intelligence():
                 utc_now(),
                 0
             )
+            epss_details["attempted_at"] = epss_attempt
 
         except COLLECTION_ERRORS as error:
 
@@ -711,6 +760,14 @@ def collect_intelligence():
             "epss": epss_details
         }
     }
+
+    metadata["published_at"] = metadata["last_update"]
+    for details in metadata["source_details"].values():
+        if details["last_success"] is not None:
+            details["age_seconds"] = max(0, int((
+                datetime.fromisoformat(metadata["last_update"])
+                - datetime.fromisoformat(details["last_success"])
+            ).total_seconds()))
 
     return news, cves, metadata
 

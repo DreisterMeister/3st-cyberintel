@@ -11,6 +11,7 @@ from datetime import date, datetime
 from urllib.parse import urljoin, urlparse
 
 from intelligence.api_retry import get_with_retry
+from intelligence.runtime_budget import check_budget
 
 
 EPSS_URL = (
@@ -84,6 +85,7 @@ def download_dataset():
                     raise ValueError("EPSS compressed download limit exceeded")
             content = bytearray()
             for chunk in response.iter_content(chunk_size=64 * 1024):
+                check_budget()
                 if len(content) + len(chunk) > MAX_COMPRESSED_BYTES:
                     raise ValueError("EPSS compressed download limit exceeded")
                 content.extend(chunk)
@@ -139,6 +141,7 @@ def parse_dataset(content, requested_ids):
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(content)) as compressed:
             while True:
+                check_budget()
                 raw = compressed.readline(MAX_LINE_BYTES + 1)
                 if not raw:
                     break  # Reading to EOF verifies gzip CRC and length.

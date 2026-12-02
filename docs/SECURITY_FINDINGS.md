@@ -46,6 +46,8 @@ Missing CVSS/EPSS/KEV must remain unknown. KEV `False` is catalog absence, not p
 
 ## DEP-001 — Requests temporary-file advisory
 
+The current resilience task schedules a separate approved dependency remediation PR **before Phase 6.0**. The alert remains open and the locked version is unchanged.
+
 Verified on 2026-12-02 through [Dependabot alert #1](https://github.com/DreisterMeister/3st-cyberintel/security/dependabot/1) and the [Requests maintainer advisory](https://github.com/psf/requests/security/advisories/GHSA-gc5v-m9x4-r6x2).
 
 - Advisory: **GHSA-gc5v-m9x4-r6x2**, **CVE-2026-25645**; moderate/medium, CVSS 3.1 score **4.4**.
