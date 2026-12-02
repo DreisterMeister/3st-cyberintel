@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from intelligence.api_retry import get_with_retry
 from intelligence.runtime_budget import check_budget, budget_sleep
 from intelligence.http_body import read_body
+from intelligence.vulnerability_references import nvd_references
 
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
@@ -206,7 +207,11 @@ def normalize_cve(cve):
 
         "kev": None,
 
-        "epss": None
+        "epss": None,
+
+        "record_status": "rejected" if cve.get("vulnStatus") == "Rejected" else "unknown",
+
+        "references": [] if cve.get("vulnStatus") == "Rejected" else nvd_references(cve.get("references", []), cve["id"])
     }
 
 

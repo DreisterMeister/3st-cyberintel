@@ -357,6 +357,7 @@ function navigate(view) {
 }
 
 function render() {
+    closeSourceMenu();
     const content = $("content");
 
     content.replaceChildren();
@@ -956,6 +957,7 @@ function renderCVEView(content) {
 // ========================================
 
 function renderCVETable(container) {
+    closeSourceMenu();
     container.replaceChildren();
 
     if (
@@ -1047,12 +1049,7 @@ function renderCVETable(container) {
         const id =
             document.createElement("td");
 
-        id.append(
-            link(
-                cve.id,
-                cveURL(cve.id)
-            )
-        );
+        id.append(sourcePicker(cve));
 
         const severity =
             document.createElement("td");
@@ -1120,6 +1117,8 @@ function renderCVETable(container) {
                 )
             );
         }
+
+        appendReferenceDetails(details, cve);
 
         detailCell.append(details);
 
@@ -1547,6 +1546,7 @@ function renderSources(content) {
         status,
         ai
     );
+    appendAdvisoryStatus(content);
 }
 
 function sourceStates() {

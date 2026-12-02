@@ -15,13 +15,14 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 | 5.6 | PR #11 merged as a491488; automatic production run 46864704781 verified cold-cache creation/save, source-age metadata, normal mode and Pages. Cross-run EPSS restore/reuse now verified by run 46867761458; scheduled briefing execution and responsive rendering remain pending. |
 | 5.7 | PR #13 merged as cb26243 after exact-head CI/CodeQL and owner authorization. Automatic production run 46880011291 verified collector/cache compatibility, 328 tests and Pages. SEC-002 live AI behavior and scheduled briefing remain unverified; AI-001/002/003 and EX-001 remain open. Historical audit evidence is preserved unchanged in INTERIM_SECURITY_AUDIT.md. |
 | 6.0 | Additional Intelligence Sources programme; implement only after dependency remediation acceptance and the Phase 5.7 audit, through separately approved tasks. |
-| 6.1 | Implemented on `codex/phase-6.1-6.2-news-expansion`: independent bounded per-feed LKG, explicit partial coverage/attempts, runtime reserve, chronological aggregation and news filters. Local verification recorded in PROJECT_STATUS.md; feature PR review/CI required before merge. |
-| 6.2 | Four configured feeds: original three plus verified heise security; new feed excluded from AI by an original-three ID allowlist. BACS and seven candidates remain disabled behind documented endpoint/rights gates in NEWS_SOURCE_REVIEW.md. Owner review required; no feature merge authorized. |
-| 6.3 | Additional Vulnerability Intelligence Sources: evaluate Exploit-DB metadata references, OSV, GitHub Security Advisories and vendor advisories; preserve provenance and unknown metrics. |
+| 6.1 | Integrated through PR #14 as da68643; automatic production run 46885247881 confirms independent news-cache creation/persistence and 4/4 fresh feeds. Cross-run feed LKG fallback remains unverified. |
+| 6.2 | PR #14 production verified: 65 articles, including 20 heise German articles, trusted IDs/languages, navigation/filter assets and normal mode. BACS/seven candidates stay behind documented gates; new feeds remain excluded from AI. |
+| 6.3 | Implemented on `codex/phase-6.3-vulnerability-intelligence`: bounded optional reviewed GitHub metadata; exact NVD-listed Exploit-DB/OSV/GHSA/vendor links; fixed CVE source disclosure and safe reference/package details. Local 450 Python / 130 JS cases passed; feature CI/owner review required. No new PR merge authorized. |
 | 6.4 | Serverless Backend Architecture Evaluation: compare Cloudflare Workers and suitable alternative free-tier services for authenticated on-demand lookups; owner approval required before infrastructure selection/provisioning. |
 | 6.5 | Passive IP Intelligence: reputation, ASN, RDAP, DNS and geolocation, gated on provider review and the approved backend/privacy design where required. |
 | 6.6 | Passive Domain Intelligence: passive DNS, registration, certificate transparency and reputation with the same provider/backend controls. |
 | 6.7 | URL and Hash Reputation Analysis: prefer existing reports and hash lookups; explicit user initiation, provider disclosure and privacy/quota controls. |
+| 6.8 | AI Intelligence Briefing v2: planned readable, source-traceable daily threat briefing with a reviewed versioned AI output contract, deterministic metrics/actions, accessible collapsible details and bounded zero-cost resources. Documentation only; no implementation or AI-source expansion authorized. |
 | 7.1 | Historical Vulnerability Search Architecture. |
 | 7.2 | Unified Vulnerability Scanner interface and manual software/vendor/version input; shared verified-input and applicability model for all three input methods. |
 | 7.3 | Nmap Text and XML Import. |
@@ -45,9 +46,15 @@ Reorder the future **INTELLIGENCE** navigation to: **Overview → Cyber News →
 
 Plan **SECURITY TOOLS** with Vulnerability Scanner, Exploit Search (subject to final architecture justification), IP Intelligence, Domain Intelligence and URL & Hash Analysis. Add **UTILITIES** with Hash Analyzer, Checksum Calculator, Encoder / Decoder and JWT Decoder. These categories describe future navigation, not currently available tools.
 
-CVE Explorer will offer an accessible source-selection menu from a clickable CVE identifier: NVD, Exploit-DB CVE search, CVE.org and vendor advisories when available. Verify official URL formats before implementation. Validate CVE identifiers, use fixed trusted destination origins and safe URL construction/external-link attributes. Do not automatically open multiple tabs. Label search destinations separately from confirmed matching references; an Exploit-DB search link does not establish that an exploit exists.
+Phase 6.3 implements the accessible source-selection disclosure from a clickable CVE identifier: NVD, Exploit-DB CVE search, CVE.org, OSV/GitHub search and validated references. Further sources require official URL-format verification before expansion. Validate CVE identifiers, use fixed trusted destination origins and safe URL construction/external-link attributes. Do not automatically open multiple tabs. Label search destinations separately from confirmed matching references; an Exploit-DB search link does not establish that an exploit exists.
 
-## Phase 6.1–6.2 implementation status
+## Phase 6.3 implementation status and remaining gates
+
+Owner-authorized PR #14 is merged and production-verified; exact evidence is in PROJECT_STATUS.md. Phase 6.3 is implemented on its isolated feature branch, preserving existing workflows, dependencies, caches, core metrics and AI scope. See [VULNERABILITY_SOURCE_REVIEW.md](VULNERABILITY_SOURCE_REVIEW.md) for verified provider interfaces, licences/attribution, narrow scheduled GitHub window and search-link-only/deferred ingestion decisions. Exploit-DB full metadata republication obligations and broader OSV source/licence/resource design remain explicit prerequisites, not claimed integrations. Provider associations and package ranges are not proof of target applicability or in-the-wild exploitation.
+
+The CVE source-selection requirement is implemented in the shared table with keyboard/focus/Escape controls; further browser/responsive/accessibility verification is manual. Feature-head Python 3.12/CodeQL and owner review remain required before a separately authorized merge. Phase **6.4 — Serverless Backend Architecture Evaluation** remains the next planned package, not infrastructure/provisioning authorization. Historical scanner phases 7.1–7.5, OSINT and local utilities requirements below are preserved; no active scanner/OCR/exploit/backend implementation is included.
+
+## Phase 6.1–6.2 historical implementation status
 
 PR #13 was conditionally owner-authorized and merged after exact reviewed-head CI/CodeQL and diff checks; production verification is recorded in PROJECT_STATUS.md. The historical audit report is unchanged. The current isolated feature implements per-source resilience and heise integration, approved navigation ordering and safe news filters/status. It preserves all original test/security coverage, Python 3.12 compatibility and existing production/dependency configuration. New feature PR merge remains an owner decision.
 
@@ -68,6 +75,39 @@ Evaluate Exploit-DB metadata references, OSV, GitHub Security Advisories, vendor
 IP Intelligence should provide passive reputation, ASN, RDAP, DNS and geolocation. Domain Intelligence should provide passive DNS, registration information, certificate transparency and reputation. URL & Hash Analysis should prefer existing reputation reports and hash lookups. Do not automatically upload user files or submit confidential URLs; do not execute suspicious files or directly visit suspicious URLs. No active network scanning, exploit execution or automatic exploitation is planned.
 
 GitHub Pages remains static hosting; private interactive API keys require a separately evaluated backend. Phase 6.4 must compare Cloudflare Workers with suitable alternative free-tier serverless services, without selecting/provisioning infrastructure before owner approval. Require server-side secrets, strict request/response validation, fixed provider allowlists, SSRF prevention, rate limits, quotas/abuse protection, restricted CORS, bounded timeouts/response sizes, no arbitrary proxy endpoints, no sensitive input logging, local/private screenshot handling, clear provider disclosure and safe external-indicator handling. No paid API usage without approval.
+
+## AI Intelligence Briefing v2 — Phase 6.8
+
+Owner-approved planning addition, recorded 2026-12-02. **Documentation only:** improve the compact Daily Intelligence Report into a professional daily threat intelligence briefing, prioritising meaningful analysis, readability, source traceability and security. This addition does not interrupt or expand Phase 6.3 implementation, change its AI boundary or authorize Briefing v2 implementation. Preserve every existing phase/requirement and its numbering. See the [architecture design gates](ARCHITECTURE.md#ai-intelligence-briefing-v2--phase-68-planned).
+
+Proposed reading order:
+
+1. Report header and deterministic summary metrics.
+2. Executive Summary.
+3. Major Cybersecurity Developments.
+4. Vulnerability Intelligence Analysis.
+5. Emerging Threats and Trends.
+6. Enterprise and Infrastructure Impact.
+7. Prioritised deterministic Recommended Actions.
+8. Collapsible Priority Vulnerabilities.
+9. Collapsible Referenced Sources.
+10. Intelligence Limitations and Methodology.
+
+Move detailed CVEs below narrative analysis and recommended actions. Keep detailed CVE records and source references collapsed by default, with accessible expandable sections and keyboard support. Preserve the dark cybersecurity identity.
+
+Evaluate approximately **700–1,200 total narrative words**, only when validated evidence and an appropriate free-model token budget support it. Flexible section targets: Executive Summary 150–250; Major Cybersecurity Developments 250–400; Vulnerability Intelligence 150–250; Emerging Threats 100–200; Infrastructure Impact 100–200. These are independent planning ranges, not cumulative minimums; reconcile them with the total budget and available evidence. Never add filler or unsupported claims to reach a count. Analyse related reporting together while retaining each source's provenance and explicit references tied to validated source IDs.
+
+Distinguish confirmed incidents, reported/suspected incidents, vulnerabilities, confirmed exploitation, potential operational impact and unknown information. Never infer active exploitation solely from CVSS, EPSS or a vulnerability description; do not invent incident details, affected systems, attribution or exploitation evidence.
+
+**Security gate before expanding narrative length or accepted AI structure:** design and review a defensible versioned output contract. Evaluate constrained source-bound analysis, validated claim references, deterministic rendering and safe fallback. Increasing max_tokens alone is insufficient. Preserve input sanitation, response validation, output bounds, credential protections and `test_unsafe_qualitative_recommendation` until its underlying issue is genuinely remediated. AI-001/002/003 remain open. Authoritative metrics, rankings and recommended actions remain deterministic.
+
+Keep the explicit original-three AI news allowlist. heise and future advisory providers must not automatically enter AI context; any permitted-source expansion requires separate owner approval and security verification. This documentation does not change the current contract or source scope.
+
+Evaluate input/output tokens, free OpenRouter model capabilities, context windows, response byte limits, generation timeouts, rate limits, truncated/incomplete responses and deterministic fallback. Preserve zero cost; no silent paid-model substitution and no production workflow timeout increase without separate approval. Model selection and numeric resource changes are future review decisions, not changes made by recording this plan.
+
+Evaluate historical daily briefing archives, date-based selection, Markdown export, PDF/print-friendly export, English/German variants, compact/expanded reading modes, changes since the previous report and inline validated source references. History requires bounded storage/retention; comparisons must derive from validated snapshots rather than model estimates. Review EX-001 briefing persistence and SEC-005 snapshot consistency before implementing historical report storage.
+
+Treat external and AI text as untrusted. Preserve safe DOM APIs and CSP; no unsafe HTML/Markdown rendering. Plan deterministic regressions for the versioned report schema, claim/source references, truncation, fallback, collapsible default states/keyboard behavior and AI trust boundaries. Actual browser/accessibility verification remains a separate implementation acceptance step. No application code, tests, dependencies, model settings, workflow or persistence change is authorized here.
 
 ## Unified Vulnerability Scanner — Phases 7.1–7.5
 

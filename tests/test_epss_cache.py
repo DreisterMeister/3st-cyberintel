@@ -258,7 +258,7 @@ class TestEPSSCache(unittest.TestCase):
         for failed in (False, True):
             scores = cache.EPSSResult({}, info, NOW, cached=True,
                                       refresh_failed=failed, attempted_at=NOW)
-            with self.subTest(failed=failed), patch.object(main, "collect_with_cache", side_effect=[
+            with self.subTest(failed=failed), patch.object(main, "collect_advisories", return_value=([], {"available": False})), patch.object(main, "collect_with_cache", side_effect=[
                     (deepcopy(TEST_NEWS), True, main.source_info("fresh", NOW.isoformat(), 0)),
                     (deepcopy(TEST_CVES), True, main.source_info("fresh", NOW.isoformat(), 0))]), patch.object(
                     main, "collect_kev", return_value=TEST_KEV), patch.object(

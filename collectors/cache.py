@@ -39,7 +39,8 @@ def finite_float(value):
 
 ALLOWED_SOURCES = {
     "news",
-    "nvd"
+    "nvd",
+    "github-advisories"
 }
 
 
@@ -57,7 +58,16 @@ def cache_path(source):
     return CACHE_DIR / f"{source}.json"
 
 
-def save_cache(source, data):
+def cache_limit(max_bytes):
+    if max_bytes is None:
+        return MAX_CACHE_BYTES
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError("Invalid cache byte limit")
+    return min(max_bytes, MAX_CACHE_BYTES)
+
+
+def save_cache(source, data, *, max_bytes=None):
+    limit = cache_limit(max_bytes)
 
     if not isinstance(data, list):
 
@@ -91,7 +101,7 @@ def save_cache(source, data):
                 check_budget()
                 encoded = chunk.encode("utf-8")
                 size += len(encoded)
-                if size > MAX_CACHE_BYTES:
+                if size > limit:
                     raise ValueError("Cache byte limit exceeded")
                 file.write(encoded)
             file.flush()
@@ -108,7 +118,8 @@ def save_cache(source, data):
     )
 
 
-def load_cache(source):
+def load_cache(source, *, max_bytes=None):
+    limit = cache_limit(max_bytes)
 
     path = cache_path(source)
 
@@ -124,8 +135,8 @@ def load_cache(source):
     try:
 
         with path.open("rb") as file:
-            content = file.read(MAX_CACHE_BYTES + 1)
-        if len(content) > MAX_CACHE_BYTES:
+            content = file.read(limit + 1)
+        if len(content) > limit:
             raise ValueError("Cache byte limit exceeded")
         payload = json.loads(content, object_pairs_hook=unique_fields,
                              parse_constant=reject_constant, parse_float=finite_float)

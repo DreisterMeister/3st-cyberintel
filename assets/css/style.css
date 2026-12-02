@@ -228,6 +228,36 @@ nav button.active {
     margin-bottom: 20px;
 }
 
+.source-picker {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.source-options:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    max-width: min(25rem, 70vw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.source-picker button:focus-visible, .source-options a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.reference-detail {
+    margin-top: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 input, select, .action-button {
     background: var(--surface);
     color: var(--text);
