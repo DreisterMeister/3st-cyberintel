@@ -8,8 +8,8 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 
 | Phase | Planned work |
 | --- | --- |
-| 5.5b.3.2 | CISA KEV Collector Hardening: next implementation phase, not started. Preserve tri-state semantics and reject incomplete/invalid catalogs. |
-| 5.5b.3.3 | FIRST EPSS Collector Hardening. |
+| 5.5b.3.2 | CISA KEV Collector Hardening: implemented and locally regression-tested on the isolated feature branch; new PR integration and production verification pending. |
+| 5.5b.3.3 | FIRST EPSS Collector Hardening: implemented with bounded download/decompression and full observed-row validation; new PR integration and production verification pending. |
 | 5.5b.4 | Integration and Runtime Budget: account for retries, pagination, downloads and workflow deadlines. |
 | 5.5c | Stale Data Detection and Frontend Source Status: build on existing overall age warning and backend source details. |
 | 5.6 | EPSS Caching. |

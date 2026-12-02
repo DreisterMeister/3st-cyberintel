@@ -36,8 +36,8 @@ FIRST EPSS -----> collectors/epss.py -----> EPSS enrichment --------+
 - `collectors/nvd.py` requests the previous seven days from NVD API 2.0. Pagination is capped at eight pages of 2,000 records with six-second inter-page delays. It validates page completeness, stable totals, duplicates, identifiers, timestamps and CVSS versions/ranges. Rejected records count towards pagination but are not published. Missing CVSS remains unknown.
 - `collectors/cache.py` supports only `news` and `nvd`, in ignored `.collector-cache/` files. Do not commit local caches. Schema/source/timestamp checks reject corrupt, future-dated or older-than-48-hour caches. `main.collect_with_cache` validates fresh data before saving and cached data before use. Writes use temporary files followed by replacement. KEV/EPSS are not cached.
 - Enrichment operates on copies; old KEV/EPSS fields are reset. Failures leave unknown metrics. Final enrichment validation precedes publication. JSON files are individually replaced atomically; the dataset as a whole is not a transactional snapshot.
-- `collectors/kev.py` currently performs a single JSON download with timeout `(10, 60)` and constructs a CVE-keyed catalog. Empty catalogs fail. Comprehensive catalog integrity validation and shared retries remain planned.
-- `collectors/epss.py` downloads gzip CSV with timeout `(10, 90)`, checks required columns and selects requested CVEs. Final orchestration validates numeric ranges. Shared retries, broader dataset validation and resource limits remain planned.
+- `collectors/kev.py` uses shared retries, timeout `(5, 20)`, no redirects and an 8 MiB streamed JSON limit. `validate_catalog` validates required metadata, timezone-aware release time, positive integer count matching every record, unique CVE IDs, required text/date fields and optional consumed ransomware status. Duplicate JSON keys fail. No malformed record is skipped; enrichment receives a catalog only after validation succeeds.
+- `collectors/epss.py` uses shared retries and timeout `(5, 30)`. Transport and parsing are separate (`download_dataset`, `parse_dataset`). A single manual redirect is allowed only to an HTTPS current/dated CSV file on `epss.empiricalsecurity.com`, default HTTPS port, without credentials, query or fragment. Every response is closed, including redirects and rejected responses. Only final HTTP 200 is accepted.
 
 ## Intelligence generation
 
@@ -45,7 +45,27 @@ FIRST EPSS -----> collectors/epss.py -----> EPSS enrichment --------+
 
 OpenRouter uses `openrouter/free`; the API key is read from the environment. The AI may supply only `executive_summary` and `news_analysis`. `report_builder.py` rejects duplicate JSON keys, unexpected fields and selected unsafe patterns. CVE metrics and the recommendations in `recommendations.py` come from Python logic, not AI. Recommendation triggers include confirmed KEV membership, CVSS >= 9.0, EPSS >= 0.10 and missing metrics.
 
-`api_retry.py` provides up to three attempts, exponential backoff with jitter and a 30-second delay cap for transient network/status failures. Excessive Retry-After values prevent an early retry; TLS failures are not retried. RSS/NVD use GET helpers; AI uses POST with explicit timeout `(10, 180)` and redirects disabled. KEV/EPSS do not yet use these helpers.
+`api_retry.py` provides up to three attempts, exponential backoff with jitter and a 30-second delay cap for transient network/status failures. Excessive Retry-After values prevent an early retry; TLS failures are not retried. RSS/NVD/KEV/EPSS use GET helpers; AI uses POST with explicit timeout `(10, 180)` and redirects disabled. Stream-body and validation failures are not retried by the shared helper; they degrade through existing orchestration. Retry semantics are unchanged.
+
+## KEV/EPSS validation and resource budget
+
+KEV validation follows the required fields in the official [CISA source schema](https://github.com/cisagov/kev-data/blob/develop/known_exploited_vulnerabilities_schema.json), including its CVE suffix length limit. It retains the original CVE-keyed dictionary and enrichment fields. The 8 MiB body ceiling provides growth room for a catalog measured in a few megabytes without accepting unbounded JSON. KEV `False` is assigned only after successful catalog validation; collection failure leaves `None` through the existing orchestrator.
+
+EPSS follows the publisher's [daily CSV documentation](https://www.first.org/epss/data): exactly three unique columns (`cve`, `epss`, `percentile`), accepted in any order. Every row, including unrequested CVEs, must have a unique valid ID and finite decimal probabilities in [0, 1]. Metadata, when present, must contain a valid model-version date and score date/timestamp; legacy files without the documented comment remain supported. Blank/malformed rows, unexpected comments, unterminated lines and corrupt/truncated gzip streams fail the entire collection. The gzip stream is read to EOF even after all requested matches, verifying its trailer. A missing score in a structurally validated nonempty dataset remains unknown, never zero.
+
+| Limit | Value | Rationale |
+| --- | --- | --- |
+| EPSS compressed body | 32 MiB | Bounded streaming download with growth headroom; Content-Length is checked when supplied, never trusted alone. HTTP content encoding must be identity to avoid nested transport compression. |
+| EPSS decompressed bytes | 64 MiB | Bounds gzip expansion without materialising the entire decoded CSV. |
+| EPSS physical line | 4 KiB | Metadata and three scalar fields do not need unbounded or multiline CSV records. |
+| EPSS unique records | 2,000,000 | Bounds the duplicate-detection set while allowing substantial scored-population growth. |
+| EPSS redirect hops | 1 | Supports the documented redirecting current-file endpoint while bounding extra requests and forbidding arbitrary destinations. |
+
+These are application operational ceilings, not official source-size/count guarantees; review them as the dataset grows. Only requested score records are retained, plus the bounded set of all IDs for duplicate detection. The compressed buffer/BytesIO copy is bounded; there is no full decompressed-text/list copy. No persistent EPSS cache is introduced.
+
+The source publishes no documented total-row count in this CSV contract. CRC, metadata, complete lines and validation of every observed row detect many failures but cannot prove full upstream population coverage or detect omission of complete rows from an otherwise valid gzip file. No minimum-count heuristic or invented count guarantee is used. Published source success means transport/structural validation succeeded, not independently proven coverage or freshness. Stale-data policy remains Phase 5.5c.
+
+KEV permits at most three requests; EPSS at most two URLs with three attempts each (six requests). Each URL can incur at most two sleeps of up to 30 seconds; combined maximum sleep allowance is 180 seconds. A simplified connect-plus-one-read-timeout calculation gives KEV `3 * (5 + 20) + 60 = 135s` and EPSS `2 * (3 * (5 + 30) + 60) = 330s`, combined 465s before the other collectors. These are planning estimates, not absolute deadlines: read timeouts measure inactivity, and repeated reads, DNS, parsing and other work add runtime. The ten-minute workflow can still terminate a run. Global runtime-budget enforcement remains Phase 5.5b.4; source validation does not change that workflow limit.
 
 Expected AI availability/output failures permit deterministic fallback only when enabled by the production briefing entry point. Fallback keeps cost unknown. Unexpected nonzero reported API cost and final report integrity failures remain fatal. `validation.py` checks final report structure, size, unsafe patterns and CVE allowlisting. Structural controls do not establish semantic correctness; AI-001 through AI-003 remain open.
 
