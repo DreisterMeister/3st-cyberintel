@@ -11,7 +11,11 @@ from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from collectors.news import collect_news
+from collectors.news import (
+    FEEDS,
+    collect_news,
+    NewsCollectionError
+)
 from collectors.nvd import collect_cves, DAYS_BACK
 from collectors.kev import collect_kev, enrich_with_kev
 from collectors.epss import collect_epss, enrich_with_epss
@@ -302,6 +306,7 @@ def source_info(
     }
 
 
+
 def collect_with_cache(
     source,
     collector,
@@ -313,6 +318,28 @@ def collect_with_cache(
         source
     )
 
+    feed_status = None
+
+    def build_details(
+        status,
+        last_success=None,
+        age_seconds=None
+    ):
+
+        details = source_info(
+            status,
+            last_success,
+            age_seconds
+        )
+
+        if feed_status is not None:
+
+            details["feed_status"] = dict(
+                feed_status
+            )
+
+        return details
+
     try:
 
         data = validator(
@@ -321,6 +348,15 @@ def collect_with_cache(
 
     except COLLECTION_ERRORS as error:
 
+        if isinstance(
+            error,
+            NewsCollectionError
+        ):
+
+            feed_status = dict(
+                error.feed_status
+            )
+
         logging.warning(
             "Collector failed: %s (%s)",
             source,
@@ -328,6 +364,13 @@ def collect_with_cache(
         )
 
     else:
+
+        if source == "news":
+
+            feed_status = {
+                name: "fresh"
+                for name in FEEDS
+            }
 
         try:
 
@@ -351,7 +394,7 @@ def collect_with_cache(
 
             True,
 
-            source_info(
+            build_details(
                 "fresh",
                 utc_now(),
                 0
@@ -391,7 +434,7 @@ def collect_with_cache(
 
                 False,
 
-                source_info(
+                build_details(
                     "cached",
                     cached["cached_at"],
                     cached["age_seconds"]
@@ -409,8 +452,11 @@ def collect_with_cache(
 
         False,
 
-        source_info("unavailable")
+        build_details("unavailable")
     )
+
+
+
 
 
 def reset_kev(cves):
