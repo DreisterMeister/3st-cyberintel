@@ -1257,6 +1257,8 @@ function renderNews(content) {
 // last published intelligence report.
 
 function briefingMode(data) {
+    if (data?.schema_version != null && data.schema_version !== 1 ||
+        data?.presentation != null && data.presentation.schema_version !== 1) return "unavailable";
     if (
         !data ||
         typeof data.content !== "string" ||
@@ -1313,116 +1315,7 @@ function formatBriefingCost(cost) {
 }
 
 function renderBriefing(content) {
-    const data = state.briefing;
-
-    const report = panel(
-        "Daily Intelligence Report"
-    );
-
-    const mode = briefingMode(data);
-
-    report.append(
-        briefingBadge(mode)
-    );
-
-    if (mode === "unavailable") {
-        report.append(
-            el(
-                "p",
-                "No briefing available yet."
-            )
-        );
-
-        content.append(report);
-
-        return;
-    }
-
-    report.append(
-        el(
-            "p",
-            `Generated: ${formatDate(data.generated_at)}`,
-            "muted"
-        ),
-
-        el(
-            "p",
-            `Model: ${data.model ?? "Unknown"}`,
-            "muted"
-        ),
-
-        el(
-            "p",
-            `API cost: ${formatBriefingCost(data.cost)}`,
-            "muted"
-        ),
-
-        el(
-            "p",
-            mode === "fallback"
-                ? "AI analysis was unavailable for this report. Generated using source data and deterministic application rules. Verify information against original sources."
-                : "AI-generated analysis. Verify all claims against original sources.",
-            "warning"
-        ),
-
-        el(
-            "div",
-            data.content ?? "",
-            "briefing-text"
-        )
-    );
-
-    content.append(report);
-
-    const sources = panel(
-        "Referenced Sources"
-    );
-
-    for (
-        const article of data.sources?.news ?? []
-    ) {
-        const row = el(
-            "div",
-            "",
-            "source-row"
-        );
-
-        row.append(
-            link(
-                article.title,
-                article.url
-            ),
-
-            el(
-                "span",
-                article.source,
-                "muted"
-            )
-        );
-
-        sources.append(row);
-    }
-
-    for (
-        const cve of data.sources?.cves ?? []
-    ) {
-        const row = el(
-            "div",
-            "",
-            "source-row"
-        );
-
-        row.append(
-            link(
-                cve.id,
-                cveURL(cve.id)
-            )
-        );
-
-        sources.append(row);
-    }
-
-    content.append(sources);
+    renderBriefingV2(content);
 }
 
 

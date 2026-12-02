@@ -14,6 +14,7 @@ const context = vm.createContext({
     fetch: async () => { throw new Error("Offline synthetic test"); }
 });
 vm.runInContext(fs.readFileSync("assets/js/references.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/briefing.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);
 function states(metadata) {
     return vm.runInContext(`state.metadata = ${JSON.stringify(metadata)}; sourceStates()`, context);

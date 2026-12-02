@@ -14,6 +14,7 @@ const context = vm.createContext({
     fetch: async () => {throw new Error("Offline audit fixture");}
 });
 vm.runInContext(fs.readFileSync("assets/js/references.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/briefing.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);
 let cases = 0;
 function test(run) {run(); cases++;}

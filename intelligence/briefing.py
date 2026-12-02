@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 if __package__:
 
+    from .briefing_presentation import build_presentation
     from .news_sources import ai_news
     from .validation import validate_briefing
 
@@ -18,7 +19,8 @@ if __package__:
         normalize_cve,
         parse_ai_response,
         build_report,
-        ReportValidationError
+        ReportValidationError,
+        reject_duplicate_keys
     )
 
     from .input_sanitizer import (
@@ -32,6 +34,7 @@ if __package__:
 
 else:
 
+    from briefing_presentation import build_presentation
     from news_sources import ai_news
     from validation import validate_briefing
 
@@ -39,7 +42,8 @@ else:
         normalize_cve,
         parse_ai_response,
         build_report,
-        ReportValidationError
+        ReportValidationError,
+        reject_duplicate_keys
     )
 
     from input_sanitizer import (
@@ -239,7 +243,9 @@ def prepare_intelligence(news, cves, metadata):
 
             "published": article.get("published"),
 
-            "url": article.get("url", "")
+            "url": article.get("url", ""),
+            "source_id": article["source_id"],
+            "language": article["language"]
         }
 
         for article in ai_news(news)[:MAX_NEWS]
@@ -367,7 +373,7 @@ def request_ai_analysis(context):
         if response.status_code != 200:
             raise AIUnavailableError(f"api_http_{response.status_code}")
         try:
-            result = json.loads(read_body(response, MAX_API_BYTES))
+            result = json.loads(read_body(response, MAX_API_BYTES), object_pairs_hook=reject_duplicate_keys)
         except (ValueError, requests.RequestException) as error:
             raise AIUnavailableError("invalid_api_json") from error
     finally:
@@ -611,6 +617,8 @@ def generate_briefing(
         "content": content,
 
         "priority_vulnerabilities": ranked_cves,
+
+        "presentation": build_presentation(content, ranked_cves, selected_news),
 
         "sources": {
 

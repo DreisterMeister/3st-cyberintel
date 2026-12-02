@@ -17,7 +17,7 @@ document = {activeElement: null, addEventListener(k,fn) {listeners[k]=fn;}, quer
     getElementById:()=>root, createElement:node};
 const context=vm.createContext({URL, document, console:{error(){},warn(){}}, window:{addEventListener(){},scrollTo(){}},
     fetch:async()=>{throw new Error("Offline fixture");}});
-for(const file of ["assets/js/references.js","assets/js/app.js"]) vm.runInContext(fs.readFileSync(file,"utf8"),context);
+for(const file of ["assets/js/references.js","assets/js/briefing.js","assets/js/app.js"]) vm.runInContext(fs.readFileSync(file,"utf8"),context);
 const run=code=>vm.runInContext(code,context);
 run('Date.now=()=>Date.parse("2026-12-02T12:00:00Z")');
 const CVE="CVE-2026-12345", GHSA="GHSA-2345-6789-cfgh";
