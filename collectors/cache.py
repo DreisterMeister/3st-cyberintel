@@ -1,15 +1,41 @@
 
 import json
 import logging
+import math
+import os
+import tempfile
 
 from pathlib import Path
 from datetime import datetime, timezone
+from intelligence.runtime_budget import check_budget
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = BASE_DIR / ".collector-cache"
 
 MAX_CACHE_AGE_SECONDS = 48 * 60 * 60
+MAX_CACHE_BYTES = 64 * 1024 * 1024
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate cache JSON field")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError("Non-finite cache JSON value")
+
+
+def finite_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("Non-finite cache JSON value")
+    return result
+
 
 ALLOWED_SOURCES = {
     "news",
@@ -44,8 +70,6 @@ def save_cache(source, data):
         exist_ok=True
     )
 
-    temporary_path = path.with_suffix(".tmp")
-
     payload = {
 
         "schema_version": 1,
@@ -57,20 +81,26 @@ def save_cache(source, data):
         "data": data
     }
 
-    with temporary_path.open(
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(
-            payload,
-            file,
-            indent=4,
-            ensure_ascii=False,
-            allow_nan=False
-        )
-
-    temporary_path.replace(path)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=CACHE_DIR, delete=False) as file:
+            temporary_path = Path(file.name)
+            size = 0
+            encoder = json.JSONEncoder(indent=4, ensure_ascii=False, allow_nan=False)
+            for chunk in encoder.iterencode(payload):
+                check_budget()
+                encoded = chunk.encode("utf-8")
+                size += len(encoded)
+                if size > MAX_CACHE_BYTES:
+                    raise ValueError("Cache byte limit exceeded")
+                file.write(encoded)
+            file.flush()
+            os.fsync(file.fileno())
+        check_budget()
+        temporary_path.replace(path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
     logging.info(
         "Cache saved: %s",
@@ -93,17 +123,18 @@ def load_cache(source):
 
     try:
 
-        with path.open(
-            encoding="utf-8"
-        ) as file:
-
-            payload = json.load(file)
+        with path.open("rb") as file:
+            content = file.read(MAX_CACHE_BYTES + 1)
+        if len(content) > MAX_CACHE_BYTES:
+            raise ValueError("Cache byte limit exceeded")
+        payload = json.loads(content, object_pairs_hook=unique_fields,
+                             parse_constant=reject_constant, parse_float=finite_float)
 
         if not isinstance(payload, dict):
 
             raise ValueError("Invalid cache structure")
 
-        if payload.get("schema_version") != 1:
+        if type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
 
             raise ValueError("Invalid cache version")
 
@@ -162,7 +193,8 @@ def load_cache(source):
         ValueError,
         TypeError,
         KeyError,
-        OverflowError
+        OverflowError,
+        RecursionError
     ):
 
         logging.warning(

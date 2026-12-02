@@ -50,6 +50,8 @@ def make_response(content=b"synthetic"):
     response.status_code = 200
 
     response.content = content
+    response.headers = {}
+    response.iter_content.side_effect = lambda **kwargs: [response.content]
 
     return response
 
@@ -154,9 +156,12 @@ class TestRSSFeedValidation(unittest.TestCase):
             "https://example.invalid/feed",
 
             timeout=news.HTTP_TIMEOUT,
+            stream=True,
+            allow_redirects=False,
 
             headers={
-                "User-Agent": "3ST-CyberIntel/0.1.0"
+                "User-Agent": "3ST-CyberIntel/0.1.0",
+                "Accept-Encoding": "identity"
             }
         )
 

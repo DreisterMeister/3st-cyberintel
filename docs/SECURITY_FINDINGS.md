@@ -2,6 +2,31 @@
 
 Recorded 2026-12-02 from repository inspection and owner-provided findings. This is not a complete security audit, production configuration assessment or proof of exploitability. Onboarding execution and verification history are recorded in PROJECT_STATUS.md.
 
+## Phase 5.7 current assessment
+
+The full [Interim Security Audit](INTERIM_SECURITY_AUDIT.md) contains classification, evidence, preconditions, trust boundaries, impact, severity/CWE, mitigations, remediation, verification and residual risk for every current finding. Historical records below preserve the earlier descriptions and evidence; their then-pending states do not override this table.
+
+| ID | Severity / classification | Current status |
+| --- | --- | --- |
+| AI-001 | Medium; confirmed unsafe narrative acceptance | Open; original expected failure/assertion unchanged. Free-form semantic safety is not solved by more keyword patterns. |
+| AI-002 | Medium; RSS indirect-injection architectural risk | Open; selected synthetic tests are not universal prompt-injection prevention. |
+| AI-003 | Medium; CVE-description indirect-injection architectural risk | Open; metrics/IDs remain deterministic but narrative risk remains. |
+| SEC-001 | Medium; confirmed missing HTTP/cache resource bounds | Remediated on audit branch with streaming byte limits, strict cache bounds/JSON, atomic cleanup and explicit redirect/encoding policy; not deployed. |
+| SEC-002 | Medium; confirmed provider-output validation gap, exposure conditional on upstream echo | Remediated on audit branch: constrained model metadata, exact active-credential echo checks, restricted usage logging and guaranteed AI response cleanup. No real credential exposure established. |
+| SEC-003 | Medium; main review/check-enforcement policy risk | Open. Effective active ruleset 28476510 prevents deletion/non-fast-forward only; no required PR/review/status checks. Owner configuration decision; no rule changes. |
+| EX-001 | Medium; intentional persistence exception, not a confirmed vulnerability | Assessment completed, exception remains open. Current default-token configuration and historical successful bot push inspected; no automatic downstream deployment from that push demonstrated. Persistence migration requires separate approval. |
+| SEC-004 | Medium; runtime lock/build-tool integrity boundary | Open. Actual sgmllib3k source build installs isolated tooling outside runtime hashes; lock tooling also lacks a fully hashed toolchain. No compromised dependency established. |
+| SEC-005 | Medium; multi-file publication consistency risk | Open; separate atomic files/briefing timestamps do not create a shared transactional snapshot. |
+| SEC-006 | Low; cache/provenance/concurrency operational limits | Open; actual EPSS cross-run reuse verified, but authenticity, complete source population and durable global monotonicity are not proven. |
+| SEC-007 | Low; frontend schema/header defence in depth | Open; safe text/link helpers verified offline, no executable XSS sink established. Partial client schemas, browser resource and header-delivery limits remain. |
+| DEP-001 | Published Moderate / CVSS 4.4 / CWE-377 | Fixed/integrated. PR #12 merge b0bdba4; main and actual production install Requests 2.34.2. GitHub alert #1 reports fixed_at=2026-12-02T11:19:32Z; no manual dismissal/closure. |
+
+**Readiness: Conditional Go**, subject to owner acceptance/exact-head audit PR checks. New AI-fed sources, scanner/OCR, authenticated OSINT and local utilities have separate security prerequisites in the audit. No new dependencies, production permissions, schedules, protection rules or persistence architecture changed. No complete-security/compliance claim is made.
+
+## Historical register — preserved pre-audit context
+
+The following onboarding/SEC-DEP entries are retained as historical snapshots. In particular, old references to absent caches, pending CI, unverified rules and open DEP-001 are superseded by the Phase 5.7 evidence above; AI-001/002/003 and EX-001 remain unresolved.
+
 ## Existing controls
 
 Security by Design, Defense in Depth and Least Privilege are engineering requirements. Existing implementations include strict collection/report validation, deterministic metrics and recommendations, tri-state unknown values, validated RSS/NVD fallback caches, temporary-file replacement, bounded shared retries, finite HTTP timeouts, SHA-pinned Actions, hashed runtime dependencies, safe DOM text rendering and restrictive meta CSP. Coverage varies by component; see ARCHITECTURE.md. Secrets must never enter frontend assets, published JSON, logs or caches.

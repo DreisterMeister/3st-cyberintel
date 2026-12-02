@@ -2,6 +2,7 @@
 import os
 import json
 import logging
+import re
 import requests
 
 from pathlib import Path
@@ -26,6 +27,7 @@ if __package__:
 
     from .fallback import build_fallback_report
     from .api_retry import post_with_retry
+    from .http_body import read_body
 
 else:
 
@@ -45,6 +47,7 @@ else:
 
     from fallback import build_fallback_report
     from api_retry import post_with_retry
+    from http_body import read_body
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -55,6 +58,7 @@ MODEL = "openrouter/free"
 
 MAX_NEWS = 10
 MAX_CVES = 10
+MAX_API_BYTES = 1024 * 1024
 
 
 logging.basicConfig(
@@ -339,12 +343,14 @@ def request_ai_analysis(context):
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
                 "HTTP-Referer": "https://intel.3st.ch",
-                "X-Title": "3ST CyberIntel"
+                "X-Title": "3ST CyberIntel",
+                "Accept-Encoding": "identity"
             },
 
             json=payload,
 
             timeout=(10, 180),
+            stream=True,
 
             allow_redirects=False
         )
@@ -355,21 +361,15 @@ def request_ai_analysis(context):
             "api_connection_failure"
         ) from error
 
-    if response.status_code != 200:
-
-        raise AIUnavailableError(
-            f"api_http_{response.status_code}"
-        )
-
     try:
-
-        result = response.json()
-
-    except ValueError as error:
-
-        raise AIUnavailableError(
-            "invalid_api_json"
-        ) from error
+        if response.status_code != 200:
+            raise AIUnavailableError(f"api_http_{response.status_code}")
+        try:
+            result = json.loads(read_body(response, MAX_API_BYTES))
+        except (ValueError, requests.RequestException) as error:
+            raise AIUnavailableError("invalid_api_json") from error
+    finally:
+        response.close()
 
     if not isinstance(result, dict):
 
@@ -396,7 +396,7 @@ def request_ai_analysis(context):
     # Unexpected charges must not be hidden
     # behind a successful fallback report.
 
-    if cost is not None and cost != 0:
+    if cost is not None and (type(cost) not in (int, float) or cost != 0):
 
         raise RuntimeError(
             "Unexpected API cost"
@@ -421,6 +421,12 @@ def request_ai_analysis(context):
     finish_reason = choice.get("finish_reason")
 
     model = result.get("model", "Unknown")
+    # Provider metadata is untrusted too; never publish/log arbitrary objects,
+    # control characters, markup or an echoed authorization credential.
+    if (not isinstance(model, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model)
+            or "sk-or-v1-" in model.lower() or api_key in model):
+        raise AIUnavailableError("invalid_model_metadata")
 
     logging.info(
         "AI model: %s",
@@ -429,12 +435,14 @@ def request_ai_analysis(context):
 
     logging.info(
         "Finish reason: %s",
-        finish_reason
+        "stop" if finish_reason == "stop" else "incomplete"
     )
 
     logging.info(
         "Token usage: %s",
-        usage
+        {key: value for key, value in usage.items()
+         if key in ("prompt_tokens", "completion_tokens", "total_tokens")
+         and type(value) is int and 0 <= value <= 1_000_000_000}
     )
 
     logging.info(
@@ -461,6 +469,8 @@ def request_ai_analysis(context):
     analysis = parse_ai_response(
         raw_content
     )
+    if any(api_key in value for value in analysis.values()):
+        raise ReportValidationError("AI response contains authorization credential")
 
     logging.info(
         "Structured AI analysis validated"

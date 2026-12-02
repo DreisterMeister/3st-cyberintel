@@ -140,6 +140,8 @@ class TestFallback(unittest.TestCase):
         response = Mock()
 
         response.status_code = status
+        response.headers = {}
+        response.iter_content.side_effect = lambda **kwargs: [json.dumps(response.json()).encode()]
 
         response.json.return_value = {
 

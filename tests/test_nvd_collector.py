@@ -1,5 +1,6 @@
 
 import unittest
+import json
 
 from unittest.mock import Mock, patch
 
@@ -31,6 +32,10 @@ def record(number=1, **changes):
 def page(index, total, entries, size=None):
 
     response = Mock(status_code=200)
+    response.headers = {}
+    # Serialize the same controlled payload at read time, preserving mutations
+    # and all existing pagination/schema/security assertions.
+    response.iter_content.side_effect = lambda **kwargs: [json.dumps(response.json()).encode()]
 
     response.json.return_value = {
 
