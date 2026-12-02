@@ -135,6 +135,7 @@ class TestEPSSCache(unittest.TestCase):
                              ("dataset_date", "2026-12-01"),
                              ("validated_at", "invalid"),
                              ("validated_at", "2026-12-02T12:00:00"),
+                             ("validated_at", "0001-01-01T00:00:00+01:00"),
                              ("validated_at", (NOW + timedelta(seconds=1)).isoformat()),
                              ("validated_at", "2026-12-01T12:00:00Z"),
                              ("sha256", "wrong")):
@@ -162,7 +163,8 @@ class TestEPSSCache(unittest.TestCase):
             self.collect(content=content)
 
     def test_future_dataset_dates_rejected(self):
-        for day in ("2026-12-03", "2026-12-02T12:00:01Z", "invalid"):
+        for day in ("2026-12-03", "2026-12-02T12:00:01Z", "invalid",
+                    "0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"):
             with self.subTest(day=day), self.assertRaises(ValueError):
                 self.collect(content=dataset(day))
 

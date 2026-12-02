@@ -32,7 +32,10 @@ def timestamp(value):
     result = datetime.fromisoformat(value)
     if result.tzinfo is None:
         raise ValueError("Missing EPSS timestamp timezone")
-    return result.astimezone(timezone.utc)
+    try:
+        return result.astimezone(timezone.utc)
+    except OverflowError as error:
+        raise ValueError("EPSS timestamp outside supported UTC range") from error
 
 
 def dataset_time(value):
