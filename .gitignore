@@ -225,6 +225,7 @@ __marimo__/
 # Local project environment and collector data
 .venv/
 .collector-cache/
+.epss-cache/
 *.pyc
 
 # Secret-bearing environment variants; keep configuration templates visible

@@ -242,7 +242,7 @@ async function initialize() {
 
         const sourceFailure = Object.values(
             sourceStates()
-        ).some(value => value.status !== "fresh" || value.age == null || value.age > 7200);
+        ).some(value => !value.healthy);
 
         const updated = Date.parse(
             metadata.last_update
@@ -1460,9 +1460,9 @@ function renderSources(content) {
             el(
                 "span",
 
-                `${value.status} | Age: ${value.age == null ? "Unknown" : Math.floor(value.age / 60) + " min"} | Last success: ${formatDate(value.lastSuccess)}`,
+                `${value.status}${value.dailyCache ? " (daily dataset)" : value.refreshFailed ? " (refresh failed)" : ""} | Age: ${value.age == null ? "Unknown" : Math.floor(value.age / 60) + " min"} | Last success: ${formatDate(value.lastSuccess)}${value.datasetDate ? " | Dataset: " + value.datasetDate : ""}`,
 
-                value.status === "fresh" && value.age != null && value.age <= 7200
+                value.healthy
                     ? "online"
                     : value.status === "unavailable"
                         ? "offline"
@@ -1550,9 +1550,30 @@ function sourceStates() {
         const timestamp = validDetails && typeof details.last_success === "string" &&
             /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(details.last_success)
             ? Date.parse(details.last_success) : NaN;
-        const age = Number.isFinite(timestamp) && timestamp <= Date.now()
+        let age = Number.isFinite(timestamp) && timestamp <= Date.now()
             ? (Date.now() - timestamp) / 1000 : null;
-        result[key] = { status, age, lastSuccess: age == null ? null : details.last_success };
+        const lastSuccess = age == null ? null : details.last_success;
+        let datasetDate = null;
+        if (key === "epss" && validDetails && typeof details.dataset_date === "string") {
+            const value = details.dataset_date;
+            const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+            const dated = dateOnly || /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+            let parsed = dated ? Date.parse(dateOnly ? value + "T00:00:00Z" : value) : NaN;
+            if (dateOnly && Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) !== value) parsed = NaN;
+            age = Number.isFinite(parsed) && parsed <= Date.now() ? (Date.now() - parsed) / 1000 : null;
+            if (age != null) datasetDate = value;
+        }
+        const refreshFailed = validDetails && details.refresh_failed === true;
+        const dailyCache = key === "epss" && status === "cached" &&
+            details?.available === true && details?.cache_used === true &&
+            details?.refresh_failed === false && datasetDate != null && lastSuccess != null &&
+            Date.now() - timestamp < 21600000 && age <= 172800;
+        let healthy = key === "epss" && datasetDate != null
+            ? (status === "fresh" || dailyCache) && !refreshFailed && lastSuccess != null &&
+                Date.now() - timestamp < 21600000 && age <= 172800
+            : status === "fresh" && age != null && age <= 7200;
+        if (details?.available === false || (key === "epss" && details?.dataset_date != null && datasetDate == null)) healthy = false;
+        result[key] = { status, age, lastSuccess, datasetDate, dailyCache, refreshFailed, healthy };
     }
     return result;
 }

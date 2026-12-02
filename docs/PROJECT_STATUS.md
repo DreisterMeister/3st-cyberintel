@@ -4,7 +4,19 @@ Inspection date: 2026-12-02. Repository: `DreisterMeister/3st-cyberintel`. Produ
 
 ## Current state
 
-### Phase 5.5b.4 / 5.5c — implementation evidence
+### Phase 5.6 — current implementation and integration evidence
+
+Owner-authorized [PR #10](https://github.com/DreisterMeister/3st-cyberintel/pull/10) was merged after verifying exact head `f5bf4aed98a73a6256c13aa5b817cfc58314620f`, complete diff, target main, successful Python 3.12 CI and all CodeQL checks. Merge SHA: `0a5c0ea00f10ae77d5f34ad93f1ebcd77577b7f5`. Historical head CI: CPython 3.12.16, 260 tests in 0.194s, `OK (expected failures=1)`.
+
+The automatic [production run 46861113023](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/46861113023) succeeded, including cache restore/save and both build/deploy jobs. Actual collection ran from 10:26:16 to 10:27:32 UTC on 2026-12-02 (about 76 seconds, within the cooperative 240-second budget). Actual logs/public metadata: 45 RSS articles from 3/3 feeds, 3,936 published CVEs, four KEV matches and 3,245 EPSS matches. All four sources were true/fresh, collection mode normal. Public metadata included attempt/success/availability/cache-use/age fields and publication marker `2026-12-02T11:27:32.409636+01:00`; deployed JavaScript contained `sourceStates()`. No local live collector or manual workflow dispatch occurred. Responsive rendering and the actual scheduled daily briefing cache path remain unverified.
+
+After fast-forwarding main, implementation continued on `codex/phase-5.6-epss-persistent-cache`: separate bounded full-gzip EPSS envelope, complete reload validation, arbitrary-CVE matches, six-hour refresh / 48-hour source-date expiry, atomic Last-Known-Good persistence, strict future/downgrade rejection, shared budget checks, explicit intentional-cache/fallback metadata and safe frontend display. Production workflows use separate EPSS cache keys and shared concurrency; RSS/NVD cache format and tests are unchanged. See ARCHITECTURE.md for format, memory and cross-run consistency limits.
+
+Actual local Python 3.13.14 verification: `pip check` successful; **290 tests in 0.719s**, **289 regular passes**, one preserved expected failure (`test_unsafe_qualitative_recommendation`), zero unexpected failures/errors. **30 new Python tests** retain all 260 existing tests. JavaScript syntax and **20 frontend cases** pass (**14 new**). Tests use mocked transport, controlled clocks and temporary directories; no dependency/interpreter/tool installation or system setting changes. The new Phase 5.6 PR is authorized for commit/push/CI inspection only, **not merge**. Python 3.12 and CodeQL evidence will be recorded after its actual run. Phase 5.6 production cache/runtime/storage measurements remain pending owner merge approval and deployment.
+
+AI-001, AI-002, AI-003, daily briefing persistence exception EX-001, DEP-001 and cache/concurrency limitations remain open. Requests 2.32.5 is unchanged; separate remediation to >=2.33.0 before Phase 6.0, followed by Phase 5.7 audit. Sections below preserve historical verification snapshots and their then-pending statuses; this section supersedes those as current integration status.
+
+### Phase 5.5b.4 / 5.5c — historical implementation evidence
 
 PR #9 was merged after rechecking exact reviewed head `59ca2db15b2fea98a6fe3c7d689e792e2a7c79bd`, all successful Python 3.12/CodeQL checks, complete nine-file scope and conflict-free status. Merge commit: `a461e86ee0feb2c65b7632d4deadc14ac1324ab7`.
 

@@ -115,6 +115,7 @@ def validate_metadata(line):
             raise ValueError("Missing EPSS score timezone")
     else:
         raise ValueError("Invalid EPSS score date")
+    return fields
 
 
 def probability(value):
@@ -127,7 +128,7 @@ def probability(value):
     return result
 
 
-def parse_dataset(content, requested_ids):
+def parse_dataset(content, requested_ids, metadata=None):
     """Validate every row and gzip trailer, even after all requested IDs match.
 
     The source has no declared record count: structural validity cannot prove
@@ -154,7 +155,9 @@ def parse_dataset(content, requested_ids):
                 if line.startswith("#"):
                     if header is not None or metadata_seen:
                         raise ValueError("Unexpected EPSS metadata line")
-                    validate_metadata(line)
+                    fields = validate_metadata(line)
+                    if metadata is not None:
+                        metadata.update(fields)
                     metadata_seen = True
                     continue
                 cells = next(csv.reader([line], strict=True))

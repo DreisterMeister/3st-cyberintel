@@ -19,7 +19,8 @@ from collectors.news import (
 )
 from collectors.nvd import collect_cves, DAYS_BACK
 from collectors.kev import collect_kev, enrich_with_kev
-from collectors.epss import collect_epss, enrich_with_epss
+from collectors.epss import enrich_with_epss
+from collectors.epss_cache import collect_epss, dataset_time
 
 from collectors.cache import (
     save_cache,
@@ -631,6 +632,7 @@ def _collect_intelligence():
 
             epss_attempt = utc_now()
             epss_details["attempted_at"] = epss_attempt
+
             check_budget()
             cve_ids = [
                 cve["id"]
@@ -663,6 +665,8 @@ def _collect_intelligence():
                 0
             )
             epss_details["attempted_at"] = epss_attempt
+            if hasattr(epss_scores, "source_details"):
+                epss_details = dict(epss_scores.source_details)
 
         except COLLECTION_ERRORS as error:
 
@@ -698,7 +702,7 @@ def _collect_intelligence():
 
         "normal"
 
-        if all(sources.values())
+        if all(sources.values()) and not epss_details.get("refresh_failed", False)
 
         else "degraded"
     )
@@ -766,7 +770,8 @@ def _collect_intelligence():
         if details["last_success"] is not None:
             details["age_seconds"] = max(0, int((
                 datetime.fromisoformat(metadata["last_update"])
-                - datetime.fromisoformat(details["last_success"])
+                - (dataset_time(details["dataset_date"]) if "dataset_date" in details
+                   else datetime.fromisoformat(details["last_success"]))
             ).total_seconds()))
 
     return news, cves, metadata
