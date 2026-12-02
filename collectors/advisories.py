@@ -32,7 +32,7 @@ def utc_now():
 
 def normalize_advisory(record):
     now = utc_now()
-    if not isinstance(record, dict) or record.get("type") != "reviewed":
+    if not isinstance(record, dict) or record.get("type") != "reviewed" or "withdrawn_at" not in record:
         raise ValueError("Unreviewed advisory")
     identifier = record.get("ghsa_id")
     if not isinstance(identifier, str) or not GHSA.fullmatch(identifier):
