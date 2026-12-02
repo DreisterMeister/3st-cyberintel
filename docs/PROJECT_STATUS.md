@@ -4,6 +4,20 @@ Inspection date: 2026-12-02. Repository: `DreisterMeister/3st-cyberintel`. Produ
 
 ## Current state
 
+### Phase 5.5b.4 / 5.5c — implementation evidence
+
+PR #9 was merged after rechecking exact reviewed head `59ca2db15b2fea98a6fe3c7d689e792e2a7c79bd`, all successful Python 3.12/CodeQL checks, complete nine-file scope and conflict-free status. Merge commit: `a461e86ee0feb2c65b7632d4deadc14ac1324ab7`.
+
+The automatic [production run](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/46857927954) succeeded, including cache restore/save, build and Pages deployment. Actual collection logs: RSS 3/3 sources, 45 articles; NVD three pages, 4,119 source records / 3,929 published CVEs; four KEV matches; EPSS scores for 3,284 CVEs. Published `https://intel.3st.ch/data/metadata.json` confirmed normal mode, all four sources true/fresh and matching counts. No workflow was manually dispatched and no live collector was run locally.
+
+Local main was fast-forwarded; branch `codex/phase-5.5b.4-5.5c-collector-resilience` contains the new work. Added a 240-second monotonic cooperative deadline, request/retry/delay/stream checks, recognised exhaustion with cache fallback, strict cached-CVE seven-day publication filtering on copies, source attempt/availability/cache-use metadata, source freshness UI and main-only daily briefing cache restore/save. No new permissions, schedules, dependencies or AI-generation deadline.
+
+The owner separately authorised controlling the existing cache-test publication clock: the 2099 synthetic fixtures remain unchanged, as do all assertions. Their frozen UTC clock now makes the intended publication window deterministic. No test was weakened.
+
+Actual local Python 3.13.14 verification: pip check successful; **260 tests in 0.500s**, `OK (expected failures=1)`: 259 regular passes, one preserved expected failure, zero unexpected failures/errors. **25 new Python tests** (17 budget/resilience, eight publication-window tests); all existing 235 retain their expected behaviour. JavaScript syntax check and six separate frontend metadata cases passed using the existing Node runtime. Responsive/visual manual checks and cooperative-deadline limitations are documented in ARCHITECTURE.md.
+
+Python 3.12 CI and CodeQL for the new feature PR are pending its push at this documentation revision. The new PR is not authorised for merge or production verification. Only PR #9 integration is production-verified. AI-001/002/003 and DEP-001 remain open. Requests remediation is scheduled as a separate PR before Phase 6.0; the next data feature is Phase 5.6 EPSS Caching. No hard process deadline, transactional publication or complete upstream population coverage is claimed.
+
 Python 3.12 is the CI/backend target. The application is a batch collection and briefing pipeline with a static GitHub Pages frontend. `main.py` reports version 0.1.0. The owner confirms phases 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1 complete; these are owner-provided acceptance statuses. KEV/EPSS hardening is implemented on the new feature branch; its integration and production verification remain pending. Next planned follow-up is 5.5b.4 Integration and Runtime Budget.
 
 DEV-01 added AGENTS.md and four linked project documents. DEV-02 finalized their review corrections and local development setup. DEV-03 added dedicated Pull Request CI and the branch/review process. DEV-04 committed/pushed the seven-file onboarding change and created PR #8. DEV-05 merged that explicitly authorised PR after verification and began isolated collector hardening. Existing workflows, requirements, frontend and AI implementation remain unchanged.

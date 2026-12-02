@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from intelligence.api_retry import get_with_retry
+from intelligence.runtime_budget import check_budget, BudgetExhausted
 
 
 FEEDS = {
@@ -154,6 +155,7 @@ def collect_feed(source, url):
 
     try:
 
+        check_budget()
         response.raise_for_status()
 
         if response.status_code != 200:
@@ -197,6 +199,7 @@ def collect_feed(source, url):
     seen_urls = set()
 
     for entry in entries[:MAX_ARTICLES_PER_SOURCE]:
+        check_budget()
 
         if not isinstance(entry, dict):
 
@@ -257,7 +260,8 @@ def collect_news():
 
             TypeError,
 
-            OverflowError
+            OverflowError,
+            BudgetExhausted
 
         ) as error:
 

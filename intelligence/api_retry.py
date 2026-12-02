@@ -9,6 +9,11 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
+if __package__:
+    from .runtime_budget import check_budget, budget_sleep
+else:
+    from runtime_budget import check_budget, budget_sleep
+
 
 MAX_ATTEMPTS = 3
 
@@ -144,11 +149,15 @@ def get_with_retry(
 
 def _request_with_retry(request, url, **kwargs):
 
+    timeout = kwargs.get("timeout", (5, 20))
+    request_allowance = sum(timeout) if isinstance(timeout, tuple) else timeout
+
     for attempt in range(
         1,
         MAX_ATTEMPTS + 1
     ):
 
+        check_budget(request_allowance)
         logging.info(
             "API attempt %d/%d",
             attempt,
@@ -193,7 +202,7 @@ def _request_with_retry(request, url, **kwargs):
                 delay
             )
 
-            time.sleep(delay)
+            budget_sleep(delay, sleep=time.sleep, reserve=request_allowance)
 
             continue
 
@@ -246,7 +255,7 @@ def _request_with_retry(request, url, **kwargs):
 
         response.close()
 
-        time.sleep(delay)
+        budget_sleep(delay, sleep=time.sleep, reserve=request_allowance)
 
     raise RuntimeError(
         "Unexpected retry loop termination"

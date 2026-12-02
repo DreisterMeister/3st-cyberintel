@@ -67,6 +67,13 @@ class TestCollectorResilience(unittest.TestCase):
 
     def setUp(self):
 
+        publication_clock = patch.object(
+            cyberintel, "publication_time",
+            return_value=datetime(2099, 1, 1, 9, tzinfo=timezone.utc)
+        )
+        publication_clock.start()
+        self.addCleanup(publication_clock.stop)
+
         temporary = tempfile.TemporaryDirectory()
 
         self.addCleanup(

@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from intelligence.api_retry import get_with_retry
+from intelligence.runtime_budget import check_budget, budget_sleep
 
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
@@ -328,6 +329,7 @@ def collect_cves():
 
         try:
 
+            check_budget()
             response.raise_for_status()
 
             if response.status_code != 200:
@@ -352,6 +354,7 @@ def collect_cves():
         )
 
         for item in entries:
+            check_budget()
 
             if (
 
@@ -439,6 +442,6 @@ def collect_cves():
 
         if page < MAX_PAGES:
 
-            time.sleep(PAGE_DELAY)
+            budget_sleep(PAGE_DELAY, sleep=time.sleep, reserve=sum(HTTP_TIMEOUT))
 
     raise ValueError("NVD pagination limit exceeded")

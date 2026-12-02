@@ -202,13 +202,15 @@ async function fetchJSON(path) {
 
 async function initialize() {
     try {
-        const [cves, news, metadata] =
+        const [cves, news, rawMetadata] =
             await Promise.all([
                 fetchJSON("data/cves.json"),
                 fetchJSON("data/news.json"),
                 fetchJSON("data/metadata.json")
             ]);
 
+        const metadata = rawMetadata && typeof rawMetadata === "object" && !Array.isArray(rawMetadata)
+            ? rawMetadata : {};
         if (
             !Array.isArray(cves) ||
             !Array.isArray(news)
@@ -220,7 +222,8 @@ async function initialize() {
 
         state.cves = cves;
         state.news = news;
-        state.metadata = metadata;
+        state.metadata = metadata && typeof metadata === "object" && !Array.isArray(metadata)
+            ? metadata : {};
 
         try {
             state.briefing = await fetchJSON(
@@ -238,8 +241,8 @@ async function initialize() {
             formatDate(metadata.last_update);
 
         const sourceFailure = Object.values(
-            metadata.sources ?? {}
-        ).some(value => value === false);
+            sourceStates()
+        ).some(value => value.status !== "fresh" || value.age == null || value.age > 7200);
 
         const updated = Date.parse(
             metadata.last_update
@@ -1441,7 +1444,10 @@ function renderSources(content) {
         ]
     ];
 
-    for (const [name, value] of sources) {
+    const freshness = sourceStates();
+    for (const [index, [name]] of sources.entries()) {
+        const key = ["news", "nvd", "kev", "epss"][index];
+        const value = freshness[key];
         const row = el(
             "div",
             "",
@@ -1454,24 +1460,29 @@ function renderSources(content) {
             el(
                 "span",
 
-                value === true
-                    ? "● Successful"
-                    : value === false
-                        ? "● Failed"
-                        : "● Unknown",
+                `${value.status} | Age: ${value.age == null ? "Unknown" : Math.floor(value.age / 60) + " min"} | Last success: ${formatDate(value.lastSuccess)}`,
 
-                value === true
+                value.status === "fresh" && value.age != null && value.age <= 7200
                     ? "online"
-                    : value === false
+                    : value.status === "unavailable"
                         ? "offline"
                         : "warning"
             )
         );
 
         status.append(row);
+        if (key === "news") {
+            const feeds = state.metadata.source_details?.news?.feed_status;
+            for (const feed of ["The Hacker News", "BleepingComputer", "SecurityWeek"]) {
+                const feedState = feeds && typeof feeds === "object" &&
+                    ["fresh", "unavailable"].includes(feeds[feed]) ? feeds[feed] : "unknown";
+                status.append(el("p", `${feed}: ${feedState} (latest attempt)`, "muted"));
+            }
+        }
     }
 
     status.append(
+        el("p", `Collection mode: ${["normal", "degraded"].includes(state.metadata.collection_mode) ? state.metadata.collection_mode : "unknown"}`),
         el(
             "p",
             `Last collection: ${formatDate(
@@ -1527,6 +1538,23 @@ function renderSources(content) {
         status,
         ai
     );
+}
+
+function sourceStates() {
+    const result = {};
+    for (const key of ["news", "nvd", "kev", "epss"]) {
+        const details = state.metadata.source_details?.[key];
+        const validDetails = details && typeof details === "object" && !Array.isArray(details);
+        const status = validDetails && ["fresh", "cached", "unavailable", "unknown"].includes(details.status)
+            ? details.status : state.metadata.sources?.[key] === false ? "unavailable" : "unknown";
+        const timestamp = validDetails && typeof details.last_success === "string" &&
+            /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(details.last_success)
+            ? Date.parse(details.last_success) : NaN;
+        const age = Number.isFinite(timestamp) && timestamp <= Date.now()
+            ? (Date.now() - timestamp) / 1000 : null;
+        result[key] = { status, age, lastSuccess: age == null ? null : details.last_success };
+    }
+    return result;
 }
 
 
