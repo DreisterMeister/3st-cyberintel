@@ -13,10 +13,10 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 | 5.5b.4 | Merged in PR #10; automatic production run 46861113023 verified within budget with normal mode. Scheduled daily briefing execution remains unverified. |
 | 5.5c | Merged in PR #10; published metadata and frontend assets verified. Responsive visual verification remains pending. |
 | 5.6 | PR #11 merged as a491488; automatic production run 46864704781 verified cold-cache creation/save, source-age metadata, normal mode and Pages. Cross-run EPSS restore/reuse now verified by run 46867761458; scheduled briefing execution and responsive rendering remain pending. |
-| 5.7 | Interim Security Audit documented in INTERIM_SECURITY_AUDIT.md; scoped response/cache/provider-output remediations verified locally (328 Python / 30 JavaScript cases). AI-001/002/003 and EX-001 remain open. Conditional Go for separately reviewed Phase 6.0 development, Python 3.12 CI/CodeQL passed on PR #13 feature head 782c5db, with current-head checks required for follow-ups; owner acceptance, audit merge and production remediation verification remain pending. |
+| 5.7 | PR #13 merged as cb26243 after exact-head CI/CodeQL and owner authorization. Automatic production run 46880011291 verified collector/cache compatibility, 328 tests and Pages. SEC-002 live AI behavior and scheduled briefing remain unverified; AI-001/002/003 and EX-001 remain open. Historical audit evidence is preserved unchanged in INTERIM_SECURITY_AUDIT.md. |
 | 6.0 | Additional Intelligence Sources programme; implement only after dependency remediation acceptance and the Phase 5.7 audit, through separately approved tasks. |
-| 6.1 | News Aggregation and Per-Source Resilience: review the current all-or-nothing RSS snapshot, optional-source failure isolation, per-source Last-Known-Good caching, freshness, deduplication, ordering and filters before adding feeds. |
-| 6.2 | Expanded Cyber News Sources: preserve the three current feeds; prioritise heise security and Swiss BACS/NCSC after official feed/API and redistribution review. |
+| 6.1 | Implemented on `codex/phase-6.1-6.2-news-expansion`: independent bounded per-feed LKG, explicit partial coverage/attempts, runtime reserve, chronological aggregation and news filters. Local verification recorded in PROJECT_STATUS.md; feature PR review/CI required before merge. |
+| 6.2 | Four configured feeds: original three plus verified heise security; new feed excluded from AI by an original-three ID allowlist. BACS and seven candidates remain disabled behind documented endpoint/rights gates in NEWS_SOURCE_REVIEW.md. Owner review required; no feature merge authorized. |
 | 6.3 | Additional Vulnerability Intelligence Sources: evaluate Exploit-DB metadata references, OSV, GitHub Security Advisories and vendor advisories; preserve provenance and unknown metrics. |
 | 6.4 | Serverless Backend Architecture Evaluation: compare Cloudflare Workers and suitable alternative free-tier services for authenticated on-demand lookups; owner approval required before infrastructure selection/provisioning. |
 | 6.5 | Passive IP Intelligence: reputation, ASN, RDAP, DNS and geolocation, gated on provider review and the approved backend/privacy design where required. |
@@ -47,13 +47,19 @@ Plan **SECURITY TOOLS** with Vulnerability Scanner, Exploit Search (subject to f
 
 CVE Explorer will offer an accessible source-selection menu from a clickable CVE identifier: NVD, Exploit-DB CVE search, CVE.org and vendor advisories when available. Verify official URL formats before implementation. Validate CVE identifiers, use fixed trusted destination origins and safe URL construction/external-link attributes. Do not automatically open multiple tabs. Label search destinations separately from confirmed matching references; an Exploit-DB search link does not establish that an exploit exists.
 
+## Phase 6.1–6.2 implementation status
+
+PR #13 was conditionally owner-authorized and merged after exact reviewed-head CI/CodeQL and diff checks; production verification is recorded in PROJECT_STATUS.md. The historical audit report is unchanged. The current isolated feature implements per-source resilience and heise integration, approved navigation ordering and safe news filters/status. It preserves all original test/security coverage, Python 3.12 compatibility and existing production/dependency configuration. New feature PR merge remains an owner decision.
+
+See [NEWS_SOURCE_REVIEW.md](NEWS_SOURCE_REVIEW.md) for actual sources, official evidence, revocable permissions and exact deferred-source gates. BACS cannot be silently enabled from the old NCSC redirect or an assumed NSB publisher ID. AI-001/002/003 remain unresolved: the explicit original-three AI source allowlist isolates expansion but does not solve unsafe free prose. Future AI source expansion needs separate approval. Phase **6.3 remains the next vulnerability-intelligence work package**; the following preserved plans remain requirements rather than completion claims.
+
 ## News sources and aggregation — Phases 6.1–6.2
 
 Preserve The Hacker News, BleepingComputer and SecurityWeek. Prioritise **heise security** and the **Swiss Federal Office for Cybersecurity (BACS/NCSC)**. Evaluate KrebsOnSecurity, SANS Internet Storm Center, CISA Security Advisories, CERT-Bund, Microsoft Security Blog, Google Threat Intelligence and Cisco Talos.
 
 Before each integration, verify official RSS/Atom feeds or APIs, licensing, attribution, redistribution permissions and rate limits. Preserve original article links; for heise, specifically respect RSS redistribution conditions and image restrictions. Support German and English articles, source/language filtering, duplicate detection, per-source freshness and chronological ordering. No current feed URL, permission or quota is assumed verified by this plan.
 
-Review the existing all-or-nothing RSS snapshot **before** expanding feed count. A single optional source outage must not invalidate healthy sources. Evaluate validated per-source Last-Known-Good caching with original timestamps, accurate availability/freshness and explicit failed-refresh state. Preserve bounded collection budgets and input sanitisation. Implement and test the revised aggregation policy through a separate approved task.
+The owner-authorized Phase 6.1–6.2 feature replaces the old all-or-nothing RSS policy with independently validated per-source snapshots, original timestamps, explicit freshness/coverage and bounded resource use. A failed source cannot invalidate healthy sources. Implementation/test evidence is recorded above; future feeds must satisfy the same gates.
 
 ## Additional sources and passive lookups — Phases 6.3–6.7
 

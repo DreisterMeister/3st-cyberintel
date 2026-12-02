@@ -33,6 +33,18 @@ def check_budget(required=0):
         budget.check(required)
 
 
+@contextmanager
+def limited_budget(seconds, reserve=0):
+    """Child deadline cannot extend its parent; reserve time for later collectors."""
+    parent = _active.get()
+    allowance = seconds if parent is None else min(seconds, parent.remaining() - reserve)
+    if allowance <= 0:
+        raise BudgetExhausted("Collector runtime budget exhausted")
+    child = RuntimeBudget(allowance, clock=None if parent is None else parent.clock)
+    with collection_budget(child):
+        yield child
+
+
 def budget_sleep(delay, sleep=None, reserve=0):
     check_budget(delay + reserve)
     (time.sleep if sleep is None else sleep)(delay)

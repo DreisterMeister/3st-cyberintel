@@ -71,27 +71,10 @@ def make_feed(entries=None, bozo=False):
 
 
 def source_articles(source):
-
-    return [
-
-        {
-
-            "title": "Synthetic article",
-
-            "source": source,
-
-            "url": (
-
-                "https://example.invalid/"
-
-                + source.lower().replace(" ", "-")
-            ),
-
-            "published": None,
-
-            "summary": ""
-        }
-    ]
+    source_id, config = next((i, c) for i, c in news.SOURCES.items() if c["name"] == source)
+    return [{"title": "Synthetic article", "source_id": source_id, "source": source,
+             "language": config["language"], "url": "https://" + config["article_hosts"][0] + "/synthetic",
+             "published": None, "summary": ""}]
 
 
 class TestRSSFeedValidation(unittest.TestCase):
@@ -352,209 +335,68 @@ class TestRSSCollection(unittest.TestCase):
         )
 
     def test_all_sources_successful(self):
-
-        self.collect_feed.side_effect = (
-            self.successful_feed
-        )
-
-        data, fresh, details = (
-            self.collect_with_cache()
-        )
-
+        self.collect_feed.side_effect = self.successful_feed
+        data, fresh, details = self.collect_with_cache()
         self.assertTrue(fresh)
+        self.assertEqual(len(data), len(news.SOURCES))
+        self.assertEqual(details["status"], "fresh")
+        self.assertTrue(details["complete_coverage"])
+        self.assertEqual(details["feed_status"], {source: "fresh" for source in news.FEEDS})
+        for source_id in news.SOURCES:
+            stored = news.news_cache.load(source_id)
+            self.assertIsNotNone(stored)
+            self.assertEqual(stored["data"], source_articles(news.SOURCES[source_id]["name"]))
 
-        self.assertEqual(
-            len(data),
-            3
-        )
-
-        self.assertEqual(
-            details["status"],
-            "fresh"
-        )
-
-        self.assertEqual(
-
-            details["feed_status"],
-
-            {
-                source: "fresh"
-                for source in news.FEEDS
-            }
-        )
-
-        stored = cache.load_cache("news")
-
-        self.assertIsNotNone(stored)
-
-        self.assertEqual(
-            stored["data"],
-            data
-        )
-
-    def test_partial_failure_rejected(self):
-
-        self.collect_feed.side_effect = (
-            self.partially_failed_feed
-        )
-
-        with self.assertRaises(
-            news.NewsCollectionError
-        ) as context:
-
-            news.collect_news()
-
-        self.assertEqual(
-
-            context.exception.feed_status,
-
-            {
-
-                "The Hacker News": "fresh",
-
-                "BleepingComputer": "unavailable",
-
-                "SecurityWeek": "fresh"
-            }
-        )
-
-        self.assertEqual(
-            self.collect_feed.call_count,
-            3
-        )
+    def test_partial_failure_isolated(self):
+        self.collect_feed.side_effect = self.partially_failed_feed
+        result = news.collect_news()
+        self.assertEqual(len(result), len(news.SOURCES) - 1)
+        self.assertFalse(result.source_details["complete_coverage"])
+        self.assertEqual(result.source_details["feed_status"]["BleepingComputer"], "unavailable")
+        self.assertEqual(self.collect_feed.call_count, len(news.SOURCES))
 
     def test_partial_failure_preserves_cache(self):
-
-        cache.save_cache(
-            "news",
-            [TEST_ARTICLE]
-        )
-
-        path = cache.cache_path("news")
-
+        self.collect_feed.side_effect = self.successful_feed
+        news.collect_news()
+        path = news.news_cache.path_for("bleeping-computer")
         original_bytes = path.read_bytes()
-
-        original_cache = cache.load_cache("news")
-
-        self.collect_feed.side_effect = (
-            self.partially_failed_feed
-        )
-
-        data, fresh, details = (
-            self.collect_with_cache()
-        )
-
+        original_cache = news.news_cache.load("bleeping-computer")
+        self.collect_feed.side_effect = self.partially_failed_feed
+        data, fresh, details = self.collect_with_cache()
         self.assertFalse(fresh)
-
-        self.assertEqual(
-
-            data,
-
-            [TEST_ARTICLE]
-        )
-
-        self.assertEqual(
-            details["status"],
-            "cached"
-        )
-
-        self.assertEqual(
-
-            details["last_success"],
-
-            original_cache["cached_at"]
-        )
-
-        self.assertEqual(
-
-            details["feed_status"]["BleepingComputer"],
-
-            "unavailable"
-        )
-
-        self.assertEqual(
-
-            path.read_bytes(),
-
-            original_bytes
-        )
+        self.assertEqual(len(data), len(news.SOURCES))
+        self.assertEqual(details["status"], "cached")
+        self.assertTrue(details["complete_coverage"])
+        feed = details["feeds"]["bleeping-computer"]
+        self.assertEqual(feed["status"], "cached")
+        self.assertEqual(feed["attempt_status"], "failed")
+        self.assertEqual(feed["last_success"], original_cache["cached_at"])
+        self.assertEqual(path.read_bytes(), original_bytes)
 
     def test_partial_failure_without_cache(self):
-
-        self.collect_feed.side_effect = (
-            self.partially_failed_feed
-        )
-
-        data, fresh, details = (
-            self.collect_with_cache()
-        )
-
-        self.assertEqual(
-            data,
-            []
-        )
-
+        # Ambiguous legacy aggregate data is never promoted to trusted provenance.
+        cache.save_cache("news", [TEST_ARTICLE])
+        path = cache.cache_path("news")
+        original = path.read_bytes()
+        self.collect_feed.side_effect = self.partially_failed_feed
+        data, fresh, details = self.collect_with_cache()
+        self.assertEqual(len(data), len(news.SOURCES) - 1)
         self.assertFalse(fresh)
-
-        self.assertEqual(
-            details["status"],
-            "unavailable"
-        )
-
-        self.assertIsNone(
-            details["last_success"]
-        )
-
-        self.assertEqual(
-
-            details["feed_status"]["BleepingComputer"],
-
-            "unavailable"
-        )
-
-        self.assertFalse(
-
-            cache.cache_path("news").exists()
-        )
+        self.assertTrue(details["available"])
+        self.assertFalse(details["complete_coverage"])
+        self.assertIsNone(details["feeds"]["bleeping-computer"]["last_success"])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertIsNone(news.news_cache.load("bleeping-computer"))
 
     def test_all_sources_unavailable(self):
-
-        self.collect_feed.side_effect = (
-            requests.ConnectionError()
-        )
-
-        data, fresh, details = (
-            self.collect_with_cache()
-        )
-
-        self.assertEqual(
-            data,
-            []
-        )
-
+        self.collect_feed.side_effect = requests.ConnectionError()
+        data, fresh, details = self.collect_with_cache()
+        self.assertEqual(data, [])
         self.assertFalse(fresh)
-
-        self.assertEqual(
-            details["status"],
-            "unavailable"
-        )
-
-        self.assertEqual(
-
-            details["feed_status"],
-
-            {
-                source: "unavailable"
-                for source in news.FEEDS
-            }
-        )
-
-        self.assertEqual(
-            self.collect_feed.call_count,
-            3
-        )
+        self.assertEqual(details["status"], "unavailable")
+        self.assertEqual(details["feed_status"], {source: "unavailable" for source in news.FEEDS})
+        self.assertEqual(self.collect_feed.call_count, len(news.SOURCES))
 
 
 if __name__ == "__main__":
-
     unittest.main()

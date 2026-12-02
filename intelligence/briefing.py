@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 if __package__:
 
+    from .news_sources import ai_news
     from .validation import validate_briefing
 
     from .report_builder import (
@@ -31,6 +32,7 @@ if __package__:
 
 else:
 
+    from news_sources import ai_news
     from validation import validate_briefing
 
     from report_builder import (
@@ -240,7 +242,7 @@ def prepare_intelligence(news, cves, metadata):
             "url": article.get("url", "")
         }
 
-        for article in news[:MAX_NEWS]
+        for article in ai_news(news)[:MAX_NEWS]
     ]
 
     sanitized_news = [
