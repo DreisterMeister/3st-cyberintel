@@ -32,7 +32,9 @@ OK (expected failures=1)
 
 **63 new tests:** 22 KEV collector tests, 37 EPSS collector tests and four orchestration integration tests. Total: 234 regular passes, one preserved expected failure, zero unexpected failures/errors. Existing 172 tests retain their prior expected behaviour; no existing tests were edited. Tests use mocked transport and synthetic fixtures. No live production collector or AI laboratory was executed locally, no dependency was changed and no new interpreter/tool was installed. Code/CLI/API only; no PC/browser control used in DEV-05.
 
-Python 3.12 CI/CodeQL for the new feature PR must be checked after its authorised push; no new collector production verification is claimed. The new PR is not authorised for merge. Global runtime budget remains 5.5b.4, detailed freshness 5.5c, persistent EPSS caching 5.6; AI-001 through AI-003 remain open. See ARCHITECTURE.md for limits and non-deadline runtime estimates.
+Feature commit `564ce7cbfd3cab580c2437d2324b3c69a75218e2` was pushed and [PR #9](https://github.com/DreisterMeister/3st-cyberintel/pull/9) created against main. Its [Pull Request CI run](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/46852810881) succeeded using CPython 3.12.16: pip check successful, **235 tests in 0.191s**, `OK (expected failures=1)`. The expected failure was confirmed in the actual job log. All CodeQL language checks (Python, JavaScript/TypeScript, Actions) and the aggregate check succeeded; the aggregate reported no new alerts in changed code. These results are tied to the feature commit; a documentation-only follow-up must still receive its own current-head checks.
+
+PR #9 was open, unmerged and conflict-free at verification. No new collector production verification is claimed and its merge is not authorised. Global runtime budget remains 5.5b.4, detailed freshness 5.5c, persistent EPSS caching 5.6; AI-001 through AI-003 remain open. See ARCHITECTURE.md for limits and non-deadline runtime estimates.
 
 ## Historical implementation and verification — DEV-03
 
