@@ -13,7 +13,7 @@ function node(tag) {
 const content = node("main");
 const context = vm.createContext({URL, console: {error() {}, warn() {}}, fetch: async () => {throw new Error("Offline fixture");}, document: {addEventListener() {}, querySelectorAll: () => [],
     getElementById: () => content, createElement: node}, window: {addEventListener() {}}});
-for (const file of ["references", "briefing", "app"]) vm.runInContext(fs.readFileSync(`assets/js/${file}.js`, "utf8"), context);
+for (const file of ["references", "briefing", "scanner", "scanner_ui", "app"]) vm.runInContext(fs.readFileSync(`assets/js/${file}.js`, "utf8"), context);
 const run = code => vm.runInContext(code, context);
 const current = JSON.parse(fs.readFileSync("data/briefing.json", "utf8"));
 // Keep adversarial fixtures independent of daily generated data. The first

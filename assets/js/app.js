@@ -26,6 +26,7 @@ const titles = {
     cves: "CVE Explorer",
     kev: "Known Exploited Vulnerabilities",
     epss: "EPSS Ranking",
+    scanner: "Vulnerability Scanner",
     sources: "Intelligence Source Status"
 };
 
@@ -358,6 +359,7 @@ function navigate(view) {
 
 function render() {
     closeSourceMenu();
+    disposeScanner();
     const content = $("content");
 
     content.replaceChildren();
@@ -380,6 +382,10 @@ function render() {
         case "kev":
         case "epss":
             renderCVEView(content);
+            break;
+
+        case "scanner":
+            renderScanner(content);
             break;
 
         case "sources":

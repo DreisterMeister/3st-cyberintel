@@ -15,6 +15,8 @@ const context = vm.createContext({
 });
 vm.runInContext(fs.readFileSync("assets/js/references.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/briefing.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/scanner.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/scanner_ui.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);
 let cases = 0;
 function test(run) {run(); cases++;}

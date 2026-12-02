@@ -10,7 +10,7 @@
               default-src 'none';
               script-src 'self';
               style-src 'self';
-              connect-src 'self';
+              connect-src 'self' https://api.github.com https://api.first.org;
               img-src 'self';
               font-src 'self';
               object-src 'none';
@@ -31,11 +31,13 @@
 
     <title>3ST CyberIntel</title>
 
-    <link rel="stylesheet" href="assets/css/style.css?v=0.4.0">
+    <link rel="stylesheet" href="assets/css/style.css?v=0.5.0">
 
     <script src="assets/js/references.js?v=0.3.0" defer></script>
     <script src="assets/js/briefing.js?v=0.4.0" defer></script>
-    <script src="assets/js/app.js?v=0.4.0" defer></script>
+    <script src="assets/js/scanner.js?v=0.5.0" defer></script>
+    <script src="assets/js/scanner_ui.js?v=0.5.0" defer></script>
+    <script src="assets/js/app.js?v=0.5.0" defer></script>
 </head>
 
 
@@ -74,6 +76,12 @@
 
             <button data-view="epss">
                 EPSS Ranking
+            </button>
+
+            <p class="nav-label">SECURITY TOOLS</p>
+
+            <button data-view="scanner">
+                Vulnerability Scanner
             </button>
 
             <p class="nav-label">SYSTEM</p>
