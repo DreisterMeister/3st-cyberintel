@@ -90,16 +90,59 @@ def calculate_delay(attempt, retry_after=None):
     )
 
 
-def post_with_retry(
+def post_with_retry(url, *, post=None, **kwargs):
+
+    return _request_with_retry(
+        requests.post if post is None else post,
+        url,
+        **kwargs
+    )
+
+
+def get_with_retry(
     url,
     *,
-    post=None,
+    get=None,
+    timeout=(5, 20),
     **kwargs
 ):
 
-    if post is None:
+    if timeout is None:
+        raise ValueError(
+            "GET requires a finite timeout"
+        )
 
-        post = requests.post
+    values = (
+        timeout
+        if isinstance(timeout, tuple)
+        else (timeout,)
+    )
+
+    if (
+        len(values) != (
+            2 if isinstance(timeout, tuple) else 1
+        )
+        or any(
+            type(value) not in (int, float)
+            or not math.isfinite(value)
+            or value <= 0
+            for value in values
+        )
+    ):
+
+        raise ValueError(
+            "GET requires a positive finite timeout"
+        )
+
+    return _request_with_retry(
+        requests.get if get is None else get,
+        url,
+        timeout=timeout,
+        **kwargs
+    )
+
+
+def _request_with_retry(request, url, **kwargs):
 
     for attempt in range(
         1,
@@ -114,7 +157,7 @@ def post_with_retry(
 
         try:
 
-            response = post(
+            response = request(
                 url,
                 **kwargs
             )
