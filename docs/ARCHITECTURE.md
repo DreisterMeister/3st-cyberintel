@@ -1,0 +1,93 @@
+# Architecture
+
+Repository inspection date: 2026-12-02. This describes checked-in behaviour, not a live production audit.
+
+## Runtime and data flow
+
+There is no always-on backend or database. Python 3.12 batch jobs run in GitHub Actions; GitHub Pages serves static HTML/CSS/vanilla JavaScript and JSON. `CNAME` identifies `intel.3st.ch`. Direct runtime dependencies are `requests` and `feedparser`; `requirements.txt` pins transitive packages and hashes.
+
+The supported local development environment is Windows/Python 3.13.14 in the existing `.venv`. Python 3.12 is the Pull Request CI and production compatibility target; local test success does not prove Python 3.12 compatibility. New application code must avoid Python 3.13-exclusive syntax/APIs. The school-managed laptop must not receive another interpreter or device-policy workarounds. Actual workflow inventory is described below; implemented workflow configuration is distinct from verified execution.
+
+```text
+RSS feeds ------> collectors/news.py ----> validated news ----+
+NVD CVE API ----> collectors/nvd.py ------> validated CVEs ----+--> main.py
+                        RSS/NVD Last-Known-Good cache <------>+      |
+CISA KEV -------> collectors/kev.py ------> KEV enrichment ---------+
+FIRST EPSS -----> collectors/epss.py -----> EPSS enrichment --------+
+                                                                  |
+                                     data/{news,cves,metadata}.json
+                                                                  |
+             intelligence/briefing.py <----------------------------+
+               | sanitized, limited external context
+               v
+         OpenRouter qualitative analysis
+               | strict JSON parsing, field/pattern validation
+               v
+   deterministic report_builder + recommendations / fallback
+               | final validation
+               v
+       data/briefing.json --> GitHub Pages --> assets/js/app.js
+```
+
+## Collection and persistence
+
+- `main.py` orchestrates independent RSS and NVD collection, validation, enrichment and publication. If both primary sources are unavailable without usable cache, collection aborts. Otherwise metadata reports normal or degraded collection and per-source details.
+- `collectors/news.py` fetches The Hacker News, BleepingComputer and SecurityWeek. It validates feed parsing and article links, deduplicates URLs and caps selection at 20 entries per feed / 60 articles overall. A partial feed collection is rejected as a live snapshot, protecting the previous complete cache. Per-feed status is included in metadata.
+- `collectors/nvd.py` requests the previous seven days from NVD API 2.0. Pagination is capped at eight pages of 2,000 records with six-second inter-page delays. It validates page completeness, stable totals, duplicates, identifiers, timestamps and CVSS versions/ranges. Rejected records count towards pagination but are not published. Missing CVSS remains unknown.
+- `collectors/cache.py` supports only `news` and `nvd`, in ignored `.collector-cache/` files. Do not commit local caches. Schema/source/timestamp checks reject corrupt, future-dated or older-than-48-hour caches. `main.collect_with_cache` validates fresh data before saving and cached data before use. Writes use temporary files followed by replacement. KEV/EPSS are not cached.
+- Enrichment operates on copies; old KEV/EPSS fields are reset. Failures leave unknown metrics. Final enrichment validation precedes publication. JSON files are individually replaced atomically; the dataset as a whole is not a transactional snapshot.
+- `collectors/kev.py` currently performs a single JSON download with timeout `(10, 60)` and constructs a CVE-keyed catalog. Empty catalogs fail. Comprehensive catalog integrity validation and shared retries remain planned.
+- `collectors/epss.py` downloads gzip CSV with timeout `(10, 90)`, checks required columns and selects requested CVEs. Final orchestration validates numeric ranges. Shared retries, broader dataset validation and resource limits remain planned.
+
+## Intelligence generation
+
+`intelligence/briefing.py` loads collection JSON, normalizes and ranks up to ten CVEs by KEV, EPSS and CVSS, and selects up to ten news articles. Source availability gates enrichment metrics. `input_sanitizer.py` normalizes Unicode, strips markup/blocked content and control characters, caps input lengths and allowlists AI context fields. Plain-text malicious instructions can survive sanitation.
+
+OpenRouter uses `openrouter/free`; the API key is read from the environment. The AI may supply only `executive_summary` and `news_analysis`. `report_builder.py` rejects duplicate JSON keys, unexpected fields and selected unsafe patterns. CVE metrics and the recommendations in `recommendations.py` come from Python logic, not AI. Recommendation triggers include confirmed KEV membership, CVSS >= 9.0, EPSS >= 0.10 and missing metrics.
+
+`api_retry.py` provides up to three attempts, exponential backoff with jitter and a 30-second delay cap for transient network/status failures. Excessive Retry-After values prevent an early retry; TLS failures are not retried. RSS/NVD use GET helpers; AI uses POST with explicit timeout `(10, 180)` and redirects disabled. KEV/EPSS do not yet use these helpers.
+
+Expected AI availability/output failures permit deterministic fallback only when enabled by the production briefing entry point. Fallback keeps cost unknown. Unexpected nonzero reported API cost and final report integrity failures remain fatal. `validation.py` checks final report structure, size, unsafe patterns and CVE allowlisting. Structural controls do not establish semantic correctness; AI-001 through AI-003 remain open.
+
+## Frontend and trust boundaries
+
+`index.html`, `assets/css/style.css` and `assets/js/app.js` implement overview, briefing, news, CVE explorer, KEV subset, EPSS ranking and source status views. The browser fetches same-origin JSON; briefing availability is optional. Search/filter/pagination use the current seven-day CVE dataset, not a historical index.
+
+DOM helpers use `createElement`, `textContent` and `replaceChildren`. Link helpers restrict schemes to HTTP(S) and set `noopener noreferrer`. The HTML contains a restrictive meta CSP and no-referrer policy. Frontend validation is partial, not a complete JSON schema validator. A two-hour overall stale-data warning already exists; detailed cached/fresh/unavailable source presentation remains future work.
+
+External providers, cache files, AI responses and published JSON cross validation boundaries. AI text is unverified narrative. Software detection or a CVE match alone cannot establish asset applicability. No browser-side secret is required.
+
+## Automation and architectural exception
+
+| Workflow | Checked-in behaviour |
+| --- | --- |
+| `pull-request-ci.yml` | Pull requests targeting main and manual dispatch; Python 3.12 dependency integrity/checks and deterministic unit tests only, with a five-minute timeout and read-only token. No deployment, live APIs or production cache. |
+| `update-intel.yml` | Main push, manual dispatch and twice-hourly schedule; tests, cache restore, collection, cache save, static artifact and Pages deployment. Build is main-only; deploy has scoped Pages/OIDC write permissions. |
+| `daily-briefing.yml` | Daily at 05:17 UTC or manual dispatch; checks out main, tests, collects, generates briefing using the secret, restores other data files and commits/pushes only the briefing. |
+| `ai-security-lab.yml` | Manual deterministic tests plus live AI security laboratory. |
+| `test-openrouter.yml` | Manual live API connection diagnostic. |
+| `generate-lockfile.yml` | Manual pip-tools lock generation, hash verification and artifact upload. |
+
+All checked-in `uses:` references are commit-SHA pinned. Dependabot proposes weekly pip and Action updates. Production dependency installation uses `--require-hashes`; lock-generation tooling itself is installed by version without hashes.
+
+The owner explicitly approves the existing daily briefing bot's direct main push as a persistence mechanism. A downstream deployment trigger is intended but unverified. The prohibition on direct main pushes applies to agents and unreviewed development changes. This is an architectural exception, not a confirmed vulnerability. The workflow uses job-level `contents: write` and checkout credentials. Its privileges, review bypass, concurrent update handling and actual downstream trigger behaviour require Phase 5.7 review. In particular, do not assume a push made with the default Actions token triggers another workflow; verify the effective token and deployment mechanism during that review.
+
+GitHub documents that a `GITHUB_TOKEN` push does not trigger a subsequent push workflow: [Triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow). The independent twice-hourly deployment schedule also exists; actual production execution history was not inspected.
+
+## Development and Pull Request CI
+
+Start from the latest reviewed main, create a feature branch, implement only the authorised task, run local deterministic tests and inspect the entire diff. Commit after owner authorisation, push only the feature branch when authorised and open a PR targeting main. Verify Python 3.12 CI on the latest PR revision, obtain owner approval and merge only after explicit approval. Then inspect the resulting production deployment and published data. CI is not a deployment mechanism.
+
+`pull-request-ci.yml` uses `pull_request` (default opened, synchronize and reopened activities) filtered to base branch `main`, plus `workflow_dispatch`. Default checkout tests the PR merge ref. The only job has ID `deterministic-tests` and stable display/check name `Python 3.12 deterministic tests`. It runs on `ubuntu-latest` with Python 3.12 and a five-minute job timeout. Commands install `requirements.txt` with `--require-hashes`, run `pip check` and discover the deterministic suite without hardcoding its count.
+
+Permissions are exactly workflow-level `contents: read`; unspecified token permissions are not granted. Checkout sets `persist-credentials: false`. Checkout and setup-python SHAs are reused exactly from existing workflows. No production secrets, environments, write/Pages/OIDC grants, collector execution, live AI tests, caches or artifact deployment are configured. PR-controlled code is still executed as part of testing; least privilege limits its authority, not its ability to execute on the ephemeral hosted runner.
+
+Concurrency group `pull-request-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}` and `cancel-in-progress: true` cancel superseded runs for the same PR. Manual dispatches use their ref and a separate event namespace. Metadata is used only in concurrency configuration, never interpolated into shell commands. See GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) and [concurrency guidance](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+
+### Recommended main protection — owner action only
+
+After the first actual successful PR CI run, configure protection/rulesets for `main` to require a PR, owner review, resolved conversations and the check `Python 3.12 deterministic tests` from GitHub Actions. Select the actual check shown by GitHub rather than guessing a composite UI label. Keep job names unique, require the branch to be current with main, dismiss stale approvals after relevant changes, and block force pushes/deletion. Where supported, restrict bypass and apply protections to administrators. A solo owner cannot approve their own PR in GitHub; review/approval settings must reflect available independent reviewers while retaining explicit owner merge authorisation.
+
+Do not enable these settings automatically. Required PR reviews and status checks can block the daily briefing bot's intentional direct main push, which has no PR CI result for its generated commit. Broad bypasses would weaken controls. Before enforcement, Phase 5.7 must assess effective bot identity, rule interactions, narrowly scoped supported exceptions versus reviewed PR/artifact persistence alternatives, and continued production availability. No bypass is approved by this recommendation. Actual protection settings remain unverified and unchanged.
+
+Do not enable a merge queue without a separately reviewed `merge_group` trigger; this workflow currently handles PRs and manual dispatch only. Manual dispatch availability depends on the workflow being present on the default branch. See GitHub's [protected branches guidance](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) and [workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).

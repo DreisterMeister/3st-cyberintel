@@ -1,0 +1,166 @@
+# Project status
+
+Inspection date: 2026-12-02. Repository: `DreisterMeister/3st-cyberintel`. Production URL: https://intel.3st.ch. Production branch: `main`. DEV-01 branch: `codex/dev-01-repository-onboarding`.
+
+## Current state
+
+Python 3.12 is the CI/backend target. The application is a batch collection and briefing pipeline with a static GitHub Pages frontend. `main.py` reports version 0.1.0. The owner confirms phases 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1 complete; these are owner-provided acceptance statuses. Next: 5.5b.3.2 CISA KEV Collector Hardening. DEV-01 does not implement it.
+
+DEV-01 added AGENTS.md and four linked project documents. DEV-02 finalized their review corrections and local development setup on the same branch. DEV-03 adds dedicated Pull Request CI and the branch/review process. Existing README, application code, tests, dependency declarations and workflows are preserved. No merge, push, deployment, workflow dispatch, live AI test or production secret access was performed.
+
+## Latest implementation and verification — DEV-03
+
+Implemented `.github/workflows/pull-request-ci.yml`, named `Pull Request CI`, with PRs targeting main and manual dispatch. Stable job/check name: `Python 3.12 deterministic tests` (job ID `deterministic-tests`). Runner: ubuntu-latest; Python: 3.12; timeout: five minutes. Workflow permissions are exactly `contents: read`; checkout credentials are not persisted. The checkout and setup-python commit SHAs are reused from the existing production/test workflows. Dependencies are installed with `--require-hashes`, followed by `pip check` and the complete deterministic suite.
+
+The concurrency group includes event name and PR number (ref fallback for dispatch), with superseded runs cancelled. No untrusted metadata is interpolated into shell commands. No production secrets, write/Pages/OIDC grants, collectors, live API tests, production caches or deployment operations are configured. No existing workflow, application, tests, requirements or version labels were modified.
+
+Actual local verification using the existing Python 3.13.14 `.venv` on 2026-12-02:
+
+```text
+No broken requirements found.
+Ran 172 tests in 0.419s
+OK (expected failures=1)
+```
+
+171 regular passes, one preserved expected failure, no unexpected failures and no errors. No dependency installation was needed in DEV-03. Python 3.13 remains the permanent supported local environment; Python 3.12 CI remains authoritative for production compatibility.
+
+The new workflow received static inspection for YAML indentation/mapping/list/scalar syntax, trigger safety, permissions, exact 40-character SHA reuse, checkout credentials, concurrency and fixed commands. No additional YAML validation tool was installed; no parser or GitHub Actions execution result is claimed. GitHub's workflow validation and the first actual Python 3.12 run remain pending the authorised feature-branch push/PR. Static review and local tests do not replace that run.
+
+The accumulated onboarding review covers `.gitignore`, AGENTS.md, four project documents and the new PR CI workflow. Existing tracked application/test/dependency/workflow files remain unchanged apart from the authorised `.gitignore` additions. No generated environment/cache files, machine-specific paths or credentials are included in the delivery inventory. No commit, push, PR creation, merge, branch protection change, production workflow dispatch or deployment has been performed.
+
+Owner-only branch protection recommendations and the conflict with daily briefing direct-main persistence are documented in ARCHITECTURE.md and SECURITY_FINDINGS.md for Phase 5.7. AI-001, AI-002 and AI-003 remain unresolved. The absence of local Python 3.12 is not a development blocker; the new PR workflow's actual Python 3.12 result remains required before merge approval.
+
+## Historical local verification — DEV-02
+
+On 2026-12-02, interpreter discovery still found no usable Python 3.12: `py -0p` and `py -3.12 --version` were unavailable; PATH exposed Store Python aliases, and inspected Python registry/install locations identified only Python 3.13. This is a targeted investigation, not a full-disk inventory.
+
+A new repository-local `.venv` was created with `python -m venv .venv`, using **Python 3.13.14**. WindowsApps process execution required an approved run outside the sandbox. No system Python installation, Windows settings or system site-packages were changed. The owner explicitly approved installing the existing locked dependencies into `.venv`.
+
+```powershell
+# From the repository root, after owner approval:
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Installation succeeded with hash verification unchanged: certifi 2026.11.20, charset-normalizer 3.5.3, feedparser 6.0.11, idna 3.20, requests 2.32.5, sgmllib3k 1.0.0 and urllib3 2.8.0. The locked `sgmllib3k` source archive required a local wheel build; pip automatically used a temporary isolated build-dependency environment. The requirements lock covers runtime distributions, not that temporary build tooling. No additional runtime packages were requested and no lockfile was regenerated. Retain this build-tooling limitation for the Phase 5.7 supply-chain review.
+
+Actual results:
+
+```text
+Python 3.13.14
+No broken requirements found.
+Ran 172 tests in 0.432s
+OK (expected failures=1)
+```
+
+This is 171 regular passes, one preserved expected failure (`test_unsafe_qualitative_recommendation`), zero unexpected failures and zero errors. No application code or tests were changed. No live AI laboratory, production collector or external API diagnostic was executed.
+
+At execution time this was labelled provisional local verification. The owner subsequently approved Python 3.13.14 as the permanent supported local interpreter. The result remains a valid local baseline; it does not establish Python 3.12 compatibility. Authoritative production compatibility verification belongs in Python 3.12 CI, not on this managed laptop. The earlier CI baseline below remains separate evidence.
+
+## Historical CI and DEV-01 evidence
+
+The owner confirms this previous GitHub Actions baseline:
+
+```text
+Ran 172 tests in 0.125s
+OK (expected failures=1)
+```
+
+This represents 171 passing tests and one expected failure. It is owner-confirmed CI evidence, not a locally reproduced result or a CI run independently retrieved by DEV-01. Static source inspection counted 172 `test_` methods and found the expected-failure marker on `test_unsafe_qualitative_recommendation`; counting methods is not execution.
+
+Initial local command `python -m unittest discover -s tests -v` could not start a Python interpreter. In the sandbox, WindowsApps execution was inaccessible; the same command outside the sandbox reported that Python was not found and suggested Microsoft Store installation. No tests ran in that attempt.
+
+Initial environment investigation:
+
+| Check | Observed result |
+| --- | --- |
+| `py -0p` | `py` was not recognised. |
+| `py -3.12 --version` | `py` was not recognised. |
+| `Get-Command python -All` | Only the per-user WindowsApps alias. |
+| `Get-Command py -All` | No command found. |
+| PATH via `where.exe` | WindowsApps `python.exe` / `python3.exe` aliases only; no `py`. |
+| Repository-local environments | Recursive search found no `pyvenv.cfg` or `python.exe`, including hidden files. |
+| Conventional install locations | No installation returned in the initially inspected Local Programs/Python or Program Files/Python locations. This is not a full-disk inventory. |
+
+During DEV-01 the owner independently installed Python. A subsequent `python --version` outside the sandbox returned **Python 3.13.14**. The per-user Python registry identified the Microsoft Store Python 3.13 installation. The launcher checks still failed, and Python 3.12 was not found. No software or dependencies were installed by the agent during DEV-01.
+
+The actual local command `python -m unittest discover -s tests -v`, executed with Python 3.13.14, returned:
+
+```text
+Ran 83 tests in 0.011s
+FAILED (errors=6, expected failures=1)
+```
+
+At that time, six test modules failed to import because `requests` was not installed: `test_api_retry`, `test_collector_resilience`, `test_collector_retry`, `test_fallback`, `test_news_collector` and `test_nvd_collector`. The 83 reported entries include those loader errors; it was not a complete 172-test run. Remaining discovered tests produced 76 passes and the preserved expected failure. No dependency installation was attempted during DEV-01. DEV-02 resolved the local missing-dependency blocker in `.venv`; Python 3.12 was not locally verified; under the permanent policy it is verified in CI.
+
+## Completed documentation review and Git hygiene
+
+DEV-02 removed personal usernames, absolute local paths and machine-specific installation paths from public documentation. Instructions now use repository-relative paths. AGENTS.md contains persistent engineering rules and links to this status document for the evolving verified baseline rather than hardcoding a permanent test count. Completed DEV-01 history remains here.
+
+All five documents retain the approved architecture, roadmap, unresolved AI findings and architectural risks. The daily briefing bot's intentional persistence is clearly distinguished from its unverified downstream deployment trigger. No application version labels were changed.
+
+The existing `.gitignore` rules were preserved. Explicit rules now cover `.venv/`, `.collector-cache/` and `*.pyc`; `__pycache__/` was already covered. `.env` and `.envrc` remain ignored, and `.env.*` variants are ignored with explicit exceptions for `.env.example`, `.env.sample` and `.env.template`. No such templates are currently tracked. Templates must contain placeholders only, never secrets.
+
+Ignore checks confirmed environment/cache/bytecode/secret-file exclusion and template visibility. The tracked-file inventory showed no unexpected credential files, virtual environments or generated caches by filename/path; this is not a forensic secret scan. The index is empty, and no commit was created. Generated `.venv` and bytecode remain ignored. DEV-02 diff/status review covered `.gitignore` and the five onboarding documents; DEV-03 additionally includes the new PR CI workflow.
+
+## Supported local environment
+
+The owner permanently approved Windows/Python 3.13.14 with the existing `.venv` for local development on the school-managed laptop. Python 3.12 installation is not permitted on this device. Do not install another interpreter, bypass administrative restrictions, modify system settings or circumvent school device management. Missing local Python 3.12 is not a development blocker.
+
+Pull Request CI and production workflows use Python 3.12 as the authoritative compatibility target. The Python 3.12 PR CI workflow is now implemented in DEV-03 but has not been executed on GitHub. All new application code must support Python 3.12; Python 3.13-exclusive syntax and APIs are prohibited. Local Python 3.13 test results establish local behaviour, not Python 3.12 compatibility. Verify the latter through actual Python 3.12 CI results.
+
+Use the existing environment from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Request approval before dependency installation; retain `--require-hashes` and the approved lockfile. Do not replace the existing environment with another interpreter. The previous advice to install Python 3.12 locally is superseded by this permanent policy; historical command outcomes above are preserved.
+
+## Documentation inconsistencies and limits
+
+- README contains only a short project description; it did not document architecture, roadmap or security findings. It remains unchanged; AGENTS.md links the new documents.
+- Backend `VERSION` and checked-in metadata say 0.1.0, HTML footer says 0.2.0, and asset cache query strings say 0.2.1. These are inconsistent labels, not evidence of separate releases. No version was changed.
+- Checked-in news/CVE datasets are empty and metadata is a test-mode placeholder with null update time. They are not evidence of current production source availability.
+- The roadmap includes future stale-data/source-status work, but an overall two-hour warning and backend source details already exist. Phase 5.5c must extend the actual implementation rather than assume no controls exist.
+- Daily briefing direct-main persistence is an owner-confirmed exception, recorded in ARCHITECTURE.md and SECURITY_FINDINGS.md for Phase 5.7 review. Actual token configuration, branch protections and downstream production trigger behaviour were not verified.
+- DEV-01 found that `.collector-cache/` was not explicitly ignored. DEV-02 adds the rule while preserving existing rules; do not include local caches in a commit.
+- AI-001, AI-002 and AI-003 remain open. Passing tests with one expected failure do not mean these risks are resolved.
+
+## Consolidated onboarding delivery — DEV-01 through DEV-03
+
+Suggested commit:
+
+```text
+chore: establish secure development workflow and repository documentation
+```
+
+PR title: **Establish secure development workflow and repository onboarding**
+
+PR description:
+
+> Establish persistent agent instructions and architecture, roadmap, status and security documentation. Support local Windows/Python 3.13.14 development while retaining Python 3.12 as the production compatibility target. Add environment/cache/secret-file ignore rules and a dedicated read-only Pull Request CI workflow using pinned Actions, verified dependencies and deterministic tests.
+>
+> Document the intentional daily briefing persistence exception, unverified downstream trigger and potential branch-protection conflicts for Phase 5.7. Preserve unresolved AI-001, AI-002 and AI-003, including the known expected failure. Existing production workflows, application code, tests and requirements are unchanged.
+>
+> Validation: local Python 3.13.14, pip check successful; 172 tests in 0.419s, OK (expected failures=1), with 171 regular passes and no errors/unexpected failures. Workflow statically inspected; actual GitHub Actions/Python 3.12 verification is pending this PR and required before merge. No rulesets or branch protection have been enabled.
+
+After explicit owner approval to commit and push, review the files again and use only this allowlist from the repository root:
+
+```powershell
+git add -- .gitignore AGENTS.md docs/ARCHITECTURE.md docs/ROADMAP.md docs/PROJECT_STATUS.md docs/SECURITY_FINDINGS.md .github/workflows/pull-request-ci.yml
+git diff --cached --check
+git diff --cached
+git status --short
+git commit -m 'chore: establish secure development workflow and repository documentation'
+git push -u origin codex/dev-01-repository-onboarding
+```
+
+Create a PR in GitHub with base `main` and compare `codex/dev-01-repository-onboarding`, using the title and description above. If an already-installed/authenticated GitHub CLI is available, the equivalent is `gh pr create --base main --head codex/dev-01-repository-onboarding --title 'Establish secure development workflow and repository onboarding' --body-file <prepared-description-file>`; prepare the exact description in a temporary file first. Do not install tooling or create the PR without authorisation.
+
+Wait for `Pull Request CI` / `Python 3.12 deterministic tests` on the latest PR revision, inspect its logs and record the real Python 3.12 result. Resolve any failures without weakening tests or integrity controls. Obtain explicit owner merge approval. The owner then merges and verifies the resulting production workflow/deployment. A feature-branch push alone does not authorise merge or production workflow dispatch.
+
+The branch is ready for owner review and commit/push approval. It is not yet verified by the newly added GitHub CI and is not declared ready to merge.
