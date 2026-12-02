@@ -22,6 +22,8 @@ jobs:
 
   build:
 
+    if: github.ref == 'refs/heads/main'
+
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -45,8 +47,23 @@ jobs:
       - name: Run AI security tests
         run: python -m unittest discover -s tests -v
 
+      - name: Restore collector cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .collector-cache
+          key: cyberintel-collectors-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cyberintel-collectors-v1-
+
       - name: Collect cybersecurity intelligence
         run: python main.py
+
+      - name: Save collector cache
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .collector-cache
+          key: cyberintel-collectors-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        continue-on-error: true
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
