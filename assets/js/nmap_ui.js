@@ -10,8 +10,8 @@ function renderNmapImport(content) {
     intro.append(button("Manual Input",()=>{disposeScanner();content.replaceChildren();renderScanner(content);}),
         el("p","Import existing normal text or XML locally. No scan, file upload or automatic lookup occurs. Banners and explicit CPEs are unverified observations; OCR is not implemented.","muted"),
         el("p","Limits: 2 MiB file / 256 KiB paste; 100 hosts, 2,000 ports, 100 candidates. Review at most 10 selected candidates / 2 unique package targets per lookup. General product/CPE lookup remains unsupported.","muted"));
-    const label=el("label","Paste normal Nmap output or XML"),paste=el("textarea");paste.name="nmap-text";paste.maxLength=NMAP_IMPORT.LIMITS.paste;paste.rows=8;paste.spellcheck=false;label.append(paste);
-    const fileLabel=el("label","Or select one local .txt, .nmap or .xml file"),picker=el("input");picker.type="file";picker.accept=".txt,.nmap,.xml";fileLabel.append(picker);
+    const label=el("label","Paste normal Nmap output or XML"),paste=el("textarea");paste.name="nmap-text";paste.maxLength=NMAP_IMPORT.LIMITS.paste;paste.rows=8;paste.spellcheck=false;paste.autocomplete="off";label.append(paste);
+    const fileLabel=el("label","Or select one local .txt, .nmap or .xml file"),picker=el("input");picker.type="file";picker.accept=".txt,.nmap,.xml";picker.autocomplete="off";fileLabel.append(picker);
     const drop=el("div","Drop one local Nmap report here","nmap-drop");drop.setAttribute("aria-label","Nmap file drop zone");
     const status=el("p","No imported data. Select a file or paste output, then Parse Report.","muted");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
     const review=el("div","","nmap-review"),results=el("div","","scanner-results");
@@ -21,7 +21,7 @@ function renderNmapImport(content) {
     function resetConsent(){consent.checked=false;results.replaceChildren();}
     function cancelWork(){generation++;batch?.abort();batch=null;scannerClient.cancel();parseButton.disabled=false;lookup.disabled=false;}
     const parseButton=button("Parse Report",async()=>{
-        cancelWork();const token=generation;resetConsent();review.replaceChildren();candidates=[];parseButton.disabled=true;
+        cancelWork();const token=generation;resetConsent();review.replaceChildren();candidates=[];parseButton.disabled=true;status.textContent="Parsing the local report; no upload or external lookup occurs.";
         try {
             const parsed=file?await NMAP_IMPORT.readFile(file):NMAP_IMPORT.parse(paste.value);
             if(disposed||token!==generation)return;
