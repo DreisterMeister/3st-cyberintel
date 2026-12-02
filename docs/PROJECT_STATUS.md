@@ -4,11 +4,39 @@ Inspection date: 2026-12-02. Repository: `DreisterMeister/3st-cyberintel`. Produ
 
 ## Current state
 
-Python 3.12 is the CI/backend target. The application is a batch collection and briefing pipeline with a static GitHub Pages frontend. `main.py` reports version 0.1.0. The owner confirms phases 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1 complete; these are owner-provided acceptance statuses. Next: 5.5b.3.2 CISA KEV Collector Hardening. DEV-01 does not implement it.
+Python 3.12 is the CI/backend target. The application is a batch collection and briefing pipeline with a static GitHub Pages frontend. `main.py` reports version 0.1.0. The owner confirms phases 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1 complete; these are owner-provided acceptance statuses. KEV/EPSS hardening is implemented on the new feature branch; its integration and production verification remain pending. Next planned follow-up is 5.5b.4 Integration and Runtime Budget.
 
-DEV-01 added AGENTS.md and four linked project documents. DEV-02 finalized their review corrections and local development setup on the same branch. DEV-03 adds dedicated Pull Request CI and the branch/review process. Existing README, application code, tests, dependency declarations and workflows are preserved. No merge, push, deployment, workflow dispatch, live AI test or production secret access was performed.
+DEV-01 added AGENTS.md and four linked project documents. DEV-02 finalized their review corrections and local development setup. DEV-03 added dedicated Pull Request CI and the branch/review process. DEV-04 committed/pushed the seven-file onboarding change and created PR #8. DEV-05 merged that explicitly authorised PR after verification and began isolated collector hardening. Existing workflows, requirements, frontend and AI implementation remain unchanged.
 
-## Latest implementation and verification — DEV-03
+## Latest implementation and verification — DEV-05 / Phase 5.5b.3
+
+Onboarding [PR #8](https://github.com/DreisterMeister/3st-cyberintel/pull/8) was verified against reviewed head `ee623b400cd748431d263ffb7f7ff211a456572e`: exactly the seven authorised files, target main, no conflicts, all five reported Python/CodeQL checks successful. The owner explicitly authorised this merge only. Merge commit: `5d260ec2f636198ab7a6f011b778494b1d102560`.
+
+Actual onboarding PR CI used CPython 3.12.16: 172 tests in 0.103s, `OK (expected failures=1)`, pip check successful. All CodeQL checks succeeded. The merge-triggered [production workflow](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/46851141593) completed successfully; both build and deploy jobs succeeded. No production workflow was manually dispatched. This verifies onboarding deployment, not deployment of the new collector code.
+
+Local main was synchronised by fast-forward only. Feature branch `codex/phase-5.5b.3-kev-epss-hardening` starts from the merge commit. Implemented 5.5b.3.2 and 5.5b.3.3 with unchanged public return/enrichment structures:
+
+- KEV: shared retries, reliable response cleanup, no redirects, timeout `(5, 20)`, bounded 8 MiB JSON, unique JSON keys, required metadata and exact positive record count, every CVE/text/date field validated before membership assignment.
+- EPSS: shared retries, timeout `(5, 30)`, one same-origin HTTPS file redirect, reliable cleanup and streamed bounded download. Validate gzip through EOF, all observed CSV rows/duplicates/finite probabilities, and available model/date metadata. Limits: 32 MiB compressed, 64 MiB expanded, 4 KiB per line, 2,000,000 records. Missing requested scores remain unknown. Full publisher population coverage cannot be proven from the documented CSV contract.
+- Integration regressions verify malformed KEV does not yield negative membership/counts and malformed/truncated EPSS clears scores with source unavailable/degraded metadata. Primary RSS/NVD Last-Known-Good behaviour is unchanged.
+- Requests advisory investigation: installed/locked 2.32.5 is affected by GHSA-gc5v-m9x4-r6x2 / CVE-2026-25645. No direct vulnerable utility call was found; ordinary HTTP usage is not affected according to the maintainer. Alert stays open; schedule a separately approved update to >= 2.33.0. See SECURITY_FINDINGS.md.
+
+Actual local Python 3.13.14 verification after final timeout/redirect settings:
+
+```text
+No broken requirements found.
+requests 2.32.5
+Ran 235 tests in 0.455s
+OK (expected failures=1)
+```
+
+**63 new tests:** 22 KEV collector tests, 37 EPSS collector tests and four orchestration integration tests. Total: 234 regular passes, one preserved expected failure, zero unexpected failures/errors. Existing 172 tests retain their prior expected behaviour; no existing tests were edited. Tests use mocked transport and synthetic fixtures. No live production collector or AI laboratory was executed locally, no dependency was changed and no new interpreter/tool was installed. Code/CLI/API only; no PC/browser control used in DEV-05.
+
+Feature commit `564ce7cbfd3cab580c2437d2324b3c69a75218e2` was pushed and [PR #9](https://github.com/DreisterMeister/3st-cyberintel/pull/9) created against main. Its [Pull Request CI run](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/46852810881) succeeded using CPython 3.12.16: pip check successful, **235 tests in 0.191s**, `OK (expected failures=1)`. The expected failure was confirmed in the actual job log. All CodeQL language checks (Python, JavaScript/TypeScript, Actions) and the aggregate check succeeded; the aggregate reported no new alerts in changed code. These results are tied to the feature commit; a documentation-only follow-up must still receive its own current-head checks.
+
+PR #9 was open, unmerged and conflict-free at verification. No new collector production verification is claimed and its merge is not authorised. Global runtime budget remains 5.5b.4, detailed freshness 5.5c, persistent EPSS caching 5.6; AI-001 through AI-003 remain open. See ARCHITECTURE.md for limits and non-deadline runtime estimates.
+
+## Historical implementation and verification — DEV-03
 
 Implemented `.github/workflows/pull-request-ci.yml`, named `Pull Request CI`, with PRs targeting main and manual dispatch. Stable job/check name: `Python 3.12 deterministic tests` (job ID `deterministic-tests`). Runner: ubuntu-latest; Python: 3.12; timeout: five minutes. Workflow permissions are exactly `contents: read`; checkout credentials are not persisted. The checkout and setup-python commit SHAs are reused from the existing production/test workflows. Dependencies are installed with `--require-hashes`, followed by `pip check` and the complete deterministic suite.
 
@@ -108,7 +136,7 @@ Ignore checks confirmed environment/cache/bytecode/secret-file exclusion and tem
 
 The owner permanently approved Windows/Python 3.13.14 with the existing `.venv` for local development on the school-managed laptop. Python 3.12 installation is not permitted on this device. Do not install another interpreter, bypass administrative restrictions, modify system settings or circumvent school device management. Missing local Python 3.12 is not a development blocker.
 
-Pull Request CI and production workflows use Python 3.12 as the authoritative compatibility target. The Python 3.12 PR CI workflow is now implemented in DEV-03 but has not been executed on GitHub. All new application code must support Python 3.12; Python 3.13-exclusive syntax and APIs are prohibited. Local Python 3.13 test results establish local behaviour, not Python 3.12 compatibility. Verify the latter through actual Python 3.12 CI results.
+Pull Request CI and production workflows use Python 3.12 as the authoritative compatibility target. The PR CI workflow was implemented in DEV-03 and successfully executed for onboarding PR #8. Each new feature revision requires its own checks. All new application code must support Python 3.12; Python 3.13-exclusive syntax and APIs are prohibited. Local Python 3.13 test results establish local behaviour, not Python 3.12 compatibility. Verify the latter through actual Python 3.12 CI results.
 
 Use the existing environment from the repository root:
 

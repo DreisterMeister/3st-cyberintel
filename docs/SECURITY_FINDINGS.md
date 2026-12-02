@@ -32,8 +32,8 @@ DEV-03 adds a dedicated read-only PR test workflow but does not enforce branch p
 
 | Item | Repository evidence / limitation | Planned review |
 | --- | --- | --- |
-| KEV integrity | Single direct GET; limited catalog schema/completeness validation; duplicate IDs collapse in a dictionary. False membership is trustworthy only after successful catalog validation. No shared retry integration yet. | 5.5b.3.2, not implemented here. |
-| EPSS integrity/resources | Direct gzip download and CSV parsing; requested scores checked downstream, without comprehensive dataset/resource bounds or shared retry integration. | 5.5b.3.3 and 5.5b.4. |
+| KEV integrity | Feature branch now validates required metadata, declared count, every record and duplicate IDs/JSON fields with shared retries and bounded body size. Upstream authenticity still relies on HTTPS and trusted publisher; source compromise cannot be ruled out by schema checks. | 5.5b.3.2 implementation tested; PR/production integration pending. |
+| EPSS integrity/resources | Feature branch validates every observed row, metadata when present, gzip EOF/trailer and fixed transport/decompression/line/record limits. No official CSV total-count guarantee exists; a valid gzip file omitting complete rows cannot be distinguished from legitimate missing scores. | 5.5b.3.3 implementation tested; integration pending, global budget in 5.5b.4. |
 | Runtime budget | Per-request timeouts/retry limits do not establish a single end-to-end deadline; NVD pagination and AI retries consume workflow time. | 5.5b.4. |
 | Freshness visibility | Cached RSS/NVD may be up to 48 hours old; frontend largely uses boolean source status and overall publication age instead of detailed source freshness. KEV/EPSS caches are absent. | 5.5c and 5.6. |
 | Snapshot consistency | Individual JSON replacement is atomic, but multi-file publication is not a transaction; briefing has an independent generation time/dataset. | 5.5b.4 / 5.7. |
@@ -43,3 +43,16 @@ DEV-03 adds a dedicated read-only PR test workflow but does not enforce branch p
 | Diagnostic AI boundary | `test-openrouter.yml` prints provider content and usage without the production semantic validation/cost guard. No evidence of a secret disclosure is established by this inspection. | 5.7; do not run the diagnostic here. |
 
 Missing CVSS/EPSS/KEV must remain unknown. KEV `False` is catalog absence, not proof of no exploitation. Last-Known-Good caches must survive failed or incomplete live collection. Future scanner/OCR input must be untrusted and software detection must not overstate vulnerability applicability.
+
+## DEP-001 — Requests temporary-file advisory
+
+Verified on 2026-12-02 through [Dependabot alert #1](https://github.com/DreisterMeister/3st-cyberintel/security/dependabot/1) and the [Requests maintainer advisory](https://github.com/psf/requests/security/advisories/GHSA-gc5v-m9x4-r6x2).
+
+- Advisory: **GHSA-gc5v-m9x4-r6x2**, **CVE-2026-25645**; moderate/medium, CVSS 3.1 score **4.4**.
+- Locked and installed version: **requests 2.32.5**; affected range **< 2.33.0**; first patched version **2.33.0**.
+- Vulnerable operation: direct `requests.utils.extract_zipped_paths()` calls can reuse a predictable temporary file pre-created by a local attacker. The maintainer explicitly states ordinary Requests usage is not affected.
+- Repository search found no direct call/import of this function in application code. Current HTTP paths use GET/POST, not this extraction utility. The affected package is present, but there is no demonstrated reachable vulnerable application path in this inspection.
+- Assessment: no evidence of a material immediate production exposure or a blocker to HTTP collector hardening under current usage. This is a scoped reachability assessment, not a dismissal or proof of absence of all dependency risks.
+- Remediation: schedule a separate approved dependency update to at least 2.33.0, regenerate/verify hashes through the established lock workflow, and run Python 3.12 CI plus local regressions. Do not introduce direct use of the affected utility while the old version remains.
+
+The alert remains open. Dependencies, lockfile and system settings are unchanged by this task. DEV-05 does not apply the advisory's environment-variable workaround or dismiss the alert.
