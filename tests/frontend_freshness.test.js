@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const context = vm.createContext({
     console: { error() {}, warn() {} },
-    document: {
+    document: {addEventListener() {},
         querySelectorAll: () => [],
         getElementById: () => ({ style: {}, replaceChildren() {} }),
         createElement: () => ({ append() {} })
@@ -13,6 +13,7 @@ const context = vm.createContext({
     window: { addEventListener() {} },
     fetch: async () => { throw new Error("Offline synthetic test"); }
 });
+vm.runInContext(fs.readFileSync("assets/js/references.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);
 function states(metadata) {
     return vm.runInContext(`state.metadata = ${JSON.stringify(metadata)}; sourceStates()`, context);

@@ -22,6 +22,8 @@ from collectors.nvd import collect_cves, DAYS_BACK
 from collectors.kev import collect_kev, enrich_with_kev
 from collectors.epss import enrich_with_epss
 from collectors.epss_cache import collect_epss, dataset_time
+from collectors.advisories import collect_advisories
+from intelligence.vulnerability_references import attach_references
 
 from collectors.cache import (
     save_cache,
@@ -692,6 +694,10 @@ def _collect_intelligence():
 
     validate_enrichment(cves)
 
+    # Optional metadata runs last and cannot change core availability/metrics.
+    advisory_records, advisory_details = collect_advisories()
+    cves = attach_references(cves, advisory_records, advisory_details)
+
     sources = {
 
         "news": news_status,
@@ -767,6 +773,13 @@ def _collect_intelligence():
             "kev": kev_details,
 
             "epss": epss_details
+        },
+        "advisory_sources": {
+            "github-advisory": advisory_details,
+            "exploit-db": {"integration": "search_and_nvd_links", "status": "unknown", "coverage": "unknown"},
+            "osv": {"integration": "search_and_nvd_links", "status": "unknown", "coverage": "unknown"},
+            "cve-program": {"integration": "record_link_only", "status": "unknown", "coverage": "unknown"},
+            "vendor-advisories": {"integration": "nvd_links_only", "status": "unknown", "coverage": "bounded_nvd_references"}
         }
     }
 

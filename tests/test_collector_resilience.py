@@ -96,6 +96,7 @@ class TestCollectorResilience(unittest.TestCase):
         )
 
         collectors = {
+            "collect_advisories": ([], {"available": False, "status": "unavailable"}),
 
             "collect_news": TEST_NEWS,
 

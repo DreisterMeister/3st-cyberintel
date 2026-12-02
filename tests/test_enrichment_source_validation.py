@@ -19,6 +19,7 @@ class TestEnrichmentSourceValidation(unittest.TestCase):
         with patch.object(main, "collect_news", return_value=news), \
              patch.object(main, "collect_cves", return_value=cves), \
              patch.object(main, "save_cache"), \
+             patch.object(main, "collect_advisories", return_value=([], {"available": False})), \
              patch.object(main, "collect_kev", side_effect=kev.collect_kev if source == "kev" else None,
                           return_value={"CVE-2026-12345": {"vendorProject": "Vendor", "product": "Product"}}), \
              patch.object(main, "collect_epss", side_effect=epss.collect_epss if source == "epss" else None,
