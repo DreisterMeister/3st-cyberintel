@@ -15,7 +15,19 @@ const context = vm.createContext({URL, console: {error() {}, warn() {}}, fetch: 
     getElementById: () => content, createElement: node}, window: {addEventListener() {}}});
 for (const file of ["references", "briefing", "app"]) vm.runInContext(fs.readFileSync(`assets/js/${file}.js`, "utf8"), context);
 const run = code => vm.runInContext(code, context);
-const published = JSON.parse(fs.readFileSync("data/briefing.json", "utf8"));
+const current = JSON.parse(fs.readFileSync("data/briefing.json", "utf8"));
+// Keep adversarial fixtures independent of daily generated data. The first
+// case separately exercises the actual checked-in report without rewriting it.
+const published = {generated_at:"2026-12-02T06:00:00Z", model:"synthetic/model:free", cost:0,
+    ai_generated:true, generation_mode:"ai", content:[
+        "EXECUTIVE SUMMARY", "Unverified AI-generated analysis:\n\nReported incidents need source verification.",
+        "PRIORITY VULNERABILITIES", "Source-derived metrics:\n\nSynthetic original CVE details.",
+        "CYBERSECURITY NEWS", "Unverified AI-generated analysis:\n\nSynthetic source reporting.",
+        "RECOMMENDED ACTIONS", "Rule-based recommendations:\n\n- Verify affected software versions against original vendor advisories.",
+        "INTELLIGENCE LIMITATIONS", "Missing metrics remain unknown."].join("\n\n"),
+    priority_vulnerabilities:Array.from({length:10},(_,i)=>({id:`CVE-2099-${10000+i}`,
+        severity:i<2?"CRITICAL":"HIGH",cvss:9.8,epss:0.2,kev:i<4})),
+    sources:{news:Array.from({length:10},(_,i)=>({title:`Synthetic news ${i}`,source:"The Hacker News",url:`https://thehackernews.com/synthetic-${i}`}))}};
 let cases = 0;
 const test = fn => {fn(); cases++;};
 const texts = n => [n.textContent ?? "", ...n.children.flatMap(texts)];
@@ -32,8 +44,8 @@ function projection() {
     const p = run('({schema_version:1, summary_metrics:reportView(fixture).metrics, narrative_sections:{executive_summary:reportSections(fixture.content)["EXECUTIVE SUMMARY"], major_developments:reportSections(fixture.content)["CYBERSECURITY NEWS"]}, recommended_actions:reportSections(fixture.content)["RECOMMENDED ACTIONS"].replace(/^Rule-based recommendations:\\s*/, "").split("\\n\\n").map(t=>({priority:"general_security_hygiene",text:t.replace(/^- /,"")}))})');
     return {...structuredClone(published), presentation: JSON.parse(JSON.stringify(p))};
 }
-test(() => {assert.ok(setup().includes("Daily Intelligence Report")); assert.equal(run('reportView(fixture).cves.length'),10);});
-test(() => {assert.equal(run('reportView(fixture).news.length'),10); assert.ok(setup().includes("Legacy reference: source ID unavailable"));});
+test(() => {assert.ok(setup(current).includes("Daily Intelligence Report")); assert.equal(run('reportView(fixture).cves.length'),current.priority_vulnerabilities.length);});
+test(() => {assert.ok(setup().includes("Legacy reference: source ID unavailable")); assert.equal(run('reportView(fixture).news.length'),10);});
 test(() => {const t=setup(); assert.ok(t.indexOf("Executive Summary") < t.indexOf("Major Cybersecurity Developments")); assert.ok(t.indexOf("Recommended Actions") < t.indexOf("Priority Vulnerabilities ("));});
 test(() => {setup(); const details=all(content,n=>n.tag==="details"); assert.equal(details.length,3); assert.ok(details.every(d=>d.open===false && d.children[0].tag==="summary"));});
 test(() => {setup(); assert.ok(texts(content).includes(run('reportSections(fixture.content)["PRIORITY VULNERABILITIES"]')));});
