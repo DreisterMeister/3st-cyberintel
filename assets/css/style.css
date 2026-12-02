@@ -388,6 +388,48 @@ details p {
     line-height: 1.8;
 }
 
+.briefing-header p, .briefing-priority p {
+    overflow-wrap: anywhere;
+}
+
+.briefing-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.briefing-disclosure > summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.briefing-disclosure > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
+
+.briefing-disclosure[open] > summary {
+    margin-bottom: 18px;
+}
+
+.briefing-disclosure > a {
+    display: block;
+    margin-block: 8px;
+    overflow-wrap: anywhere;
+}
+
+.briefing-priority {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+}
+
 .distribution-row {
     display: grid;
     grid-template-columns: 80px 1fr 55px;

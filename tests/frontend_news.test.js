@@ -15,6 +15,7 @@ const context = vm.createContext({URL, console: {error() {}, warn() {}},
     document: {addEventListener() {},querySelectorAll: () => [], getElementById: () => content, createElement: node},
     window: {addEventListener() {}}, fetch: async () => {throw new Error("Offline fixture");}});
 vm.runInContext(fs.readFileSync("assets/js/references.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/briefing.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);
 const run = code => vm.runInContext(code, context);
 let cases = 0;
