@@ -105,6 +105,9 @@ def collect_kev():
         response.raise_for_status()
         if response.status_code != 200:
             raise ValueError("Unexpected KEV HTTP status")
+        check_budget()
+        if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+            raise ValueError("Unexpected KEV HTTP content encoding")
         content = bytearray()
         for chunk in response.iter_content(chunk_size=64 * 1024):
             check_budget()

@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from intelligence.api_retry import get_with_retry
 from intelligence.runtime_budget import check_budget, BudgetExhausted
+from intelligence.http_body import read_body
 
 
 FEEDS = {
@@ -27,6 +28,7 @@ MAX_ARTICLES_PER_SOURCE = 20
 MAX_TOTAL_ARTICLES = 60
 
 HTTP_TIMEOUT = (5, 20)
+MAX_FEED_BYTES = 8 * 1024 * 1024
 
 
 class NewsCollectionError(RuntimeError):
@@ -147,9 +149,12 @@ def collect_feed(source, url):
         url,
 
         timeout=HTTP_TIMEOUT,
+        stream=True,
+        allow_redirects=False,
 
         headers={
-            "User-Agent": "3ST-CyberIntel/0.1.0"
+            "User-Agent": "3ST-CyberIntel/0.1.0",
+            "Accept-Encoding": "identity"
         }
     )
 
@@ -165,7 +170,7 @@ def collect_feed(source, url):
             )
 
         feed = feedparser.parse(
-            response.content
+            bytes(read_body(response, MAX_FEED_BYTES))
         )
 
     finally:

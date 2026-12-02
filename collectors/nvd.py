@@ -1,5 +1,6 @@
 
 import logging
+import json
 import math
 import os
 import re
@@ -9,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from intelligence.api_retry import get_with_retry
 from intelligence.runtime_budget import check_budget, budget_sleep
+from intelligence.http_body import read_body
 
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
@@ -20,6 +22,7 @@ PAGE_SIZE = 2000
 MAX_PAGES = 8
 
 HTTP_TIMEOUT = (5, 25)
+MAX_PAGE_BYTES = 16 * 1024 * 1024
 
 PAGE_DELAY = 6
 
@@ -295,7 +298,8 @@ def collect_cves():
     }
 
     headers = {
-        "User-Agent": "3ST-CyberIntel/0.1.0"
+        "User-Agent": "3ST-CyberIntel/0.1.0",
+        "Accept-Encoding": "identity"
     }
 
     api_key = os.getenv("NVD_API_KEY")
@@ -323,6 +327,7 @@ def collect_cves():
             headers=headers,
 
             timeout=HTTP_TIMEOUT,
+            stream=True,
 
             allow_redirects=False
         )
@@ -338,7 +343,7 @@ def collect_cves():
                     "Unexpected NVD HTTP status"
                 )
 
-            data = response.json()
+            data = json.loads(read_body(response, MAX_PAGE_BYTES))
 
         finally:
 

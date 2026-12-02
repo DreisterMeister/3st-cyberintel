@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import Mock, patch
 
 import requests
@@ -110,6 +111,8 @@ class TestRuntimeBudget(unittest.TestCase):
                         "published": "2026-12-02T00:00:00", "lastModified": "2026-12-02T00:00:00"}}]}
         response = Mock(status_code=200)
         response.json.side_effect = page
+        response.headers = {}
+        response.iter_content.side_effect = lambda **kwargs: [json.dumps(response.json()).encode()]
         with collection_budget(RuntimeBudget(100, lambda: elapsed[0])), \
              patch.object(nvd, "get_with_retry", return_value=response) as get, \
              patch.object(nvd.time, "sleep") as sleep, self.assertRaises(BudgetExhausted):

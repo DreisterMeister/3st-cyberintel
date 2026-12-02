@@ -10,7 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
-from intelligence.runtime_budget import collection_budget, check_budget
+from intelligence.runtime_budget import collection_budget, check_budget, BudgetExhausted
 
 from collectors.news import (
     FEEDS,
@@ -409,7 +409,7 @@ def collect_with_cache(
 
             save_cache(source, data)
 
-        except OSError:
+        except (OSError, ValueError, BudgetExhausted):
 
             logging.warning(
                 "Unable to persist cache: %s",

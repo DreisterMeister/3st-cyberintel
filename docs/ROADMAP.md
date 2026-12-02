@@ -12,17 +12,76 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 | 5.5b.3.3 | FIRST EPSS Collector Hardening: implemented with bounded download/decompression and full observed-row validation; local/Python 3.12 CI/CodeQL verified in PR #9, merged as PR #9 and production-verified by run 46857927954. |
 | 5.5b.4 | Merged in PR #10; automatic production run 46861113023 verified within budget with normal mode. Scheduled daily briefing execution remains unverified. |
 | 5.5c | Merged in PR #10; published metadata and frontend assets verified. Responsive visual verification remains pending. |
-| 5.6 | PR #11 merged as a491488; automatic production run 46864704781 verified cold-cache creation/save, source-age metadata, normal mode and Pages. Cross-run reuse, scheduled briefing execution and responsive rendering remain pending. |
-| 5.7 | Interim Security Audit, including the daily briefing direct-main-push exception, conflicts with proposed required PR reviews/status checks, bot identity and least-privilege alternatives, token/permission scope, effective deployment triggers, update races and auditability; reassess AI-001 through AI-003 and tooling supply-chain controls. |
-| 6.0 | Additional Intelligence Sources. |
+| 5.6 | PR #11 merged as a491488; automatic production run 46864704781 verified cold-cache creation/save, source-age metadata, normal mode and Pages. Cross-run EPSS restore/reuse now verified by run 46867761458; scheduled briefing execution and responsive rendering remain pending. |
+| 5.7 | Interim Security Audit documented in INTERIM_SECURITY_AUDIT.md; scoped response/cache/provider-output remediations verified locally (328 Python / 30 JavaScript cases). AI-001/002/003 and EX-001 remain open. Conditional Go for separately reviewed Phase 6.0 development, pending audit PR checks/owner acceptance; no audit merge or production remediation verification yet. |
+| 6.0 | Additional Intelligence Sources programme; implement only after dependency remediation acceptance and the Phase 5.7 audit, through separately approved tasks. |
+| 6.1 | News Aggregation and Per-Source Resilience: review the current all-or-nothing RSS snapshot, optional-source failure isolation, per-source Last-Known-Good caching, freshness, deduplication, ordering and filters before adding feeds. |
+| 6.2 | Expanded Cyber News Sources: preserve the three current feeds; prioritise heise security and Swiss BACS/NCSC after official feed/API and redistribution review. |
+| 6.3 | Additional Vulnerability Intelligence Sources: evaluate Exploit-DB metadata references, OSV, GitHub Security Advisories and vendor advisories; preserve provenance and unknown metrics. |
+| 6.4 | Serverless Backend Architecture Evaluation: compare Cloudflare Workers and suitable alternative free-tier services for authenticated on-demand lookups; owner approval required before infrastructure selection/provisioning. |
+| 6.5 | Passive IP Intelligence: reputation, ASN, RDAP, DNS and geolocation, gated on provider review and the approved backend/privacy design where required. |
+| 6.6 | Passive Domain Intelligence: passive DNS, registration, certificate transparency and reputation with the same provider/backend controls. |
+| 6.7 | URL and Hash Reputation Analysis: prefer existing reports and hash lookups; explicit user initiation, provider disclosure and privacy/quota controls. |
 | 7.1 | Historical Vulnerability Search Architecture. |
-| 7.2 | Manual Software and Version Scanner. |
+| 7.2 | Unified Vulnerability Scanner interface and manual software/vendor/version input; shared verified-input and applicability model for all three input methods. |
 | 7.3 | Nmap Text and XML Import. |
-| 7.4 | Screenshot and Photo OCR. |
+| 7.4 | Screenshot and Photo Upload/OCR, including drag and drop; local image processing by default and user verification before matching. |
 | 7.5 | Scanner Security and Regression Tests. |
-| 8.0 | UI/UX Improvements. |
-| 9.0 | Final Security Audit and Production Hardening. |
-| 10.0 | Stable Release v1.0.0. |
+| 8.0 | Local Security Utilities, with the dedicated phases and privacy constraints below. |
+| 8.1 | Hash Analyzer: candidate algorithm identification, raw/structured-format distinction and security explanations. |
+| 8.2 | Checksum Calculator: local text/file hashing, checksum verification and hash comparison. |
+| 8.3 | Encoder / Decoder: local encoding and timestamp transformations with clear terminology. |
+| 8.4 | JWT Decoder: local untrusted header/payload inspection, without implying signature verification. |
+| 8.5 | Utilities Security and Regression Tests: limits, responsiveness, privacy, dependency review and documented test vectors. |
+| 9.0 | UI/UX Improvements (formerly 8.0), retaining accessibility, the approved navigation plan and dark cybersecurity identity. |
+| 10.0 | Final Security Audit and Production Hardening (formerly 9.0). |
+| 11.0 | Stable Release v1.0.0 (formerly 10.0). |
+
+The owner-approved additions recorded on 2026-12-02 are **future requirements only**. Phase 8 insertion renumbers the former UI/UX, final audit and stable-release phases without dropping their requirements. Existing scanner phases 7.1–7.5 and the interim security audit remain intact. This documentation extension does not authorize feature implementation, provider calls, dependency installation, infrastructure provisioning or changes to production workflows during SEC-DEP. Detailed trust boundaries are in [architecture](ARCHITECTURE.md#planned-navigation-and-security-tools).
+
+## Planned navigation and CVE source selection
+
+Reorder the future **INTELLIGENCE** navigation to: **Overview → Cyber News → AI Briefing → CVE Explorer → Known Exploited → EPSS Ranking**. Preserve **SYSTEM** and the dark cybersecurity visual identity.
+
+Plan **SECURITY TOOLS** with Vulnerability Scanner, Exploit Search (subject to final architecture justification), IP Intelligence, Domain Intelligence and URL & Hash Analysis. Add **UTILITIES** with Hash Analyzer, Checksum Calculator, Encoder / Decoder and JWT Decoder. These categories describe future navigation, not currently available tools.
+
+CVE Explorer will offer an accessible source-selection menu from a clickable CVE identifier: NVD, Exploit-DB CVE search, CVE.org and vendor advisories when available. Verify official URL formats before implementation. Validate CVE identifiers, use fixed trusted destination origins and safe URL construction/external-link attributes. Do not automatically open multiple tabs. Label search destinations separately from confirmed matching references; an Exploit-DB search link does not establish that an exploit exists.
+
+## News sources and aggregation — Phases 6.1–6.2
+
+Preserve The Hacker News, BleepingComputer and SecurityWeek. Prioritise **heise security** and the **Swiss Federal Office for Cybersecurity (BACS/NCSC)**. Evaluate KrebsOnSecurity, SANS Internet Storm Center, CISA Security Advisories, CERT-Bund, Microsoft Security Blog, Google Threat Intelligence and Cisco Talos.
+
+Before each integration, verify official RSS/Atom feeds or APIs, licensing, attribution, redistribution permissions and rate limits. Preserve original article links; for heise, specifically respect RSS redistribution conditions and image restrictions. Support German and English articles, source/language filtering, duplicate detection, per-source freshness and chronological ordering. No current feed URL, permission or quota is assumed verified by this plan.
+
+Review the existing all-or-nothing RSS snapshot **before** expanding feed count. A single optional source outage must not invalidate healthy sources. Evaluate validated per-source Last-Known-Good caching with original timestamps, accurate availability/freshness and explicit failed-refresh state. Preserve bounded collection budgets and input sanitisation. Implement and test the revised aggregation policy through a separate approved task.
+
+## Additional sources and passive lookups — Phases 6.3–6.7
+
+Evaluate Exploit-DB metadata references, OSV, GitHub Security Advisories, vendor security advisories, DNS lookups, RDAP, IP geolocation/ASN, Certificate Transparency through crt.sh, VirusTotal, AbuseIPDB and URLhaus. Distinguish scheduled intelligence collection from on-demand user lookups. Verify official provider documentation, authentication, limits, licensing and permitted public usage before integration; third-party screenshots are not evidence of current endpoints or free quotas.
+
+IP Intelligence should provide passive reputation, ASN, RDAP, DNS and geolocation. Domain Intelligence should provide passive DNS, registration information, certificate transparency and reputation. URL & Hash Analysis should prefer existing reputation reports and hash lookups. Do not automatically upload user files or submit confidential URLs; do not execute suspicious files or directly visit suspicious URLs. No active network scanning, exploit execution or automatic exploitation is planned.
+
+GitHub Pages remains static hosting; private interactive API keys require a separately evaluated backend. Phase 6.4 must compare Cloudflare Workers with suitable alternative free-tier serverless services, without selecting/provisioning infrastructure before owner approval. Require server-side secrets, strict request/response validation, fixed provider allowlists, SSRF prevention, rate limits, quotas/abuse protection, restricted CORS, bounded timeouts/response sizes, no arbitrary proxy endpoints, no sensitive input logging, local/private screenshot handling, clear provider disclosure and safe external-indicator handling. No paid API usage without approval.
+
+## Unified Vulnerability Scanner — Phases 7.1–7.5
+
+Provide one future interface with three input methods: screenshot/photo upload including drag and drop; imported Nmap text/XML; manual software, vendor and version entry. Prefer local browser OCR using an evaluated, security-reviewed library such as **Tesseract.js**, without selecting or installing it now. Images remain local by default. Present extracted software names and versions for user correction/verification **before** vulnerability matching.
+
+Historical vulnerability lookup must be independent of the seven-day dashboard dataset. Results should include CVE details, CVSS, EPSS, KEV, available vendor advisories and relevant external references, preserving unknown values and source provenance. Distinguish potential software matches from confirmed applicability; validate affected versions, configuration and vendor guidance. Validate files, images, OCR output, XML, text and external data, with explicit file-size, image-dimension, parsing and resource limits plus security regressions. Nmap import processes existing reports; it does not authorize active scanning. No exploit execution or automatic exploitation.
+
+## Local Security Utilities — Phase 8
+
+**Hash Analyzer (8.1):** evaluate MD4, MD5, NTLM, SHA-1, SHA-2 and SHA-3 families, RIPEMD-160, BLAKE2, bcrypt, scrypt, Argon2, PBKDF2 and Unix crypt formats. Analyse input length, character sets, prefixes, separators and structured signatures, informed by CyberChef and established hash identification utilities. Return **possible candidates**, not definitive identification from digest length alone. Distinguish raw digests from structured password-hash formats; explain algorithm properties and security limitations.
+
+**Checksum Calculator (8.2):** local text/file hashing, multiple digest algorithms, checksum verification and hash comparison. Prefer native Web Crypto where supported; evaluate audited libraries only for algorithms unavailable natively. Legacy algorithms are for interoperability/identification and must not be recommended for modern password storage or security-sensitive integrity protection.
+
+**Encoder / Decoder (8.3):** Base64/Base64URL, hexadecimal, URL encoding, binary, UTF-8 text and Unix timestamp conversion. Clearly distinguish encoding, hashing and encryption.
+
+**JWT Decoder (8.4):** inspect headers/payloads locally, treat decoded data as untrusted and render safely. Successful decoding is **not** signature verification. Never send tokens to external providers.
+
+**Privacy, limits and tests (8.5):** process locally in the browser by default; never transmit utility hashes, files, tokens or decoded content to external services. Do not persist sensitive input in localStorage, analytics, URLs or logs. Validate all inputs; enforce file/input-size limits and prevent expensive operations from freezing the browser, using Web Workers where justified. Preserve safe DOM APIs and Content Security Policy. Review third-party library security, licensing and dependency integrity; add deterministic regressions with publicly documented test vectors. No password cracking, brute-force or dictionary-attack functionality.
+
+VirusTotal hash reputation lookup belongs to the separate URL & Hash Analysis tool, explicitly initiated by the user under approved backend privacy/quota/provider-disclosure controls. It must never be an automatic side effect of a local utility.
 
 ## Future design constraints
 
@@ -34,4 +93,10 @@ Prefer local, privacy-preserving screenshot/OCR processing. Treat manual input, 
 
 The Phase 5.7 review is a roadmap commitment, not a newly scheduled automation or permission to execute workflows. Owner review is required for production changes.
 
-SEC-DEP prepares the separate Requests GHSA-gc5v-m9x4-r6x2 / CVE-2026-25645 remediation PR before Phase 6.0: 2.32.5 to verified stable 2.34.2, unchanged transitive pins, approved Python 3.12 lockfile workflow successful, local 290 Python / 20 JavaScript regressions passed. Python 3.12 PR CI and CodeQL passed on PR #12 head b8d4068; subsequent revisions require current-head checks. Owner review/merge and GitHub-confirmed alert resolution are still required. Do not dismiss the alert. Phase 5.7 audits unresolved AI/briefing findings, cache consistency, queue saturation and lock-tool supply chain before additional source work.
+SEC-DEP remediation is integrated through PR #12 (merge b0bdba4): Requests 2.34.2 with official hashes, unchanged transitive pins and actual Python 3.12 production verification. GitHub alert #1 is fixed (2026-12-02T11:19:32Z), without manual dismissal. Build-tool integrity remains open under SEC-004; vulnerability resolution is not complete supply-chain assurance.
+
+## Phase 6.0 security gates
+
+The Phase 5.7 recommendation is **Conditional Go**, not automatic implementation/deployment authorization. Accept/review the audit PR and exact-head Python 3.12/CodeQL evidence first. AI-001's original expected failure remains; before expanding AI-fed news/source inputs, adopt a defensible constrained output contract or obtain an explicit owner risk decision. No growing keyword blacklist is claimed to provide semantic safety.
+
+Retain per-source resilience/licensing/provenance gates before new feeds; snapshot/applicability and file/XML/OCR limits before historical scanning; reviewed server-side secret, SSRF, privacy and quota controls before authenticated tools; and local privacy/CSP/worker/library/test-vector controls before utilities. Main review/check enforcement and EX-001 migration require separate owner configuration/architecture decisions. Do not automatically provision infrastructure, change privileges or enable protection. Follow-up priorities and all open risks are in [INTERIM_SECURITY_AUDIT.md](INTERIM_SECURITY_AUDIT.md).
