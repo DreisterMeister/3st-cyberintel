@@ -32,7 +32,8 @@ const SCANNER = (() => {
         if (!["manual", "nmap", "ocr", "user-corrected"].includes(source) || typeof raw.confirmed !== "boolean" || raw.cpe != null) throw new LookupError("invalid_input");
         const original = raw.original_text ?? [vendor, name, version].filter(Boolean).join(" ");
         if (!text(original, 1024)) throw new LookupError("invalid_input");
-        return Object.freeze({schema_version: 1, id: `input-${++inputSerial}`, vendor, product: name,
+        if (raw.candidate_id != null && (typeof raw.candidate_id !== "string" || !/^candidate-[1-9][0-9]{0,8}$/.test(raw.candidate_id))) throw new LookupError("invalid_input");
+        return Object.freeze({schema_version: 1, id: raw.candidate_id ?? `input-${++inputSerial}`, vendor, product: name,
             package_name: name, ecosystem: raw.ecosystem, version, source, original_text: original,
             confidence: raw.confirmed ? "user-confirmed" : "unverified", user_confirmed: raw.confirmed, cpe: null});
     }
@@ -268,7 +269,8 @@ const SCANNER = (() => {
                 controller.abort();
             }
         }
-        async lookup(raw) {
+        async lookup(raw, {maxPages = MAX_PAGES} = {}) {
+            if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > MAX_PAGES) throw new LookupError("invalid_input");
             const q = query(raw);
             if (this.clock() < this.nextAllowed) throw new LookupError("rate_limited");
             this.cancel(); const serial = this.serial, controller = new AbortController(); this.controller = controller;
@@ -276,7 +278,7 @@ const SCANNER = (() => {
             const timer = setTimeout(() => controller.abort(),30000);
             const records = [], seen = new Set(), cursors = new Set(); let cursor = null, partial = false, issue = null;
             try {
-                for (let page = 0; page < MAX_PAGES; page++) {
+                for (let page = 0; page < maxPages; page++) {
                     try {
                         const response = await this.read(urlFor(q,cursor),controller.signal,true);
                         if (!Array.isArray(response.json) || response.json.length > PAGE_SIZE) fail();
@@ -286,7 +288,7 @@ const SCANNER = (() => {
                         cursor = nextCursor(response.link,q);
                         if (!cursor) break;
                         if (cursors.has(cursor)) fail(); cursors.add(cursor);
-                        if (page === MAX_PAGES-1) {partial = true; issue = "result_limit";}
+                        if (page === maxPages-1) {partial = true; issue = "result_limit";}
                     } catch (error) {
                         if (controller.signal.aborted || serial !== this.serial) throw error;
                         if (!records.length) throw error;
@@ -310,8 +312,8 @@ const SCANNER = (() => {
                     }
                 }
                 if (controller.signal.aborted || serial !== this.serial) throw new LookupError("cancelled");
-                return {records, partial, issue, enrichment, retrieved_at:new Date(this.clock()).toISOString(),
-                    coverage:"GitHub-reviewed, non-withdrawn advisories only; at most 30 records. No matches do not establish absence of vulnerabilities."};
+                return {records, partial, issue, enrichment, result_limit:maxPages*PAGE_SIZE, retrieved_at:new Date(this.clock()).toISOString(),
+                    coverage:`GitHub-reviewed, non-withdrawn advisories only; at most ${maxPages*PAGE_SIZE} records. No matches do not establish absence of vulnerabilities.`};
             } catch (error) {
                 if (serial !== this.serial) throw new LookupError("cancelled");
                 if (controller.signal.aborted) throw new LookupError("unavailable");
