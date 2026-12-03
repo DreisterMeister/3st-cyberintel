@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 9.1 — local utility presentation boundary
+
+[Utility output contract](LOCAL_SECURITY_UTILITIES.md#phase-91--readable-results-and-explicit-output-actions) is a UI-only projection over unchanged `LOCAL_TOOLS`. Derived hash metrics distinguish trimmed UTF-8 input size from raw decoded digest size, never infer raw digest sizes from structured password strings. Grouped cards preserve every candidate and conservative labels; plain-text copying and collapsed full JSON use separate explicit actions. Checksum metadata/comparison, encoder counts and JWT header/payload/signature/UTC-claim sections remain informational and inert. No algorithm authority, verification, endpoints, persistence, dependency, crypto primitive or CSP changes.
+
+Shared transient lifecycle clears raw/derived/string and rendered-node state, invalidates generation tokens and suppresses stale native/clipboard completion after reset/navigation. One native checksum remains admitted across revisits; no cancellation/secure-erasure guarantee. Native disclosure controls, wrapped content, labelled regions and atomic polite statuses use existing DOM/textContent primitives. Python PR CI now invokes the same offline utility UI/core fixtures with existing Node; this is distinct from actual browser/clipboard/file/focus/accessibility acceptance. PR #29's eight-feed production snapshot is recorded in [news evidence](NEWS_SOURCE_EXPANSION.md); news and AI/provider boundaries are unchanged. Cloudflare 6.4f remains pending.
+
 ## Phase 6.9 — independent news syndication and bounded polling
 
 [Source contracts and dated policy/probe evidence](NEWS_SOURCE_EXPANSION.md) extend the original four publishers with SANS ISC, Cisco Talos, CISA advisories and BSI/CERT-Bund: **eight active, four policy-deferred**, twelve-source capacity / 240 records (currently at most 160). BACS is technically resolved to German NSB publisher 49 but awaits republication permission; Krebs, Microsoft and Unit 42 also remain disabled pending applicable public syndication rights. They have no runtime endpoints. Owner-confirmed noncommercial use, required SANS licence/attribution, Cisco attribution and verbatim quoted BSI headlines/original links constrain activation. No bodies/images/attachments are retained.

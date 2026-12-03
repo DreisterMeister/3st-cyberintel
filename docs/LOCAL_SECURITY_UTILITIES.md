@@ -1,5 +1,88 @@
 # Local Security Utilities — Phases 8.1–8.5
 
+## Phase 9.1 — readable results and explicit output actions
+
+Implementation date: **2026-12-03**. This presentation update supersedes the
+original raw-JSON-first UI below without changing `LOCAL_TOOLS` recognition,
+cryptography, serializations or resource limits. No new algorithm/dependency,
+provider/network capability, persistence, telemetry, worker, CSP or backend change.
+
+Hash Analyzer now presents a compact definition-list summary and responsive
+candidate cards. Counts from the existing analyzer describe the **trimmed input**:
+Unicode code points and UTF-8 bytes. Decoded byte/bit size is shown only for the
+supported complete raw hexadecimal digest representation, not for structured
+password strings, odd/incomplete hex or unsupported values. For
+`60d0dee1319cf0453d6237a1278b416e`: **32 input characters, 32 input UTF-8 bytes,
+16 decoded bytes, 128 digest bits, five candidates** (MD4, MD5, NTLM, BLAKE2s,
+BLAKE2b). This does not identify the algorithm.
+
+Groups distinguish recognised structured formats, other compatible structured
+syntax (e.g. possible legacy DES crypt), common fixed-length matches and other
+compatible variable-length formats. Every existing candidate is preserved, with
+format/digest size, match basis and security limitation. Structured parameter
+details remain visible. One shared ambiguity notice explains that group order is
+not likelihood; no percentages, preferred algorithm or security certification.
+Legacy labels describe algorithms, not a danger in examining their syntax.
+Unknown/malformed formats get a useful no-supported-match state.
+
+The full unchanged analysis object remains available in **View raw JSON**, a
+native keyboard-operable `details` disclosure **closed by default**. **Copy
+analysis** writes a readable plain-text report; **Copy raw JSON** writes the
+complete existing machine-readable result. Neither reads the clipboard or runs
+without an explicit click. Reset/edit closes the disclosure, clears raw output
+and summary state and removes/clears result nodes; navigation disposes the view.
+Late clipboard completion cannot replace reset/navigation status. An already
+requested clipboard write may complete and persist in OS history; this is not
+physical cancellation or secure erasure.
+
+Checksum Calculator shows selected algorithm, UTF-8-text/local-file input type,
+actual input byte count, a selectable wrapped digest and explicit copy. Comparison
+states include text and symbols: **✓ Match**, **✕ Mismatch**, **— No expected
+checksum provided**, **! Invalid expected checksum**. Invalid expected text no
+longer discards an otherwise successfully calculated digest. Expected edits
+update only the local comparison; algorithm/source/input edits invalidate the
+digest. SHA-1 remains visibly legacy. Equality never proves authenticity or
+signature validity. Native Web Crypto, exact algorithm set, 32 MiB file admission,
+file-size consistency, one admitted operation across revisits and generation-token
+guards remain. Reset/navigation cannot necessarily stop native reads/digests.
+
+Encoder/Decoder retains separate labelled input/output textareas with explicit
+Encode, Decode, Copy output, Swap input/output and Clear/reset. A compact result
+summary reports the selected transformation plus input/output Unicode code-point
+and UTF-8 byte counts. Swap validates output against the input ceiling before
+changing it; no transformation runs automatically. Existing Unicode/canonical
+format/size validation remains; decoded scripts/URLs stay inert and are never
+visited or executed.
+
+JWT Decoder displays separate **Header**, **Payload**, **Signature information**
+and **Time-related claims** sections. Pretty JSON is inert preformatted text with
+wrapping, not HTML. Signature declaration and encoded/decoded lengths remain
+untrusted; valid supported NumericDate claims show UTC ISO timestamps and local
+clock observations, invalid dates stay explicitly invalid/unknown, absent claims
+have an empty state. The complete decoded JSON remains in the collapsed raw
+disclosure with explicit copy. **Decoded only — signature not verified.** stays
+prominent. No claim/algorithm/date authenticates anything, and no key/JWKS/issuer
+metadata lookup, signing or verification is added.
+
+Shared styles retain dark surfaces, green actions, amber limitations/legacy
+notices, compact cards, visible focus, polite atomic status updates, labelled
+result regions and monospace technical values. No fixed-height nested result
+scrollbars; ordinary content wraps with the page, and raw JSON scrolls only when
+the user opens its bounded textarea. Readonly technical output stays selectable.
+Actual browser layout, native disclosure/focus, clipboard permissions, file APIs,
+screen readers, narrow mobile and browser Web Crypto still require owner acceptance.
+
+Actual local baseline: Python **3.13.14**, pip check, **705 tests in 20.590s**,
+original expected failure; **857 frontend / 68 Worker / 52 fixture** cases passed.
+Final local: pip check, **706 tests in 15.352s**, 705 regular passes and the same
+unchanged expected failure; **918 frontend cases**, including **87 UI/privacy
+cases (61 added)** and the unchanged **137 native Node Web Crypto/core cases**;
+**68 Worker**, **52 fixture**, **31 JS/MJS syntax checks** passed. One added Python
+wrapper runs the same core/UI fixtures in Python 3.12 PR CI, not extra distinct
+JavaScript cases. Existing synthetic Python-v2/JS renderer integration is a
+separate offline assertion, never live AI. Exact-head CI/CodeQL evidence belongs
+to the submitted Phase 9.1 PR after inspection. Historical results below remain.
+
 Implementation date: 2026-12-03. Branch: `codex/phase-8-local-security-utilities`. Four functional sidebar entries under **UTILITIES** reuse the static application's existing navigation and dark/green visual identity. No dependency, worker, backend, provider or CSP change. Two additional self-hosted scripts contain pure operations and transient UI lifecycle logic.
 
 ## Design limits and lifecycle
@@ -50,13 +133,13 @@ Reference: [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648). Transformations a
 
 Supports three-segment compact JWS-shaped JWTs with canonical unpadded Base64URL header/payload/signature. Header and payload must be strict bounded UTF-8 JSON objects. Show header, payload, algorithm declaration, signature encoded-character/decoded-byte lengths, and valid iat/nbf/exp NumericDate observations using the **local clock**. Invalid dates are marked unknown/invalid without coercion. Header `alg` is required and bounded; it is only an untrusted declaration, not an algorithm selected for verification. `alg: none` is displayed as unsecured and requires an empty signature; other declarations require a nonempty signature. This is inspection, not a bypass or acceptance decision.
 
-Always display **Decoded only — signature not verified.** A token, its dates, issuer, algorithm and claims are untrusted assertions; expiration/not-before observations do not authenticate or authorize anything. Hostile JSON/HTML appears only in textareas. No JWK/JWKS, jku, x5u, issuer or claim URL fetch; no remote key, cryptographic verification, signing, forgery or decryption. Five-part encrypted JWE and crit/b64 extension headers are explicitly unsupported. Missing/bad segments, duplicate/escaped-duplicate fields, malformed UTF-8, oversized fields/JSON and ambiguous integer numbers reject.
+Always display **Decoded only — signature not verified.** A token, its dates, issuer, algorithm and claims are untrusted assertions; expiration/not-before observations do not authenticate or authorize anything. Hostile JSON/HTML appears only as inert text in structured sections and collapsed raw textareas. No JWK/JWKS, jku, x5u, issuer or claim URL fetch; no remote key, cryptographic verification, signing, forgery or decryption. Five-part encrypted JWE and crit/b64 extension headers are explicitly unsupported. Missing/bad segments, duplicate/escaped-duplicate fields, malformed UTF-8, oversized fields/JSON and ambiguous integer numbers reject.
 
 References: [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519), [RFC 7515](https://www.rfc-editor.org/rfc/rfc7515). No decoded claim can affect application endpoints, permissions or tool execution.
 
 ## 8.5 Privacy and verification
 
-No utility fetch/XHR, AI request, remote file, telemetry, log, application storage, sensitive URL parameter, automatic clipboard read, external script/dependency or new CSP origin. The ordinary application's existing startup intelligence JSON loading remains separate; local utility actions add no request. Navigation stores the fixed view name only. Clipboard writes occur only after Copy output; content copied by the user may remain in OS/clipboard history. Browser autocomplete/spelling are disabled as hints, not guarantees about browser/extension/OS behavior. Reset/navigation release practical references; no secure erasure claim.
+No utility fetch/XHR, AI request, remote file, telemetry, log, application storage, sensitive URL parameter, automatic clipboard read, external script/dependency or new CSP origin. The ordinary application's existing startup intelligence JSON loading remains separate; local utility actions add no request. Navigation stores the fixed view name only. Clipboard writes occur only after an explicit Copy action; content copied by the user may remain in OS/clipboard history. Browser autocomplete/spelling are disabled as hints, not guarantees about browser/extension/OS behavior. Reset/navigation release practical references; no secure erasure claim.
 
 Visible labels, polite live status, focus indicators, responsive wrapping and readonly selectable outputs are implemented with existing DOM/textContent helpers. No unsafe HTML, eval, Function or Markdown interpretation. The scanner development notice remains scanner-only. Real supported-browser/mobile/file-drop/file-picker/clipboard/Web Crypto/accessibility acceptance remains **pending**. Offline DOM mocks prove callbacks/state/structure only. Native checksum vectors run through actual Node Web Crypto, distinct from mocked delayed/rejected digests used for lifecycle tests and from actual browser cryptography.
 

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 9.1 — implemented utility output improvements, review pending
+
+[Readable utility results](LOCAL_SECURITY_UTILITIES.md#phase-91--readable-results-and-explicit-output-actions) implement owner feedback: hash size summary/candidate groups/ambiguity, collapsed full JSON and readable/raw copies; checksum metadata/four comparison states; encoder input/output/counts; JWT header/payload/signature/time sections. All original recognition/algorithms/privacy/resource/CSP limits remain. Local 706 Python (one original expected failure), 918 frontend, 68 Worker, 52 fixture and 31 syntax checks passed; exact-head Python 3.12/CodeQL are PR delivery gates. New utility PR is not approved for merge. Desktop/mobile/keyboard/focus/screen-reader/clipboard/file/browser Web Crypto acceptance remains.
+
+PR #29 exact approved head d8db72d integrated as 1e3aa9d; automatic Pages run 47161791168 passed 705 Python 3.12 tests, normal eight-fresh-source collection (~2.67s RSS/~26s collection step), cache persistence and deployed-asset compatibility. [Dated snapshot](NEWS_SOURCE_EXPANSION.md) does not remove four policy-deferred publishers or licence/noncommercial monitoring. **Cloudflare 6.4f remains pending and unimplemented in this task**; preserve NVD refresh/CPE integration, native OCR 7.4d/unchanged draft PR #19, passive OSINT, AI-quality/browser tasks, all original findings and historical evidence.
+
 ## Phase 6.9 — implemented news expansion, review pending
 
 PR #28 merged only at owner-approved 2bd74417f60b0b2e4e0b41f3cacc8e2587da4fbc, merge 8fe7fa1; automatic Pages run 47143859013 passed 664 Python 3.12 tests/original expected failure and deployed-asset compatibility. [Phase 6.9 implementation/evidence](NEWS_SOURCE_EXPANSION.md) adds SANS ISC, Cisco Talos, CISA advisories and BSI/CERT-Bund alongside the original four: eight active, four requested sources explicitly disabled pending rights evidence. BACS endpoint/publisher 49 is established; its permission gate, Krebs, Microsoft and Unit 42 must be resolved before later activation. Noncommercial operation is owner-confirmed; monitor revocable terms/attribution and reassess before commercial changes. No automatic AI allowlist expansion.
