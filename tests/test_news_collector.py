@@ -1,6 +1,7 @@
 
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -43,7 +44,7 @@ def make_entry(**overrides):
     return entry
 
 
-def make_response(content=b"synthetic"):
+def make_response(content=b"<rss version='2.0'><channel><title>Synthetic</title></channel></rss>"):
 
     response = Mock()
 
@@ -362,7 +363,11 @@ class TestRSSCollection(unittest.TestCase):
         original_bytes = path.read_bytes()
         original_cache = news.news_cache.load("bleeping-computer")
         self.collect_feed.side_effect = self.partially_failed_feed
-        data, fresh, details = self.collect_with_cache()
+        # Advance beyond the refresh floor so this still exercises a real
+        # failed refresh and LKG recovery, rather than intentional not-due reuse.
+        due = datetime.fromisoformat(original_cache["cached_at"]) + timedelta(hours=2)
+        with patch.object(news.news_cache, "utc_now", return_value=due):
+            data, fresh, details = self.collect_with_cache()
         self.assertFalse(fresh)
         self.assertEqual(len(data), len(news.SOURCES))
         self.assertEqual(details["status"], "cached")

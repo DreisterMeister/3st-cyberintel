@@ -13,6 +13,7 @@ const state = {
     pageSize: 25,
     newsSource: "ALL",
     newsLanguage: "ALL",
+    newsCategory: "ALL",
     newsSort: "newest",
     search: "",
     severity: "ALL",
@@ -1180,11 +1181,22 @@ function renderCVETable(container) {
 // ========================================
 
 const NEWS_SOURCES = Object.freeze({
-    "the-hacker-news": ["The Hacker News", "en"],
-    "bleeping-computer": ["BleepingComputer", "en"],
-    "security-week": ["SecurityWeek", "en"],
-    "heise-security": ["heise security", "de"]
+    "the-hacker-news": ["The Hacker News", "en", "Security News"],
+    "bleeping-computer": ["BleepingComputer", "en", "Security News"],
+    "security-week": ["SecurityWeek", "en", "Security News"],
+    "heise-security": ["heise security", "de", "Security News"],
+    "sans-isc": ["SANS Internet Storm Center", "en", "Threat Research"],
+    "cisco-talos": ["Cisco Talos Intelligence", "en", "Threat Research"],
+    "cisa-advisories": ["CISA Cybersecurity Advisories", "en", "Government Advisories"],
+    "cert-bund": ["BSI / CERT-Bund", "de", "Government Advisories"]
 });
+const NEWS_DEFERRED = Object.freeze({
+    "bacs": ["Swiss Federal Office for Cyber Security (BACS)", "de", "Government Advisories", "Written metadata republication permission or an applicable open-interface licence is required."],
+    "krebs-on-security": ["Krebs on Security", "en", "Cybercrime", "Public website headline syndication permission has not been established."],
+    "microsoft-security": ["Microsoft Security Blog", "en", "Threat Research", "An applicable RSS republication exception or permission is required."],
+    "unit42": ["Palo Alto Networks Unit 42", "en", "Threat Research", "An applicable public display/republication exception or permission is required."]
+});
+const NEWS_CATEGORIES = Object.freeze(["Security News", "Threat Research", "Cybercrime", "Government Advisories"]);
 
 function newsIdentity(article) {
     return typeof article?.source_id === "string" && Object.hasOwn(NEWS_SOURCES, article.source_id)
@@ -1202,6 +1214,8 @@ function filteredNews() {
         .filter(a => state.newsSource === "ALL" || newsIdentity(a) === state.newsSource)
         .filter(a => state.newsLanguage === "ALL" ||
             (NEWS_SOURCES[newsIdentity(a)]?.[1] ?? "unknown") === state.newsLanguage)
+        .filter(a => state.newsCategory === "ALL" ||
+            (NEWS_SOURCES[newsIdentity(a)]?.[2] ?? "unknown") === state.newsCategory)
         .slice().sort((a, b) => {
             const x = newsTime(a.published), y = newsTime(b.published);
             if (x == null || y == null) return x == null && y == null ?
@@ -1213,18 +1227,26 @@ function filteredNews() {
 
 function newsFeedStates() {
     const feeds = state.metadata?.source_details?.news?.feeds;
-    return Object.entries(NEWS_SOURCES).map(([id, [name, language]]) => {
+    const active = Object.entries(NEWS_SOURCES).map(([id, [name, language, category]]) => {
         const d = feeds && typeof feeds === "object" && !Array.isArray(feeds) ? feeds[id] : null;
         const valid = d && typeof d === "object" && !Array.isArray(d) && d.source_id === id;
         const status = valid && ["fresh", "cached", "unavailable"].includes(d.status) ? d.status : "unknown";
         const time = newsTime(valid ? d.last_success : null);
         const age = time != null && time <= Date.now() ? (Date.now() - time) / 1000 : null;
         const count = valid && Number.isInteger(d.article_count) && d.article_count >= 0 && d.article_count <= 20 ? d.article_count : null;
-        const attempt = valid && ["success", "failed", "skipped_budget"].includes(d.attempt_status) ? d.attempt_status : "unknown";
-        return {id, name, language, status, age, count, attempt,
+        const attempt = valid && ["success", "failed", "skipped_budget", "not_due", "not_modified", "provider_backoff"].includes(d.attempt_status) ? d.attempt_status : "unknown";
+        const lastAttempt = valid ? d.last_attempt ?? d.attempted_at : null;
+        const attempted = newsTime(lastAttempt);
+        const lastResult = valid && ["pending", "success", "not_modified", "failed"].includes(d.last_attempt_status) ? d.last_attempt_status : "unknown";
+        return {id, name, language, category, status, age, count, attempt, lastResult, enabled: true,
+            cacheUsed: valid && d.cache_used === true,
+            lastAttempt: attempted != null && attempted <= Date.now() ? lastAttempt : null,
             lastSuccess: age == null ? null : d.last_success,
             available: valid && d.available === true && age != null && age <= 172800 && ["fresh", "cached"].includes(status)};
     });
+    return active.concat(Object.entries(NEWS_DEFERRED).map(([id, [name, language, category, reason]]) =>
+        ({id, name, language, category, reason, enabled: false, status: "disabled_policy", available: false,
+            age: null, count: 0, attempt: "not_configured", cacheUsed: false, lastSuccess: null, lastAttempt: null})));
 }
 
 function appendNewsStatus(container) {
@@ -1232,9 +1254,18 @@ function appendNewsStatus(container) {
     const coverage = typeof details?.complete_coverage === "boolean" ?
         details.complete_coverage ? "Complete source coverage" : "Partial source coverage" : "Source coverage unknown (older metadata)";
     container.append(el("p", coverage, "muted"));
+    const grid = el("div", "", "news-source-grid");
     for (const f of newsFeedStates()) {
-        container.append(el("p", `${f.name} [${f.id}] | ${f.language.toUpperCase()} | ${f.status} | Available: ${f.available ? "yes" : "no / unknown"} | Age: ${f.age == null ? "Unknown" : Math.floor(f.age / 60) + " min"} | Last success: ${formatDate(f.lastSuccess)} | Attempt: ${f.attempt} | Articles: ${f.count ?? "Unknown"}`, f.available && f.status === "fresh" ? "muted" : "warning"));
+        const card = el("section", "", "news-source-card");
+        card.append(el("h3", f.name), el("p", `${f.language.toUpperCase()} | ${f.category}`, "muted"));
+        if (!f.enabled) card.append(el("p", "Disabled pending policy review", "warning"), el("p", f.reason, "muted"));
+        else card.append(el("p", `${f.status} | Available: ${f.available ? "yes" : "no / unknown"} | Cached: ${f.cacheUsed ? "yes" : "no"}`, f.available && f.status === "fresh" ? "muted" : "warning"),
+            el("p", `Age: ${f.age == null ? "Unknown" : Math.floor(f.age / 60) + " min"} | Articles: ${f.count ?? "Unknown"}`, "muted"),
+            el("p", `Last success: ${formatDate(f.lastSuccess)}`, "muted"),
+            el("p", `Attempt: ${f.attempt} | Last request: ${f.lastResult} | ${formatDate(f.lastAttempt)}`, "muted"));
+        grid.append(card);
     }
+    container.append(grid);
 }
 
 function renderNews(content) {
@@ -1244,6 +1275,7 @@ function renderNews(content) {
     filters.append(
         selectControl([["ALL", "All sources"], ...Object.entries(NEWS_SOURCES).map(([id, c]) => [id, c[0]]), ["legacy", "Legacy / unknown source"]], state.newsSource, change("newsSource"), "News source"),
         selectControl([["ALL", "All languages"], ["en", "English"], ["de", "German"]], state.newsLanguage, change("newsLanguage"), "News language"),
+        selectControl([["ALL", "All categories"], ...NEWS_CATEGORIES.map(c => [c, c])], state.newsCategory, change("newsCategory"), "News category"),
         selectControl([["newest", "Newest first"], ["oldest", "Oldest first"]], state.newsSort, change("newsSort"), "News chronology")
     );
     content.append(filters);
@@ -1258,8 +1290,14 @@ function renderNews(content) {
         const identity = NEWS_SOURCES[newsIdentity(article)];
         const card = el("article", "", "intel-card");
         card.append(el("p", `${identity?.[0] ?? String(article.source ?? "Unknown source")} | ${identity?.[1]?.toUpperCase() ?? "Language unknown"}`, "muted"),
-            el("h3", article.title), el("p", formatDate(article.published), "muted"),
+            el("p", identity?.[2] ?? "Category unknown", "muted"),
+            el("h3", newsIdentity(article) === "cert-bund" ? `“${article.title}”` : article.title),
+            el("p", newsTime(article.published) == null ? "Publication time unavailable" : formatDate(article.published), "muted"),
             link("Read original article", article.url));
+        if (newsIdentity(article) === "sans-isc") card.append(
+            el("p", "SANS Technology Institute, Internet Storm Center", "muted"),
+            link("isc.sans.edu", "https://isc.sans.edu"), link("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"));
+        if (newsIdentity(article) === "cisco-talos") card.append(el("p", "Source: Cisco Systems, Inc.", "muted"));
         grid.append(card);
     }
     content.append(grid);

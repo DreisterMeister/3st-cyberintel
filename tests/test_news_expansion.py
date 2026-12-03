@@ -44,7 +44,9 @@ class TestNewsExpansion(unittest.TestCase):
 
     def test_registry_valid(self):
         sources.validate_sources()
-        self.assertEqual(len(sources.SOURCES), 4)
+        self.assertEqual(len(sources.SOURCES), 8)
+        self.assertEqual(len(sources.DEFERRED), 4)
+        self.assertEqual(sources.MAX_TOTAL_ARTICLES, 240)
         self.assertEqual(sources.SOURCES["heise-security"]["language"], "de")
 
     def test_registry_rejects_bad_endpoint(self):
@@ -186,12 +188,12 @@ class TestNewsExpansion(unittest.TestCase):
         clock = [0]
         parent = RuntimeBudget(240, clock=lambda: clock[0])
         def slow(name, url):
-            clock[0] += 15
+            clock[0] += news.SOURCE_SECONDS
             raise BudgetExhausted("synthetic")
         with collection_budget(parent), patch.object(news, "collect_feed", side_effect=slow) as fetch:
             result = news.collect_news()
-        self.assertEqual(fetch.call_count, 4)
-        self.assertEqual(parent.remaining(), 180)
+        self.assertEqual(fetch.call_count, len(sources.SOURCES))
+        self.assertEqual(parent.remaining(), 240 - len(sources.SOURCES) * news.SOURCE_SECONDS)
         self.assertEqual(result, [])
 
     def test_source_failure_category(self):
@@ -202,7 +204,7 @@ class TestNewsExpansion(unittest.TestCase):
     def test_atomic_persistence_failure_keeps_live_data(self):
         with patch.object(news, "collect_feed", side_effect=lambda name, url: source_articles(name)), patch.object(news_cache, "save", side_effect=OSError):
             result = news.collect_news()
-        self.assertEqual(len(result), 4)
+        self.assertEqual(len(result), len(sources.SOURCES))
         self.assertTrue(result.source_details["fresh_coverage"])
         self.assertTrue(all(not d["cache_persisted"] for d in result.source_details["feeds"].values()))
 
@@ -223,7 +225,8 @@ class TestNewsExpansion(unittest.TestCase):
         self.assertEqual([a["url"] for a in sorted(records, key=sources.article_order)], ["c", "a", "b", "z"])
 
     def test_title_cap_and_missing_timestamp(self):
-        a = news.parse_article({"title": "A" * 1000, "link": "https://example.invalid/"}, "synthetic")
+        self.assertIsNone(news.parse_article({"title": "A" * 1000, "link": "https://example.invalid/"}, "synthetic"))
+        a = news.parse_article({"title": "A" * 300, "link": "https://example.invalid/"}, "synthetic")
         self.assertEqual(len(a["title"]), 300)
         self.assertEqual(a["summary"], "")
         self.assertIsNone(a["published"])
@@ -234,7 +237,7 @@ class TestNewsExpansion(unittest.TestCase):
 
     def test_atom_updated_timestamp(self):
         a = news.parse_article({"title": "Synthetic", "link": "https://example.invalid", "updated_parsed": (2026, 12, 1, 0, 0, 0)}, "synthetic")
-        self.assertEqual(a["published"], "2026-12-01T00:00:00+00:00")
+        self.assertIsNone(a["published"])
 
     def test_per_source_limit(self):
         entries = [{"title": "Synthetic", "link": f"https://thehackernews.com/{i}"} for i in range(50)]
@@ -274,7 +277,7 @@ class TestNewsExpansion(unittest.TestCase):
             result = news.collect_news()
         selected = sources.ai_news(result)
         self.assertEqual(next(a for a in selected if a["source_id"] == ID), self.data[0])
-        self.assertEqual(len(result), 3)
+        self.assertEqual(len(result), len(sources.SOURCES) - 1)
 
     def test_ai_spoofed_name(self):
         a = source_articles("heise security")[0]
@@ -302,9 +305,9 @@ class TestNewsExpansion(unittest.TestCase):
             return [dict(source_articles(name)[0], url=source_articles(name)[0]["url"] + str(i)) for i in range(20)]
         with patch.object(news, "collect_feed", side_effect=full):
             result = news.collect_news()
-        self.assertEqual(len(result), 80)
+        self.assertEqual(len(result), len(sources.SOURCES) * 20)
         self.assertLessEqual(len(result), news.MAX_TOTAL_ARTICLES)
-        self.assertEqual(sum(a["language"] == "de" for a in result), 20)
+        self.assertEqual(sum(a["language"] == "de" for a in result), 40)
         self.assertEqual(len(sources.ai_news(result)), 60)
 
     def test_invalid_large_snapshot_rejected(self):

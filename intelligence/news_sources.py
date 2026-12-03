@@ -15,10 +15,37 @@ SOURCES = {
     "heise-security": {"name": "heise security", "language": "de",
         "url": "https://www.heise.de/security/feed.xml",
         "article_hosts": ("www.heise.de",)},
+    "sans-isc": {"name": "SANS Internet Storm Center", "language": "en",
+        "category": "Threat Research", "refresh_seconds": 1800,
+        "url": "https://isc.sans.edu/rssfeed.xml", "article_hosts": ("isc.sans.edu",)},
+    "cisco-talos": {"name": "Cisco Talos Intelligence", "language": "en",
+        "category": "Threat Research", "refresh_seconds": 3600,
+        "url": "https://blog.talosintelligence.com/rss/", "article_hosts": ("blog.talosintelligence.com",)},
+    "cisa-advisories": {"name": "CISA Cybersecurity Advisories", "language": "en",
+        "category": "Government Advisories", "refresh_seconds": 3600,
+        "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "article_hosts": ("www.cisa.gov",)},
+    "cert-bund": {"name": "BSI / CERT-Bund", "language": "de",
+        "category": "Government Advisories", "refresh_seconds": 3600,
+        "url": "https://wid.cert-bund.de/content/public/securityAdvisory/rss", "article_hosts": ("wid.cert-bund.de",)},
 }
+for _source in SOURCES.values():
+    _source.setdefault("category", "Security News")
+    _source.setdefault("refresh_seconds", 1800)
+# Reviewed deferred publishers have NO fetch endpoint in the runtime registry.
+DEFERRED = {
+    "bacs": {"name": "Swiss Federal Office for Cyber Security (BACS)", "language": "de",
+        "category": "Government Advisories", "reason": "Written metadata republication permission or an applicable open-interface licence is required."},
+    "krebs-on-security": {"name": "Krebs on Security", "language": "en", "category": "Cybercrime",
+        "reason": "Public website headline syndication permission has not been established."},
+    "microsoft-security": {"name": "Microsoft Security Blog", "language": "en", "category": "Threat Research",
+        "reason": "Website terms restrict republication; an applicable RSS exception or permission is required."},
+    "unit42": {"name": "Palo Alto Networks Unit 42", "language": "en", "category": "Threat Research",
+        "reason": "Website terms restrict public display/republication; an applicable RSS exception or permission is required."},
+}
+CATEGORIES = frozenset({"Security News", "Threat Research", "Cybercrime", "Government Advisories"})
 # Explicit owner-approved AI scope; never derive this from the source registry.
 AI_NEWS_SOURCE_IDS = frozenset({"the-hacker-news", "bleeping-computer", "security-week"})
-MAX_SOURCES = 8
+MAX_SOURCES = 12
 MAX_ARTICLES_PER_SOURCE = 20
 # Accommodate every source's complete bounded selection: new sources cannot evict
 # existing AI-eligible articles before the briefing applies its own allowlist.
@@ -67,6 +94,8 @@ def validate_sources():
                 any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in source_id) or
                 not isinstance(config.get("name"), str) or not config["name"] or
                 config.get("language") not in ("en", "de") or
+                config.get("category") not in CATEGORIES or
+                type(config.get("refresh_seconds")) is not int or not 1800 <= config["refresh_seconds"] <= 86400 or
                 not config.get("article_hosts")):
             raise ValueError("Invalid source configuration")
         url = normalize_url(config["url"])
@@ -79,7 +108,7 @@ def valid_provenance(article):
     if not isinstance(article, dict):
         return False
     config = SOURCES.get(article.get("source_id")) if isinstance(article.get("source_id"), str) else None
-    if not config or article.get("source") != config["name"] or article.get("language") != config["language"]:
+    if not config or article.get("source") != config["name"] or article.get("language") != config["language"] or article.get("category", config["category"]) != config["category"]:
         return False
     try:
         p = urlsplit(normalize_url(article.get("url")))
