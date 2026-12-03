@@ -205,6 +205,17 @@ class TestPracticalBootstrap(unittest.TestCase):
         with patch.object(Path,'replace',side_effect=OSError),self.assertRaises(OSError):journal.attempt(1)
         self.assertEqual(journal.path.read_bytes(),before);self.assertEqual(len(list(self.folder.iterdir())),1)
 
+    def test_journal_rejects_incidental_secret_before_creating_file(self):
+        journal=SmokeJournal(self.folder,ACCOUNT,NAMESPACE);journal.value['secret']=TOKEN
+        with self.assertRaises(PlanError):journal.claim()
+        self.assertFalse(journal.path.exists())
+
+    def test_journal_update_rejects_secret_and_preserves_original(self):
+        journal=SmokeJournal(self.folder,ACCOUNT,NAMESPACE);journal.claim();before=journal.path.read_bytes()
+        journal.value['reservation']={'secret':TOKEN}
+        with self.assertRaises(PlanError):journal.finish(True)
+        self.assertEqual(journal.path.read_bytes(),before);self.assertNotIn(TOKEN,journal.path.read_text())
+
     def test_explicit_mode_without_live_is_offline_failure(self):
         with patch('tools.cloudflare_executor.prompt_token') as token,patch('requests.Session') as session,patch('sys.stderr',new_callable=io.StringIO):
             self.assertEqual(main(['--account-id',ACCOUNT,'--mode','bootstrap']),1)

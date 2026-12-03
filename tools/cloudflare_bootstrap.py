@@ -182,21 +182,50 @@ class SmokeJournal:
             "platform_do_calls":None, "platform_rows_read":None, "platform_rows_written":None,
             "platform_storage_bytes":None, "full_runtime_acceptance":False}
 
+    def _encoded(self):
+        # Never persist an execution graph or future incidental secret field.
+        value = self.value
+        keys = {"schema_version", "account_id", "namespace_id", "started_at", "external_attempts",
+                "reservation", "cleanup_verified", "reconciliation", "cpu_max_ms", "platform_do_calls",
+                "platform_rows_read", "platform_rows_written", "platform_storage_bytes", "full_runtime_acceptance"}
+        if (not isinstance(value, dict) or set(value) != keys or
+                type(value["schema_version"]) is not int or value["schema_version"] != 1 or
+                any(not isinstance(value[k], str) or not HEX32.fullmatch(value[k]) for k in ("account_id", "namespace_id")) or
+                type(value["started_at"]) is not int or not 0 < value["started_at"] <= time.time() or
+                type(value["external_attempts"]) is not int or not 0 <= value["external_attempts"] <= 4 or
+                type(value["cleanup_verified"]) is not bool or value["reconciliation"] != "pending" or
+                value["full_runtime_acceptance"] is not False or value["reservation"] != SMOKE_RESERVATION or
+                any(value[k] is not None for k in ("cpu_max_ms", "platform_do_calls", "platform_rows_read",
+                                                   "platform_rows_written", "platform_storage_bytes"))):
+            raise PlanError("nonsecret_journal_schema_rejected")
+        # Rebuild IDs from bounded numeric representations and counters as numbers;
+        # all other persisted values are fixed literals, not arbitrary objects.
+        return canonical({"schema_version":1,
+            "account_id":format(int(value["account_id"], 16), "032x"),
+            "namespace_id":format(int(value["namespace_id"], 16), "032x"),
+            "started_at":int(value["started_at"]), "external_attempts":int(value["external_attempts"]),
+            "reservation":dict(SMOKE_RESERVATION), "cleanup_verified":value["cleanup_verified"] is True,
+            "reconciliation":"pending", "cpu_max_ms":None, "platform_do_calls":None,
+            "platform_rows_read":None, "platform_rows_written":None, "platform_storage_bytes":None,
+            "full_runtime_acceptance":False})
+
     def claim(self):
+        encoded = self._encoded()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         try:
             with self.path.open("xb") as f:
-                f.write(canonical(self.value)); f.flush(); os.fsync(f.fileno())
+                f.write(encoded); f.flush(); os.fsync(f.fileno())
         except FileExistsError:
             raise PlanError("previous_smoke_requires_deferred_reconciliation") from None
 
     def _save(self):
         # Small fixed-schema nonsecret journal; failed writes stop the batch.
+        encoded = self._encoded()
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
                 temporary = Path(f.name)
-                f.write(canonical(self.value)); f.flush(); os.fsync(f.fileno())
+                f.write(encoded); f.flush(); os.fsync(f.fileno())
             temporary.replace(self.path)
         finally:
             if temporary is not None: temporary.unlink(missing_ok=True)

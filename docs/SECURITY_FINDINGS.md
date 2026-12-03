@@ -2,6 +2,8 @@
 
 ## Phase 6.4f — bootstrap and resource evidence review
 
+Initial ea78b98 CodeQL reported possible sensitive clear-text storage at whole-journal serialization. The journal now rejects incidental fields/malformed values and reconstructs only bounded numeric IDs/counters/fixed literals before file creation/update; two regressions verify no secret output or overwrite on rejection. Corrected local 788-test suite passes; corrected-head CodeQL must independently confirm. No actual secret exposure or remote operation is claimed.
+
 [Staged handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03) removes per-fixture receipts only from disabled bootstrap/small smoke. Exact account/source/module/settings/version/migration/namespace and disabled flag/secret/exposure checks remain. Cleanup clears previous success before new readbacks; a deterministic regression caught stale in-process success after a later failed cleanup. Fixed locally, with no actual Cloudflare incident or successful remote cleanup claimed.
 
 Four-attempt smoke has fresh exclusive namespace/quiet shared-account/actual headroom gates, persist-before-I/O claims and no automatic repeat/reset. Native SQLite source reservations do not prove platform billed rows/storage/CPU. Read-only analytics uses a separate token, bounded introspection and identity/time scopes; missing permissions/schema/Free entitlement or delayed/sampled/truncated results remain pending. CPU P99 is never maximum CPU, unknown never zero, and 10 ms Free/8 ms acceptance remain. Reports whitelist nonsecret fields, API errors/results are not reflected; no credential discovery or token permission expansion.
