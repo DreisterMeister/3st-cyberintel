@@ -1,5 +1,58 @@
 # News source expansion — Phase 6.9
 
+## Phase 9.2 — compact news and one-pass title references
+
+Current Cyber News order: heading, existing filters, result count, **article grid,
+pagination, collapsed News Source Availability**. Natural-height cards retain full
+titles, publication time/original links, compact source/language/category metadata
+and readable inline attribution. Grid remains three wide / two tablet / one narrow
+(<=640px), twelve articles/page; no equal-height stretching or auto-margin links.
+SANS attribution/site/CC BY-NC-SA, Cisco Systems attribution and quoted BSI titles
+stay on the cards, outside disclosures. All rights/noncommercial limits remain.
+
+The native closed-by-default availability disclosure derives confirmed availability,
+unknown counts and fresh/cached/degraded/unavailable status from source-local
+identity/status/boolean/count/success-age validation, never claimed aggregate
+counts. Expired data is stale; contradictory/missing metadata remains unknown.
+Eight active sources use compact rows; four policy-deferred sources have a separate
+closed subsection with unchanged restrictions. Source Status retains its complete
+diagnostic cards, attempts/cache/scheduling and separate NVD/KEV/EPSS information.
+
+Root cause verified on 2026-12-03: published SANS JSON retained numeric references;
+one bounded official RSS probe returned 200 / **9,360 bytes / 10 entries**, with
+literal numeric references still in feedparser's title output. The collector had
+only trimmed titles. No assertion about the publisher's exact XML escaping form;
+synthetic CDATA fixtures independently reproduce the residual-reference path.
+No linked articles, attachments, production collector or live AI were executed.
+
+`intelligence/news_titles.py` now resolves **one pass** of semicolon-terminated
+decimal/hex Unicode references and 252 HTML4 named references plus XML `apos`
+(253 names total), using standard-library `html.unescape` resolution. Unsupported
+names, missing semicolons, controls except TAB/LF/CR, invalid scalars and
+noncharacters remain literal. No recursive/fixed-point decode, HTML parser or
+markup insertion. Raw title bounds remain before decoding. Changed titles carry
+strict optional `title_normalization: character-refs-v1`; cache reuse/304 skips a
+second decode. Old valid v2 LKG is normalized in memory without rewriting it or
+inventing success/publication times, then revalidated. Unknown markers fail closed.
+Rollback to an older cache reader may reject the new optional field safely.
+
+Older published JSON receives the same single-pass text-only frontend fallback,
+using a stdlib-generated static name table; a marker, even an unknown future one,
+prevents further decoding. Rendering never mutates source records. Decoded markup
+remains literal textContent, and double-encoded text stays singly encoded. URLs,
+source validation, eight/four registry, 240/60/180-second budgets, polling/ETag/
+Last-Modified/backoff, dependencies, CSP and original three-source AI scope remain.
+
+Local final: Python 3.13.14 / pip check / **728 tests in 21.700s**, original expected
+failure; **955 frontend** (109 news), **68 Worker**, **52 fixture**, **31 syntax**
+checks passed. Added 22 Python and 37 frontend cases; wrappers repeat the same JS
+cases, not extra distinct tests. Cross-language fixtures cover all 253 supported
+names plus numeric/hostile cases; the optional fixture assertion is separate from
+the ordinary 109 news cases. Existing synthetic Python-v2/JS integration passed.
+Exact-head Python 3.12 CI/CodeQL belongs to the submitted PR. Desktop/mobile,
+native disclosure/keyboard/focus, wrapping/contrast and screen-reader acceptance
+remain pending; offline DOM/CSS checks are not visual/accessibility proof.
+
 ## PR #29 production integration — 2026-12-03
 
 Owner-authorised exact head `d8db72d08eb4d8c67900a8e50a2b8ba65ca6ceba` passed

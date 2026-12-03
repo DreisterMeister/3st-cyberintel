@@ -370,17 +370,26 @@ details p {
 .news-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    gap: 12px;
+    align-items: start;
 }
 
 .news-grid .intel-card {
-    display: flex;
-    flex-direction: column;
+    display: block;
+    padding: 14px;
 }
 
-.news-grid a {
-    margin-top: auto;
-}
+.news-grid .intel-card h3 { margin: 8px 0; line-height: 1.4; overflow-wrap: anywhere; }
+.news-grid .intel-card p { margin: 6px 0; }
+.news-meta, .news-attribution { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; line-height: 1.5; }
+.news-meta span + span { border-left: 1px solid var(--border); padding-left: 8px; }
+.news-attribution a { display: inline; }
+.news-availability { margin-top: 20px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.news-availability summary { cursor: pointer; color: var(--text); line-height: 1.6; }
+.news-availability-list { padding: 0; list-style: none; }
+.news-availability-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .5fr) minmax(0, 1.3fr); gap: 6px 12px; padding: 9px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; font-size: 12px; }
+.news-deferred { margin-top: 12px; }
+@media (max-width: 700px) { .news-availability-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 .briefing-text {
     white-space: pre-wrap;
@@ -609,8 +618,7 @@ footer {
 }
 
 @media (max-width: 520px) {
-    .stats-grid,
-    .news-grid {
+    .stats-grid {
         grid-template-columns: 1fr;
     }
 
@@ -665,3 +673,4 @@ footer {
 }
 .news-source-card h3 { margin-top: 0; }
 .news-source-card p { margin-bottom: 6px; }
+@media (max-width: 640px) { .news-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -9,6 +9,7 @@ from email.utils import parsedate_to_datetime
 from collectors import cache
 from intelligence.news_sources import SOURCES, MAX_ARTICLES_PER_SOURCE, MAX_TITLE, timestamp, valid_provenance, normalize_url
 from intelligence.runtime_budget import check_budget
+from intelligence.news_titles import normalize_article_title, TITLE_NORMALIZATION
 
 MAX_BYTES = 1024 * 1024
 MAX_AGE = 48 * 60 * 60
@@ -29,9 +30,10 @@ def validate_articles(data, source_id):
         raise ValueError("Invalid source snapshot size")
     seen = set()
     for article in data:
-        if (not isinstance(article, dict) or
-                set(article) not in ({"source_id", "source", "language", "title", "url", "published", "summary"},
-                    {"source_id", "source", "language", "category", "title", "url", "published", "summary"}) or
+        required = {"source_id", "source", "language", "title", "url", "published", "summary"}
+        if (not isinstance(article, dict) or not required <= set(article) or
+                set(article) - required - {"category", "title_normalization"} or
+                "title_normalization" in article and article["title_normalization"] != TITLE_NORMALIZATION or
                 article.get("source_id") != source_id or not valid_provenance(article) or
                 not isinstance(article.get("title"), str) or not article["title"].strip() or
                 len(article["title"]) > MAX_TITLE or article.get("summary") != ""):
@@ -62,7 +64,9 @@ def load(source_id):
         age = (utc_now() - timestamp(payload["cached_at"])).total_seconds()
         if not 0 <= age <= MAX_AGE:
             raise ValueError("News cache expired or future dated")
-        return {"data": validate_articles(payload["data"], source_id),
+        original = validate_articles(payload["data"], source_id)
+        normalized = [normalize_article_title(article) for article in original]
+        return {"data": validate_articles(normalized, source_id),
                 "cached_at": payload["cached_at"], "age_seconds": int(age)}
     except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
         return None

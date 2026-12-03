@@ -12,6 +12,7 @@ from intelligence.news_sources import (SOURCES, DEFERRED, MAX_ARTICLES_PER_SOURC
     MAX_TITLE, AI_NEWS_SOURCE_IDS, normalize_url, valid_provenance, article_order, validate_sources, timestamp)
 from collectors import news_cache
 from intelligence.http_body import read_body
+from intelligence.news_titles import normalize_article_title
 
 # Legacy patch point, now ONE attempt. Polling retries occur only on later runs.
 get_with_retry = requests.get
@@ -72,7 +73,8 @@ def parse_article(entry, source):
             published = None
     else:
         published = None
-    return {"title": title, "source": source, "url": normalize_url(link), "published": published, "summary": ""}
+    article = normalize_article_title({"title": title, "source": source, "url": normalize_url(link), "published": published, "summary": ""})
+    return article if article["title"].strip() else None
 
 
 def validate_xml(raw):

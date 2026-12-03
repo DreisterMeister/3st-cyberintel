@@ -1,5 +1,9 @@
 # Architecture
 
+## Phase 9.2 — news-first layout and title normalization
+
+[Current news contract](NEWS_SOURCE_EXPANSION.md#phase-92--compact-news-and-one-pass-title-references) places compact articles/pagination before native collapsed availability, with validated source-local aggregate counts, compact active rows and separate policy deferrals. Full diagnostics stay on Source Status. Responsive natural-height cards retain attribution/licences/quotations and all filters/twelve-card pagination. Standard-library one-pass semicolon reference normalization adds an optional strict title marker to changed records; old LKG is normalized in memory without refreshing dates and marked data is never decoded again. A matching static frontend text substitution handles older published data without HTML parsing. URLs/provenance/cache bounds/polling/240/60/180-second budgets, AI scope, dependencies and CSP remain unchanged. Browser/visual/accessibility acceptance remains separate from deterministic tests; Cloudflare 6.4f remains pending.
+
 ## Phase 9.1 — local utility presentation boundary
 
 [Utility output contract](LOCAL_SECURITY_UTILITIES.md#phase-91--readable-results-and-explicit-output-actions) is a UI-only projection over unchanged `LOCAL_TOOLS`. Derived hash metrics distinguish trimmed UTF-8 input size from raw decoded digest size, never infer raw digest sizes from structured password strings. Grouped cards preserve every candidate and conservative labels; plain-text copying and collapsed full JSON use separate explicit actions. Checksum metadata/comparison, encoder counts and JWT header/payload/signature/UTC-claim sections remain informational and inert. No algorithm authority, verification, endpoints, persistence, dependency, crypto primitive or CSP changes.
