@@ -1,9 +1,99 @@
 "use strict";
+// Informational scanner UI only. No persistence, provider consent or I/O.
+const SCANNER_NOTICE = (() => {
+    let seen = false, active = null;
+
+    function dismiss(restoreFocus = true) {
+        const current = active;
+        if (!current) return;
+        active = null; // Ignore late close events after navigation or another notice.
+        if (current.native && current.dialog.open) current.dialog.close();
+        current.dialog.hidden = true;
+        current.dialog.remove?.();
+        if (restoreFocus) {
+            const target = current.previous?.isConnected && current.previous !== document.body
+                ? current.previous : current.reopen;
+            if (target?.isConnected) target.focus();
+        }
+    }
+
+    function open(content, reopen) {
+        if (active) return;
+        let dialog = el("dialog", "", "scanner-development-dialog");
+        const native = typeof dialog.showModal === "function" && typeof dialog.close === "function";
+        if (!native) dialog = el("section", "", "scanner-development-dialog scanner-development-inline");
+        dialog.id = "scanner-development-notice";
+        dialog.setAttribute("aria-labelledby", "scanner-development-title");
+        dialog.setAttribute("aria-describedby", "scanner-development-description scanner-development-limitations");
+        dialog.setAttribute("role", native ? "dialog" : "region");
+        if (native) dialog.setAttribute("aria-modal", "true");
+
+        const heading = el("div", "", "scanner-development-heading"), title = el("h2", "Work in Progress");
+        title.id = "scanner-development-title";
+        const badge = el("span", "BETA", "scanner-beta-label");
+        const close = button("Close", () => dismiss());
+        close.setAttribute("aria-label", "Close development notice");
+        heading.append(title, badge, close);
+        const description = el("p", "The Vulnerability Scanner is currently under active development. Some features are limited, experimental or not yet available.");
+        description.id = "scanner-development-description";
+        const available = el("ul"), planned = el("ul");
+        for (const text of ["Manual CVE and package lookup.", "Nmap text and XML import.", "Pasted software text.", "Dependency file import.", "CycloneDX and SPDX SBOM import."]) available.append(el("li", text));
+        for (const text of ["General historical product and CPE lookup.", "Extended vulnerability assessment.", "Scalable SBOM vulnerability assessment.", "Screenshot and photo OCR."]) planned.append(el("li", text));
+        const limitations = el("p", "Results may be incomplete. Missing results do not mean that software is free of vulnerabilities.", "scanner-development-limitation");
+        limitations.id = "scanner-development-limitations";
+        const proceed = button("Continue to Scanner", () => dismiss());
+        proceed.autofocus = true;
+        dialog.append(heading, description, el("h3", "Available within documented provider and format limitations"), available,
+            el("p", "Supported formats and providers cover a limited subset. Imported identities and applicability remain unverified.", "muted"),
+            el("h3", "Planned or unavailable"), planned, limitations,
+            el("p", "This is an informational development notice. Continuing does not approve external provider requests.", "muted"), proceed);
+
+        const current = {dialog, native, previous: document.activeElement, reopen};
+        active = current;
+        dialog.addEventListener("cancel", event => {event.preventDefault(); if (active === current) dismiss();});
+        dialog.addEventListener("close", () => {if (active === current) dismiss();});
+        // Native modal handles Tab containment/inert background and platform Escape.
+        // Non-modal fallback retains ordinary keyboard navigation and explicit dismissal.
+        dialog.addEventListener("keydown", event => {
+            if (!current.native && event.key === "Escape") {event.preventDefault(); dismiss();}
+        });
+        content.append(dialog);
+        if (native) {
+            try {dialog.showModal();}
+            catch {
+                current.native = false;
+                dialog.removeAttribute("aria-modal");
+                dialog.setAttribute("role", "region");
+                dialog.setAttribute("open", "");
+                dialog.classList.add("scanner-development-inline");
+            }
+        }
+        seen = true;
+        proceed.focus();
+    }
+
+    function mount(content) {
+        dismiss(false);
+        const banner = el("section", "", "scanner-development-banner");
+        banner.setAttribute("role", "note");
+        banner.setAttribute("aria-label", "Scanner development status");
+        const details = el("div");
+        details.append(el("strong", "Work in Progress — Beta"),
+            el("p", "This scanner is under active development. Vulnerability coverage is currently limited."));
+        const reopen = button("View development notice", () => open(content, reopen));
+        banner.append(details, reopen);
+        content.append(banner);
+        if (!seen) open(content, reopen);
+    }
+    return {mount, dismiss};
+})();
+
 // Transient form and results only; deliberately separate from dashboard/AI state.
 let scannerClient = null, scannerDispose = null;
-function disposeScanner() {scannerDispose?.(); scannerDispose = null;}
+function disposeScanner() {SCANNER_NOTICE.dismiss(false); scannerDispose?.(); scannerDispose = null;}
 
 function renderScanner(content) {
+    SCANNER_NOTICE.mount(content);
     const intro = panel("Vulnerability Scanner");
     intro.append(el("h4","Manual Input"));
     appendScannerImportMethods(intro,content);

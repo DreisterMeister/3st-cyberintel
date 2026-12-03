@@ -450,6 +450,49 @@ details p {
 textarea { background: var(--background); color: var(--text); border: 1px solid var(--border); padding: 12px; resize: vertical; }
 .nmap-review p { overflow-wrap: anywhere; }
 
+.scanner-development-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--medium);
+    border-radius: 8px;
+}
+.scanner-development-banner strong { color: var(--medium); }
+.scanner-development-banner p { margin: 4px 0 0; color: var(--muted); }
+.scanner-development-dialog {
+    width: min(680px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 24px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--medium);
+    border-radius: 12px;
+}
+.scanner-development-dialog::backdrop { background: rgb(0 0 0 / 75%); }
+.scanner-development-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.scanner-development-heading h2 { margin: 0; }
+.scanner-development-heading button { margin-left: auto; }
+.scanner-beta-label { color: var(--medium); border: 1px solid var(--medium); border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; }
+.scanner-development-limitation { color: var(--medium); }
+.scanner-development-inline { width: 100%; margin: 0 0 20px; }
+.scanner-development-dialog button:focus-visible,
+.scanner-development-banner button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 480px) {
+    .scanner-development-dialog { padding: 16px; }
+    .scanner-development-heading h2 { font-size: 22px; }
+    .scanner-development-banner button { width: 100%; }
+}
+
 .distribution-row {
     display: grid;
     grid-template-columns: 80px 1fr 55px;

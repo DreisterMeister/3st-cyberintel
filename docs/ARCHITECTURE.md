@@ -1,5 +1,11 @@
 # Architecture
 
+## Scanner beta notice — UI-only update
+
+PR #21 architecture/offline models are integrated as aceee906089d68d1b750885436fdf4643168ebc3; automatic production run 47099301949 passed Python 3.12.16/pip check/527 tests (original expected failure), normal collection and Pages. No backend is provisioned or activated.
+
+[SCANNER_BETA_NOTICE.md](SCANNER_BETA_NOTICE.md) defines the scanner-only, once-per-page-load Work in Progress dialog and persistent banner. Private in-memory seen/active state is separate from lookup consent and scanner data; native modal focus/keyboard behavior has an explicit non-modal fallback. Shared scanner disposal removes active notices before view changes. No extra script request, storage, provider, backend, dependency or CSP capability; the existing scanner_ui asset contains the implementation. Actual browser/accessibility/layout acceptance remains distinct from offline DOM tests. Preserve deferred OCR 7.4d/PR #19, AI 6.8b and backend policy/provisioning gates.
+
 ## Phase 6.4 / 7.1b — conditional backend architecture
 
 PR #20 is integrated as 6dc22401e4cf9387dd6600bef0f9dbde99a599d1 with successful automatic production run 47092815829: Python 3.12.16/pip check/486 tests (original expected failure), normal ~24.6-second collection, cache refresh/save and Pages deployment. Actual artifact/public HTML and all nine scripts matched; 570 offline cases passed against deployed artifact code, not actual browser acceptance. Exact source/cache/artifact evidence is in [SERVERLESS_BACKEND_ARCHITECTURE.md](SERVERLESS_BACKEND_ARCHITECTURE.md).
