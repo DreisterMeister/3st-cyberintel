@@ -1,6 +1,7 @@
 "use strict";
 // Local import/review UI. Raw reports and host context never enter lookup raws.
 function renderNmapImport(content, config = null) {
+    SCANNER_NOTICE.mount(content);
     if(typeof TextEncoder!=="function"||typeof TextDecoder!=="function"||typeof AbortController!=="function") {
         const unavailable=panel("Nmap Import unavailable");unavailable.append(el("p","This browser lacks required UTF-8/cancellation support. No file or report will be processed."));content.append(unavailable);return;
     }

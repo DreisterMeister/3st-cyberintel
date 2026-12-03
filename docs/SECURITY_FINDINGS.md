@@ -1,5 +1,11 @@
 # Security findings and review register
 
+## Scanner beta notice — informational, not a security approval
+
+PR #21 architecture/offline models merged as aceee90 and its automatic build/Pages run passed 527 Python 3.12 tests with the original expected failure; no backend infrastructure/provider activation occurred. The current scanner-only notice uses safe fixed DOM text, transient private module state, native dialog accessibility and explicit cleanup/stale-event checks. Continue, Close, Escape and reopen cannot authorize provider requests, mutate lookup consent or create storage/identifiers. No extra asset, fetch, dependency, CSP change, AI integration or new provider.
+
+The beta label does not remediate incomplete coverage or establish scanner security. Actual browser modal containment/focus/mobile/screen-reader verification remains pending and differs from mocked DOM coverage. Preserve AI-001/002/003, EX-001, SEC-003/004/005/006/007, the known expected failure and historical evidence. PR #19 remains untouched and native/licensing risks unaccepted; OCR 7.4d, AI 6.8b and backend policy/free-runtime/provisioning gates remain open. [Detailed behavior](SCANNER_BETA_NOTICE.md).
+
 ## Backend architecture threat review — no deployed backend
 
 PR #20 integration/automatic production run 47092815829 succeeded; published asset inventory and code-equal 570 offline cases support deployment compatibility, not real browser acceptance or exhaustive credential absence. [Detailed evidence](SERVERLESS_BACKEND_ARCHITECTURE.md) distinguishes fresh source/cache timestamps and scopes from historical assertions.

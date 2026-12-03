@@ -1,5 +1,11 @@
 # Roadmap
 
+## Scanner development-status UI — 2026-12-03
+
+PR #21 architecture/prototype work is integrated with successful automatic production verification; no backend implementation/provisioning is implied. The current scoped UI feature adds a scanner-only informational Work in Progress/BETA dialog once per page load, a permanent compact banner and manual reopen. See [notice behavior and acceptance](SCANNER_BETA_NOTICE.md). It makes provider/format limitations and planned functionality visible without authorizing lookups or changing their limits.
+
+Preserve every phase requirement: general product/CPE and scalable assessment remain unavailable, native screenshot/photo OCR remains deferred 7.4d with PR #19 unchanged, and expanded AI analysis remains subsequent 6.8b. Native modal/browser/accessibility acceptance remains pending; no new provider, infrastructure, dependency, storage or CSP scope.
+
 ## Phase 6.4 / 7.1b architecture evaluation — 2026-12-03
 
 PR #20 structured imports are production-integrated via 6dc2240; verified automatic run 47092815829 and deployed-code offline regressions are recorded in PROJECT_STATUS.md. Preserve all earlier phase requirements and acceptance caveats.
