@@ -1,5 +1,9 @@
 # Architecture
 
+## OCR inspection decision — 2026-12-03
+
+The owner approved exact dependency acquisition and conditional implementation, but [mandatory native/licensing gates blocked adoption](OCR_ADOPTION_REVIEW.md). Assets remain in external quarantine; only inspection tooling, tests, documentation and a relative-path JSON manifest are in this branch. No screenshot UI, worker, vendor payload or CSP change exists. Runtime/core 7.0.0 and English 1.0.0 passed archive/file integrity checks, which do not establish native patch state or lawful redistribution. Decoder strings and source static linking prevent assuming WebP absence. Require binary-bound security/build provenance and complete model/native licensing, or a separately approved reviewed reproducible rebuild, before OCR execution/adoption. Existing manual/Nmap and privacy/request boundaries remain unchanged. Historical proposal wording below is superseded by this current gate decision.
+
 Repository inspection date: 2026-12-02. Runtime sections describe checked-in behaviour, not a live production audit. The explicitly marked future-design section records owner-approved requirements only; its tools, providers and backend are not implemented or provisioned.
 
 ## Phase 6.8 report presentation and contract decision
@@ -25,6 +29,18 @@ Evaluate expanding selection from ten news items to approximately 20–25 and te
 Plan Executive Summary, Major Cybersecurity Developments, Vulnerability Analysis, Emerging Threats and Trends, and Enterprise and Infrastructure Impact, with a flexible 700–1,200-word total when evidence supports it. Distinguish reported incidents, confirmed facts, uncertainty and potential impact; omit unsupported content rather than fill quotas. Keep metrics/rankings/actions in deterministic code. Maintain strict technical boundaries: no AI instruction execution, model-controlled URLs/endpoints/tools, credential echoes, unsafe DOM, unbounded/ambiguous JSON or paid fallback. Preserve explicit unverified labels, bounded validation, source isolation, deterministic fallback and unresolved findings.
 
 The separate plan must evaluate the existing 8,192 output tokens against actual selected free-model/context constraints and schema overhead; capacity, availability and quality are not guaranteed. Resolve the nominal **630-second retry envelope exceeding the daily ten-minute job** before adding workload, without an unapproved timeout increase. Define explicit total time/retry/input/output limits, backward-compatible version handling, truncation/fallback behavior, zero-cost enforcement, regression evidence and remaining semantic-risk decisions for owner review. Current two 150-word fields, resources, model, prompts and contracts are unchanged by recording these requirements.
+
+## Historical Phase 7.4–7.5 OCR proposal — before owner approval
+
+PR #18 is integrated as `1be2f317ec04c43f3a04b19d7dc9ef49493dd921`; automatic run 47068223085 verified hash installation, 486 Python 3.12 tests, normal sources/caches and Pages. Code-equal public assets passed 400 offline scanner cases, not actual browser/file-drop/OCR acceptance. Current Nmap/shared candidate implementation is production-integrated; exact evidence is in PROJECT_STATUS.md.
+
+[LOCAL_OCR_ARCHITECTURE.md](LOCAL_OCR_ARCHITECTURE.md) is the concrete **unapproved** Tesseract.js/core 7.0.0 and English data 1.0.0 proposal. It records exact package integrity/source commits, nine payload files, 28,904,967-byte catalog sum / 32 MiB deployment ceiling, source/bundle/native notices, existing advisory queries and open native-code provenance/reachability gate. No dependency, executable/model payload, OCR UI/engine, CSP or application behavior changes are made before the owner's explicit section-5 approval. No misleading completed-feature PR is created.
+
+Proposed pipeline: bounded PNG/JPEG signature/dimension validation -> owned preview/canonical PNG -> explicit recognition in one timed, owned worker -> editable plain OCR text -> conservative extraction -> existing SOFTWARE_CANDIDATES review/SCANNER query boundary -> separate confirmed lookup. No implicit OCR/search or image/text/host transmission. Initial proposed limits are 5 MiB, 8 MP, 4,096 pixels/side, one job, 60-second attempt, 256 KiB text, 100 candidates, existing two lookup targets/four requests. WebP is deferred pending native-code review. These are engineering proposals, not measured browser guarantees or implemented controls.
+
+Proposed CSP changes only: script-src adds wasm-unsafe-eval; worker-src becomes self plus blob for a controlled bootstrap and inherited document policy. No current directive changes. Standalone worker CSP cannot be assumed from the document meta; actual policy and same-origin manifest-only initialization traffic need browser verification. No arbitrary asset/language URLs, CDN fallback, unsafe-inline/unrestricted unsafe-eval or new backend. Retain native worker ownership before initialization resolves, terminate on deadline/cancel/error and revoke URLs/release buffers; Promise cancellation alone is insufficient. Current worker-src remains none.
+
+Phase 7.5 currently reviews the implemented manual/Nmap resource/consent/provenance/outbound boundaries. OCR lifecycle/image/worker/network/accuracy tests remain pending approval and actual code. Reuse the candidate editor and bounded request engine; unknown general infrastructure product/CPE applicability remains explicit. No scanner/AI finding is closed by a proposal or baseline pass. Phase 6.8b remains next planned after scanner completion; its revised AI contract still needs separate approval.
 
 ## Phase 7.3 local Nmap import and review
 
