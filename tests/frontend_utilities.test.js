@@ -1,0 +1,50 @@
+"use strict";
+// Offline pure utilities plus actual Node Web Crypto execution (not browser acceptance).
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),crypto=require("node:crypto");
+const ctx=vm.createContext({TextEncoder,TextDecoder,Uint8Array,atob,btoa,crypto:crypto.webcrypto});
+for(const file of ["scanner","utilities"])vm.runInContext(fs.readFileSync(`assets/js/${file}.js`,"utf8"),ctx);
+const tools=vm.runInContext("LOCAL_TOOLS",ctx),text=tools.text;
+let cases=0;async function test(fn){await fn();cases++;}
+const throws=fn=>assert.throws(fn);
+const token=(payload={},header={alg:"HS256"},sig="AQ")=>`${tools.base64(tools.utf8(JSON.stringify(header)),true)}.${tools.base64(tools.utf8(JSON.stringify(payload)),true)}.${sig}`;
+async function main(){
+for(const value of ["","hello","Grüezi 🌍","\uFEFFBOM","\x00\n"])for(const mode of ["base64","base64url","hex","url","binary","utf8"])await test(()=>assert.equal(tools.transform(mode,"decode",tools.transform(mode,"encode",value)),value));
+for(const [mode,value] of [["base64","Zg"],["base64","Zg="],["base64","Zh=="],["base64","Zg==\n"],["base64url","Zg=="],["base64url","Zh"],["base64url","A"],["hex","f"],["hex","0g"],["binary","0000000"],["binary","00000000  00000000"],["utf8","[256]"],["utf8","[-1]"],["utf8","[1.5]"],["utf8","[[1]]"],["utf8","{}"],["url","%C0%AF"],["url","%GG"],["hex","ff"],["base64","/w=="],["utf8","[192,175]"]])await test(()=>throws(()=>tools.transform(mode,"decode",value)));
+await test(()=>assert.equal(tools.transform("url","decode","a+b%2Fc"),"a+b/c"));
+await test(()=>assert.equal(tools.transform("url","encode","a/b?x=hello world"),"a%2Fb%3Fx%3Dhello%20world"));
+await test(()=>assert.equal(tools.transform("timestamp","encode","1970-01-01T00:00:00Z"),"0"));
+await test(()=>assert.equal(tools.transform("timestamp","decode","-0.001"),"1969-12-31T23:59:59.999Z"));
+await test(()=>assert.equal(tools.transform("timestamp","encode","2024-02-29T12:00:00.123Z"),"1709208000.123"));
+for(const date of ["2023-02-29T00:00:00Z","2024-13-01T00:00:00Z","2024-01-01","2024-01-01T00:00:00+01:00"])await test(()=>throws(()=>tools.transform("timestamp","encode",date)));
+for(const value of ["1e3","NaN","8640000000001","0.0001"])await test(()=>throws(()=>tools.transform("timestamp","decode",value)));
+await test(()=>{assert.equal(tools.utf8("a".repeat(262144)).length,262144);throws(()=>tools.utf8("a".repeat(262145)));throws(()=>tools.utf8("é".repeat(131073)));});
+await test(()=>{throws(()=>tools.utf8("\ud800"));throws(()=>tools.utf8("\udc00"));assert.equal(tools.utf8("🌍").length,4);});
+await test(()=>throws(()=>tools.transform("binary","encode","a".repeat(116509))));
+await test(()=>throws(()=>tools.transform("utf8","encode","\x7f".repeat(262144))));
+for(const length of [32,40,56,64,96,128])await test(()=>{const a=tools.analyze("a".repeat(length));assert.ok(a.matches.length>=3);assert.ok(a.matches.every(m=>m.label==="Possible format match"));});
+await test(()=>{const names=tools.analyze("a".repeat(32)).matches.map(m=>m.name);for(const n of ["MD4","MD5","NTLM"])assert.ok(names.includes(n));});
+await test(()=>assert.equal(tools.analyze("not a hash").matches.length,0));
+await test(()=>throws(()=>tools.analyze("x".repeat(262145))));
+const argon="$argon2id$v=19$m=65536,t=2,p=1$c29tZXNhbHQ$YWJjZA";
+for(const value of ["$2b$12$"+".".repeat(53),argon,"pbkdf2_sha256$1000$salt$"+tools.base64(new Uint8Array(32)),"pbkdf2_sha1$1000$salt$"+tools.base64(new Uint8Array(20)),"$1$salt$"+".".repeat(22),"$5$rounds=1000$salt$"+".".repeat(43),"$6$salt$"+".".repeat(86),"$7$C6..../....salt$"+".".repeat(43)])await test(()=>assert.ok(tools.analyze(value).matches.some(m=>m.label==="Recognised structured format"),value));
+for(const value of ["$2b$03$"+".".repeat(53),"$2b$32$"+".".repeat(53),"$2b$12$"+"a".repeat(53),argon.replace("v=19","v=16"),argon.replace("m=65536","m=1"),argon.replace("t=2","t=0"),argon+"=","pbkdf2_sha256$0$salt$AAAA","$5$rounds=999$salt$"+".".repeat(43),"$1$rounds=1000$salt$"+".".repeat(22),"$6$salt$"+".".repeat(85),"$7$...........salt$"+".".repeat(43)])await test(()=>assert.equal(tools.analyze(value).matches.length,0));
+const vectors={"SHA-1":"a9993e364706816aba3e25717850c26c9cd0d89d","SHA-256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA-384":"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7","SHA-512":"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"};
+for(const [algorithm,expected]of Object.entries(vectors))await test(async()=>assert.equal(await tools.checksum(tools.utf8("abc"),algorithm),expected));
+for(const algorithm of Object.keys(vectors))for(const value of ["","Grüezi 🌍"])await test(async()=>assert.equal(await tools.checksum(tools.utf8(value),algorithm),crypto.createHash(algorithm.replace("-","").toLowerCase()).update(value).digest("hex")));
+await test(async()=>{await assert.rejects(tools.checksum(new Uint8Array(),"MD5"));});
+await test(()=>{tools.fileSize({size:0});tools.fileSize({size:33554432});throws(()=>tools.fileSize({size:33554433}));throws(()=>tools.fileSize({size:-1}));throws(()=>tools.fileSize({size:Infinity}));});
+await test(()=>{assert.ok(tools.compare(vectors["SHA-256"],vectors["SHA-256"].toUpperCase(),"SHA-256"));assert.equal(tools.compare(vectors["SHA-256"],"0".repeat(64),"SHA-256"),false);throws(()=>tools.compare(vectors["SHA-256"],"x","SHA-256"));});
+await test(()=>{const d=tools.jwt(token({sub:"synthetic",exp:1,nbf:10,iat:0}),5000);assert.equal(d.signature_bytes,1);assert.equal(d.timestamps[0].date,"1970-01-01T00:00:00.000Z");assert.equal(d.timestamps[1].observation,"Declared not yet valid");assert.equal(d.timestamps[2].observation,"Declared expired");});
+await test(()=>{const d=tools.jwt(token({exp:"tomorrow"}));assert.equal(d.timestamps[0].date,null);});
+await test(()=>assert.equal(tools.jwt(token({},{alg:"none"},"")).unsecured,true));
+await test(()=>{const d=tools.jwt(token({jku:"https://evil.invalid",sub:"<script>never execute</script>"},{alg:"HS256",x5u:"https://evil.invalid"}));assert.ok(d.payload.sub.includes("<script>"));});
+for(const value of ["a.b.c.d.e","one.two",".e30.AQ",token({},[]),token({},{}),token({},{alg:"none"}),token({},{alg:"HS256"},""),token({},{alg:"HS256",crit:[]}),token({},{alg:"HS256",b64:false}),token({},{alg:"HS256"},"AR"),token({x:9007199254740992}),token({x:"\ud800"})])await test(()=>throws(()=>tools.jwt(value)));
+for(const raw of ['{"sub":"first","sub":"second"}','{"sub":"first","\\u0073ub":"second"}','{"__proto__":{"polluted":true}}','{"x":1e999}'])await test(()=>throws(()=>tools.jwt(`${tools.base64(tools.utf8('{"alg":"HS256"}'),true)}.${tools.base64(tools.utf8(raw),true)}.AQ`)));
+await test(()=>throws(()=>tools.jwt(token({field:"a".repeat(8193)}))));
+await test(()=>throws(()=>tools.jwt("a".repeat(65537))));
+await test(()=>throws(()=>tools.jwt(token({items:Array.from({length:1000},()=>({a:1,b:2}))}))));
+await test(()=>{let payload={};for(let i=0;i<18;i++)payload={nested:payload};throws(()=>tools.jwt(token(payload)));});
+await test(()=>{assert.equal({}.polluted,undefined);const code=fs.readFileSync("assets/js/utilities.js","utf8");assert.doesNotMatch(code,/\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|console\.|innerHTML|outerHTML|\beval\s*\(|new Function|readText/);});
+console.log(`${cases} frontend utility core cases passed (actual Node Web Crypto)`);
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
