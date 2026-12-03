@@ -1,5 +1,11 @@
 # Structured software import architecture
 
+## Integration and backend follow-up — 2026-12-03
+
+Structured imports were merged in owner-approved PR #20 at exact 9319088, merge 6dc2240. Automatic production run 47092815829 passed 486 Python 3.12 tests and Pages; public HTML/all nine scripts matched, and all 570 cases passed offline using deployed artifact code. Real browser/file-drop/CORS/mobile/accessibility remains pending. Historical branch-only/no-deployment statements below describe the pre-merge delivery.
+
+The separately authorized Phase 6.4/7.1b [backend evaluation](SERVERLESS_BACKEND_ARCHITECTURE.md) and [contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md) refine the earlier follow-up, with no production API/provider/origin/quota change. Current import privacy, confirmation, exact/range evidence and two-target/four-request boundary remain unchanged. Future bulk SBOM/package assessment still needs separate backend/privacy approval; no automatic queue/upload is introduced. Preserve untouched OCR draft PR #19, deferred native OCR 7.4d and subsequent AI 6.8b.
+
 Decision: 2026-12-03, before implementation. New branch starts at main `1be2f317ec04c43f3a04b19d7dc9ef49493dd921`, not the OCR branch. PR #19 remains open/draft at `0915d12c42e13aedb40d733f5f1b3e8a092f8bbb`; its 13 inspection tests and quarantined payloads are not included here. Native OCR remains future Phase 7.4d, with no native/licensing risk acceptance or CSP change.
 
 ## Supported-subset design

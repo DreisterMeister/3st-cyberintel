@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 6.4 / 7.1b — conditional backend architecture
+
+PR #20 is integrated as 6dc22401e4cf9387dd6600bef0f9dbde99a599d1 with successful automatic production run 47092815829: Python 3.12.16/pip check/486 tests (original expected failure), normal ~24.6-second collection, cache refresh/save and Pages deployment. Actual artifact/public HTML and all nine scripts matched; 570 offline cases passed against deployed artifact code, not actual browser acceptance. Exact source/cache/artifact evidence is in [SERVERLESS_BACKEND_ARCHITECTURE.md](SERVERLESS_BACKEND_ARCHITECTURE.md).
+
+The new architecture branch adds dated official free-platform/provider evaluation, [draft API and applicability contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md), and a standard-library-only isolated offline model under prototypes/. Conditional preference is Workers Free + SQLite Durable Objects for strict global provider admission, with Pages/Actions unchanged and static-only fallback. No infrastructure, endpoint, production adapter, SDK, account, secret, CSP or frontend change. NVD direct usage/terms/rate pages remain 403 despite readable indexed interface/dictionary evidence; this and real free-runtime CPU/quota/privacy tests remain live-adoption gates. Other provider response/licence/cache conditions require review before activation. Native OCR 7.4d/PR #19 and AI 6.8b remain deferred/preserved.
+
 ## Structured scanner imports — revised owner decision, 2026-12-03
 
 Phase 7.4a/b/c adds dependency-free local pasted software text, npm/Python/Maven dependency and CycloneDX/SPDX JSON import. See [implemented subset and boundaries](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md). The pure extractor feeds the existing SOFTWARE_CANDIDATES and shared review/SCANNER path; no independent matcher, dependency, external source, CSP, backend or AI behavior change. Immutable original package fields and evidence retain resolved/declaration/range/unknown distinctions. Explicit per-candidate/provider approval gates two unique targets/four requests; no raw document, URL, PURL qualifier or host transmission. PyPI/Maven applicability remains unknown where existing comparison syntax is unsupported.
