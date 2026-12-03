@@ -1,5 +1,48 @@
 # News source expansion — Phase 6.9
 
+## PR #29 production integration — 2026-12-03
+
+Owner-authorised exact head `d8db72d08eb4d8c67900a8e50a2b8ba65ca6ceba` passed
+main/full-diff/mergeability/all-five-check review; merged as
+`1e3aa9d86e15d52378e9d0977adb35050400db33`. Automatic
+[run 47161791168](https://github.com/DreisterMeister/3st-cyberintel/actions/runs/47161791168)
+passed build/deploy, pip check and **705 Python 3.12 tests in 5.963s**, unchanged
+expected failure. No manual workflow dispatch or agent production collector run.
+
+The published snapshot at **2026-12-03T17:24:05.673340Z** reports normal collection,
+eight available/fresh feeds, no LKG fallback, complete/fresh coverage. Every source
+reports successful data-cache and scheduling-state persistence. This is evidence
+for this run, not continuous availability or production proof of conditional 304
+handling (the latter remains covered by deterministic fixtures).
+
+| Active source | Published records | Snapshot status / cache |
+| --- | --- | --- |
+| The Hacker News | 20 | fresh / no fallback |
+| BleepingComputer | 15 | fresh / no fallback |
+| SecurityWeek | 10 | fresh / no fallback |
+| heise security | 20 | fresh / no fallback |
+| SANS ISC | 10 | fresh / no fallback |
+| Cisco Talos | 15 | fresh / no fallback |
+| CISA advisories | 20 | fresh / no fallback |
+| BSI / CERT-Bund | 20 | fresh / no fallback |
+
+Actual log interval from news start to NVD start was approximately **2.67s**;
+the entire intelligence collection step was approximately **26s**, within the
+unchanged cooperative RSS/core budgets. Individual new-feed attempt-to-success
+intervals (transport plus parse/validation, not isolated network timings) were
+approximately SANS 0.11s, Talos 0.26s, CISA 0.40s, CERT-Bund 0.86s. Publication
+metadata success ages were 23–26 seconds. Four policy-deferred sources remained
+explicitly disabled, not outages. Terms/noncommercial restrictions, original
+attribution, fixed hosts and the three-source AI allowlist remain unchanged.
+
+Artifact **15754361138** contained 17 public files, excluded internal/backend/cache/
+environment paths; 13 static files matched the merge and 16 HTTP files (static
+files plus briefing/news/metadata) matched the artifact. All **857 baseline
+frontend cases** passed against the deployed assets. Scoped path/equality checks
+are not exhaustive secret attestation or actual-browser acceptance. Phase 9.1
+changes only local utility presentation; news collection/provider configuration
+is preserved. The dated implementation/research record follows unchanged.
+
 Review date: **2026-12-03**. Eight active publishers, four deferred requested
 publishers; capacity twelve sources / 240 records. This dated scoped integration
 assessment supersedes the current-state assumptions in the historical
