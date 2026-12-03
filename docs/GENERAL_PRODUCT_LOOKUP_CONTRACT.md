@@ -1,5 +1,7 @@
 # General historical product lookup contract — draft v1
 
+**Phase 6.4b implementation status, 2026-12-03:** [isolated Worker preparation](CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md) now implements request schemas/strict parsing/CORS/errors, fixed NVD/FIRST symbolic plans, mocked raw-page normalization/explicit candidate selection and SQLite-compatible transactional quota/lease/breaker logic. Every live lookup remains unavailable: no provider transport, signed selection/cursor issuance/verification, public evidence cache, package adapter or end-to-end live budget orchestration is activated. Opaque token fields alone grant no lookup. The Python model and wider draft below retain future requirements; they are not a deployed API. Current policy/Free runtime/CPU/privacy/tooling/resource/production approvals remain gates. NVD docs now return HTTP-200 application shells, not readable current policy clearance.
+
 Verified/reviewed **2026-12-03**. This is a proposed service contract plus an isolated deterministic model, not a deployed endpoint, provider adapter or promise of complete historical coverage. [Platform/security/approval decision](SERVERLESS_BACKEND_ARCHITECTURE.md). Existing production remains GitHub Pages with reviewed GitHub package/CVE research and optional FIRST EPSS; no new frontend origin, quota or provider is activated.
 
 ## Provider evidence and policy register

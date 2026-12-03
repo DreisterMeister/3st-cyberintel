@@ -1,5 +1,7 @@
 # Serverless backend architecture — Phase 6.4 / 7.1b
 
+**2026-12-03 Phase 6.4b update:** the owner authorized [project-local Worker/SQLite admission implementation and configuration preparation](CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md), not provisioning or live adapters. Current code is isolated under backend/cloudflare/, with strict HTTP validation, no executable upstream transport and explicit unavailable responses. Native Node/SQLite fixtures plus a DO API shim are not actual Free runtime/global quota acceptance. Earlier no-implementation/config statements below remain historical snapshots. Current official platform assumptions were rechecked; NVD direct docs now yield HTTP-200 JS shells without readable terms, so the provider-policy gate remains. No account, secret, tool install, deployment, frontend origin/CSP or production collector change.
+
 Assessment date: **2026-12-03**. Status: architecture decision and isolated offline models, **not infrastructure or a production API**. All platform figures below are a dated documentation snapshot, not reserved capacity or an account-specific billing attestation. Preserve GitHub Pages, scheduled collectors, AI generation and current browser limits. [The API contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md) defines the proposed first stage.
 
 ## PR #20 integration and actual production evidence
