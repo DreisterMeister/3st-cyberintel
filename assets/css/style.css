@@ -444,6 +444,12 @@ details p {
 .scanner-results a { margin-right: 12px; }
 .scanner-form :focus-visible, .scanner-results summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+.nmap-drop { padding: 20px; border: 1px dashed var(--border); margin: 12px 0; }
+.nmap-review label { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.nmap-review input:not([type="checkbox"]), .nmap-review select, textarea { width: 100%; min-width: 0; }
+textarea { background: var(--background); color: var(--text); border: 1px solid var(--border); padding: 12px; resize: vertical; }
+.nmap-review p { overflow-wrap: anywhere; }
+
 .distribution-row {
     display: grid;
     grid-template-columns: 80px 1fr 55px;

@@ -1,0 +1,88 @@
+"use strict";
+// Local review model shared by manual/import inputs and future OCR. No I/O.
+const SOFTWARE_CANDIDATES = (() => {
+    let serial = 0;
+    const invalid = code => {throw new SCANNER.LookupError(code);};
+    function field(value, max, nullable = false) {
+        if (nullable && value == null) return null;
+        if (typeof value !== "string" || value.length > max || /[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(value)) invalid("invalid_input");
+        return value;
+    }
+    function cpe(value) {
+        if (value == null || value === "") return null;
+        field(value,512);
+        if (!/^cpe:(?:\/[aho](?::[A-Za-z0-9._~%*?\\-]*){2,6}|2\.3:[aho](?::[A-Za-z0-9._~%*?\\-]+){10})$/.test(value)) invalid("invalid_input");
+        return value; // Syntax only: no verified identity or inferred CPE mapping.
+    }
+    function create(detected = {}, source = "manual", context = {}) {
+        if (!["manual","nmap","ocr"].includes(source)) invalid("invalid_input");
+        if (!Array.isArray(detected.cpes ?? []) || (detected.cpes ?? []).length > 8) invalid("invalid_input");
+        const original = Object.freeze({vendor:field(detected.vendor ?? "",100), product:field(detected.product ?? "",256),
+            version:field(detected.version ?? "",128), extra:field(detected.extra ?? "",512),
+            banner:field(detected.banner ?? "",1024), cpes:Object.freeze((detected.cpes ?? []).map(value=>{const parsed=cpe(value);if(!parsed)invalid("invalid_input");return parsed;}))});
+        const local = Object.freeze({host:field(context.host ?? "",255), port:context.port ?? null,
+            protocol:field(context.protocol ?? "",8), state:field(context.state ?? "",20), service:field(context.service ?? "",64)});
+        if (local.port !== null && (!Number.isInteger(local.port) || local.port < 0 || local.port > 65535)) invalid("invalid_input");
+        return {schema_version:1,id:`candidate-${++serial}`,source,original,context:local,
+            corrected:{vendor:original.vendor,product:original.product,version:original.version,ecosystem:"",package_name:""},
+            selected:false,user_confirmed:false,identity_uncertain:true,version_uncertain:source!=="manual"||!original.version};
+    }
+    function edit(candidate, changes) {
+        for (const key of Object.keys(changes)) {
+            if (!["vendor","product","version","ecosystem","package_name"].includes(key)) invalid("invalid_input");
+            field(changes[key],({vendor:100,product:256,version:128,ecosystem:20,package_name:214})[key]);
+        }
+        return {...candidate,corrected:{...candidate.corrected,...changes},user_confirmed:false,identity_uncertain:true,version_uncertain:true};
+    }
+    function prepare(candidates, includeEpss) {
+        const selected=candidates.filter(c=>c.selected===true);
+        if (!selected.length || selected.length > 10 || typeof includeEpss !== "boolean") invalid("invalid_input");
+        const targets=new Map();
+        for (const c of selected) {
+            if (c.user_confirmed!==true) invalid("invalid_input");
+            if (!c.corrected.ecosystem || !c.corrected.package_name) invalid("unsupported_product");
+            const raw={mode:"package",ecosystem:c.corrected.ecosystem,package_name:c.corrected.package_name,
+                version:c.corrected.version,vendor:"",source:c.source,confirmed:true,include_epss:includeEpss,candidate_id:c.id};
+            const q=SCANNER.query(raw),key=SCANNER.urlFor(q);
+            if (!targets.has(key)) targets.set(key,{raw,candidate_ids:[]});
+            targets.get(key).candidate_ids.push(c.id);
+        }
+        if (targets.size > 2) invalid("target_limit");
+        return [...targets.values()];
+    }
+    function pause(ms,signal) {
+        return new Promise((resolve,reject)=>{
+            const abort=()=>{clearTimeout(timer);reject(new SCANNER.LookupError("cancelled"));};
+            const timer=setTimeout(()=>{signal.removeEventListener("abort",abort);resolve();},ms);
+            signal.addEventListener("abort",abort,{once:true}); if(signal.aborted) abort();
+        });
+    }
+    async function lookupSelected(client,candidates,includeEpss,{signal,wait=pause}={}) {
+        const targets=prepare(candidates,includeEpss),controller=new AbortController();
+        const abort=()=>{controller.abort();client.cancel();};
+        signal?.addEventListener("abort",abort,{once:true});
+        const timer=setTimeout(abort,90000),groups=[];let issue=null;
+        try {
+            if(signal?.aborted) abort();
+            for (const target of targets) {
+                if(controller.signal.aborted) throw new SCANNER.LookupError("cancelled");
+                if(groups.length) {
+                    const delay=Math.max(0,client.nextAllowed-client.clock());
+                    if(delay>30000) {issue="rate_limited";break;}
+                    await wait(delay,controller.signal);
+                }
+                try {
+                    const result=await client.lookup(target.raw,{maxPages:1});
+                    if(controller.signal.aborted) throw new SCANNER.LookupError("cancelled");
+                    groups.push({candidate_ids:target.candidate_ids,result});
+                    if(result.issue==="rate_limited" || result.enrichment==="rate_limited") {issue="rate_limited";break;}
+                } catch(error) {
+                    if(controller.signal.aborted || error.code==="cancelled") throw new SCANNER.LookupError("cancelled");
+                    issue=error.code ?? "unavailable";groups.push({candidate_ids:target.candidate_ids,error:issue});break;
+                }
+            }
+            return {groups,issue,pending:targets.length-groups.length};
+        } finally {clearTimeout(timer);signal?.removeEventListener("abort",abort);controller.abort();}
+    }
+    return {create,edit,cpe,prepare,lookupSelected};
+})();

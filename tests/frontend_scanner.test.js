@@ -8,7 +8,7 @@ function node(tag) {return {tag, children:[], events:{}, value:"", checked:false
 const root=node("main"), document={createElement:node,getElementById:()=>root,querySelectorAll:()=>[],addEventListener(){}};
 const context=vm.createContext({URL,AbortController,TextDecoder,Uint8Array,setTimeout,clearTimeout,document,
     window:{addEventListener(){},scrollTo(){}},console:{error(){},warn(){}},fetch:async()=>{throw Error("Offline");}});
-for(const file of ["references","briefing","scanner","scanner_ui","app"]) {
+for(const file of ["references","briefing","scanner","software_candidates","nmap_import","nmap_ui","scanner_ui","app"]) {
     let code=fs.readFileSync(`assets/js/${file}.js`,"utf8");
     if(file==="app") {assert.match(code,/initialize\(\);\s*$/);code=code.replace(/initialize\(\);\s*$/,"");}
     vm.runInContext(code,context);
@@ -94,7 +94,7 @@ await test(()=>assert.throws(()=>S.nextCursor('<https://api.github.com/advisorie
 await test(async()=>{let resolve, clock=NOW, calls=0;const c=new S.Client(()=>++calls===1?new Promise(r=>{resolve=r;}):Promise.resolve(response([advisory({summary:"Newest"})])),()=>clock);const old=c.lookup(input());clock+=31000;const latest=await c.lookup(input());resolve(response([advisory({summary:"Old"})]));await rejects(old,"cancelled");assert.equal(latest.records[0].title,"Newest");});
 await test(async()=>{const old=context.setTimeout;context.setTimeout=(fn,ms)=>setTimeout(fn,ms===30000?0:ms);try{const c=new S.Client((url,options)=>new Promise((resolve,reject)=>options.signal.addEventListener("abort",()=>reject(Error("timeout")))),()=>NOW);await rejects(c.lookup(input()),"unavailable");}finally{context.setTimeout=old;}});
 await test(async()=>{let resolve;context.fetch=()=>new Promise(r=>{resolve=r;});run('scannerClient = new SCANNER.Client(); disposeScanner();');root.replaceChildren();run('renderScanner(document.getElementById("content"))');const fields=Object.fromEntries(all(root,n=>n.name).map(n=>[n.name,n]));fields.package_name.value="lodash";fields.version.value="4.17.20";fields.confirmed.checked=true;const pending=all(root,n=>n.tag==="form")[0].events.submit({preventDefault(){}});all(root,n=>n.textContent==="Clear inputs and results")[0].events.click();resolve(response([advisory()]));await pending;assert.equal(all(root,n=>n.name==="package_name")[0].value,"");assert.ok(!texts(root).includes("<img src=x onerror=CANARY>"));});
-await test(()=>{const code=fs.readFileSync("assets/js/scanner.js","utf8")+fs.readFileSync("assets/js/scanner_ui.js","utf8");assert.doesNotMatch(code,/innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|localStorage|sessionStorage|openrouter\.ai|state\.(cves|news|briefing)\s*=/);});
+await test(()=>{const code=["scanner","software_candidates","nmap_import","nmap_ui","scanner_ui"].map(name=>fs.readFileSync(`assets/js/${name}.js`,"utf8")).join("\n");assert.doesNotMatch(code,/innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|localStorage|sessionStorage|openrouter\.ai|state\.(cves|news|briefing)\s*=/);});
 await test(()=>{const html=fs.readFileSync("index.html","utf8");const connect=/connect-src ([^;]+);/.exec(html)[1];assert.equal(connect,"'self' https://api.github.com https://api.first.org");assert.ok(!connect.includes("*"));assert.match(html,/SECURITY TOOLS/);});
 console.log(`${cases} frontend scanner cases passed`);
 }

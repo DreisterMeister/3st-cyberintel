@@ -5,8 +5,9 @@ function disposeScanner() {scannerDispose?.(); scannerDispose = null;}
 
 function renderScanner(content) {
     const intro = panel("Vulnerability Scanner");
+    intro.append(el("h4","Manual Input"),button("Nmap Import",()=>{disposeScanner();content.replaceChildren();renderNmapImport(content);}));
     intro.append(el("p", "Historical public advisory research, independent of the seven-day dashboard. Search an exact CVE or an exact npm, PyPI or Maven package/version. General vendor/product and CPE matching are not available.", "muted"),
-        el("p", "This tool does not inspect your systems or confirm asset vulnerability. No matching reviewed advisories does not mean that software is safe. Nmap import and local OCR are planned for later phases.", "warning"));
+        el("p", "This tool does not inspect your systems or confirm asset vulnerability. No matching reviewed advisories does not mean that software is safe. Nmap import requires local review; screenshot/OCR remains planned.", "warning"));
     content.append(intro);
     if (typeof AbortController === "undefined" || typeof TextDecoder === "undefined" || typeof fetch !== "function") {
         intro.append(el("p", "Interactive lookup is unavailable in this browser. Fetch, cancellation and streamed response support are required.", "warning")); return;
@@ -38,7 +39,7 @@ function renderScanner(content) {
     const status = el("p", "Ready. GitHub public coverage is limited; shared-IP quotas can make lookup unavailable.", "muted");
     status.setAttribute("role","status"); status.setAttribute("aria-live","polite"); intro.append(status);
     const results = el("div", "", "scanner-results"); content.append(results);
-    const output = content; let generation = 0, disposed = false;
+    const output = content; let generation = 0, disposed = false, manualCandidate = null;
     const inputs = Object.values(fields);
     function setBusy(busy) {search.disabled = busy; cancel.disabled = !busy; for (const input of inputs) input.disabled = busy; if (!busy) updateFields();}
     function updateFields() {
@@ -60,6 +61,12 @@ function renderScanner(content) {
             confirmed:fields.confirmed.checked, include_epss:fields.include_epss.checked, source:"manual"};
         results.replaceChildren(); setBusy(true); status.textContent = "Loading bounded public advisory results…";
         try {
+            if(raw.mode==="package" && raw.confirmed) {
+                manualCandidate ??= SOFTWARE_CANDIDATES.create({vendor:raw.vendor,product:raw.package_name,version:raw.version},"manual");
+                manualCandidate=SOFTWARE_CANDIDATES.edit(manualCandidate,{vendor:raw.vendor,product:raw.package_name,version:raw.version,ecosystem:raw.ecosystem,package_name:raw.package_name});
+                manualCandidate.selected=true;manualCandidate.user_confirmed=true;
+                Object.assign(raw,SOFTWARE_CANDIDATES.prepare([manualCandidate],raw.include_epss)[0].raw);
+            }
             const result = await scannerClient.lookup(raw);
             if (disposed || token !== generation) return;
             status.textContent = `${result.records.length} advisory records returned${result.partial ? " — partial coverage" : ""}. EPSS: ${result.enrichment}.`;
@@ -73,7 +80,7 @@ function renderScanner(content) {
             status.textContent = messages[error.code] ?? messages.unavailable;
         } finally {if (!disposed && token === generation) setBusy(false);}
     });
-    scannerDispose = () => {disposed = true; generation++; scannerClient.cancel(); for (const input of inputs) {input.value = ""; input.checked = false;} results.replaceChildren();};
+    scannerDispose = () => {disposed = true; generation++; scannerClient.cancel(); manualCandidate = null; for (const input of inputs) {input.value = ""; input.checked = false;} results.replaceChildren();};
 }
 
 function renderScannerResults(container, result) {
@@ -82,7 +89,7 @@ function renderScannerResults(container, result) {
         el("p", "Current CISA KEV status is unknown for these historical results. Dashboard absence is never used as a KEV negative. EPSS/CVSS do not establish exploitation or asset applicability.", "warning"),
         el("p", "Advisory data: GitHub Advisory Database, normalized for display; long descriptions are explicitly truncated. No endorsement implied.", "muted"),
         link("GitHub Advisory Database", "https://github.com/github/advisory-database"), link("CC BY 4.0 licence", "https://creativecommons.org/licenses/by/4.0/"));
-    if (result.partial) context.append(el("p", `Partial lookup: ${result.issue}. Additional records may be unavailable; the result limit is 30 advisories.`, "warning"));
+    if (result.partial) context.append(el("p", `Partial lookup: ${result.issue}. Additional records may be unavailable; the result limit is ${result.result_limit ?? 30} advisories.`, "warning"));
     if (!result.records.length) context.append(el("p", "No matching reviewed advisories were returned by this lookup. This is not proof of no vulnerabilities or complete historical coverage.", "warning"));
     if (result.enrichment !== "not_requested") context.append(link("EPSS data provided by FIRST", "https://www.first.org/epss/"));
     container.append(context);
