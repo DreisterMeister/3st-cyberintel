@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 6.4d — implement REST preparation, 2026-12-03
+
+PR #26 integrated as a8356df, automatic production run 47126585742/577 Python 3.12 tests/original expected failure and Pages/artifact compatibility verified. [Working offline REST package and isolated fixture harness](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md) avoid Wrangler/native-tool installation; optional standalone config is prepared but not executed. Three approval levels now distinguish autonomous approved development, one consolidated tooling/disabled-infrastructure/synthetic-runtime packet, and strict later credentials/public-production/live-provider/user-data/cost authorization. No new planning-only prerequisite phase is introduced.
+
+Next authorized implementation task may approve the documented packet as a whole: reviewed bounded executor/fresh state verification, existing owner-confirmed Free account, one Worker/SQLite namespace, explicit initial exposure handling, disabled initial deployment, temporary secret/authenticated test reachability, bounded RT-01–13 measurements, cleanup and preserved counters. Optional native workerd is not mandatory and must satisfy its exact artifact/provenance/licence/date gates if selected. Then separately review live policy/adapters/signing/cache and production activation/frontend/CSP. No current Cloudflare API/account/resource/secret/deployment/provider operation. Preserve all original phases, AI/EX/SEC findings, unchanged draft PR #19/native OCR 7.4d, NVD policy and later OSINT/AI-quality/browser acceptance work. New PR needs current-head CI/CodeQL and owner review; no merge is authorized.
+
 ## Phase 6.4c — deployment toolchain preparation, 2026-12-03
 
 PR #25 is integrated as f13c1b79a9cf291a9640c46ad32fd9d2c476b32a; automatic production run 47120717020 passed 577 Python 3.12 tests (original expected failure) and Pages. Backend source remains excluded from publication; no Cloudflare deployment. [Runtime acceptance and owner setup packet](CLOUDFLARE_RUNTIME_ACCEPTANCE_PLAN.md) and [static dependency review](WRANGLER_4_170_0_SUPPLY_CHAIN_REVIEW.md) are preparation only, with no app/test/workflow/dependency/CSP change.

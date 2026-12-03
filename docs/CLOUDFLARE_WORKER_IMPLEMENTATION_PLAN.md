@@ -1,5 +1,7 @@
 # Cloudflare Worker foundation — Phase 6.4b
 
+**Phase 6.4d update:** [REST packaging and isolated fixtures](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md) provide the current dependency-free deployment preparation and one consolidated future runtime approval packet. Wrangler is no longer required for this path; its findings remain. Owner-confirmed existing Free/base quotas/workers.dev evidence is accepted. Historical implementation/verification records below remain preserved; no Cloudflare API/deployment/native execution has occurred.
+
 Review/implementation date: **2026-12-03**. Branch: `codex/phase-6.4b-worker-backend-foundation`. Scope is project-local code, configuration proposal and deterministic offline tests. **Nothing is provisioned, deployed, connected to production or authorized for live provider execution.** GitHub Pages, collectors, production workflows, dependencies, frontend destinations and CSP remain unchanged.
 
 ## Implemented boundary and intentionally unavailable capabilities
