@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 6.4e — implemented executor, secure handoff pending
+
+PR #27 integrated as d363c29 with successful automatic Pages run 47133255214 (616 Python 3.12 tests/original expected failure). [Working REST executor and exact handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64e--implemented-executor-and-credential-handoff) implement the already-authorized consolidated isolated deployment/temporary fixture secret/exposure/bounded tests/cleanup procedure. No new approval-only phase: complete deterministic implementation, CI and PR delivery despite absent credentials; continue actual managed testing only after secure owner-local token entry and observed prerequisites/resource evidence. No token/Cloudflare operation/native binary/provider/production activation occurred. New PR must not be merged without owner approval.
+
+Update NVD policy status using owner-obtained official browser evidence: basic public-service use, 5/50-per-rolling-30-second quotas, sequential/six-second recommendation, key handling and attribution are established; referenced NIST/redistribution/provider-specific requirements remain. Separate follow-up correction: persistently gate NVD refetch to >=2 hours with LKG freshness, later reviewed lastMod checkpointing, accounting for push/manual runs; preserve 30-minute other-source/UI refresh. Current collector queries recent publications, not an existing lastMod maintenance loop; do not conflate them. Do not change scheduling here. Preserve RT-01–13 actual CPU/global/persistence/privacy/quota evidence, all security findings, draft PR #19/native OCR and all later roadmap requirements.
+
 ## Phase 6.4d — implement REST preparation, 2026-12-03
 
 PR #26 integrated as a8356df, automatic production run 47126585742/577 Python 3.12 tests/original expected failure and Pages/artifact compatibility verified. [Working offline REST package and isolated fixture harness](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md) avoid Wrangler/native-tool installation; optional standalone config is prepared but not executed. Three approval levels now distinguish autonomous approved development, one consolidated tooling/disabled-infrastructure/synthetic-runtime packet, and strict later credentials/public-production/live-provider/user-data/cost authorization. No new planning-only prerequisite phase is introduced.
