@@ -68,7 +68,7 @@ test(() => {assert.ok(texts(content).some(t => t.includes("heise security | DE")
 test(() => {setup([german]); run('state.newsLanguage="en"; render()'); assert.ok(texts(content).includes("No articles match these filters."));});
 test(() => {setup(); run('render()'); assert.ok(texts(content).some(t => t.startsWith("News unavailable:")));});
 test(() => {setup([german]); run('render()'); assert.ok(texts(content).some(t => t.includes("Source coverage unknown")));});
-test(() => {setup([german], {source_details: {news: {complete_coverage: false, feeds: {"heise-security": feed}}}}); run('render()'); assert.ok(texts(content).includes("Partial source coverage")); assert.ok(texts(content).some(t => t.includes("Attempt: failed")));});
+test(() => {setup([german], {source_details: {news: {complete_coverage: false, feeds: {"heise-security": feed}}}}); run('render()'); assert.ok(texts(content).some(t => t.includes("Collection: partial / unknown"))); assert.ok(!texts(content).some(t => t.includes("Attempt: failed"))); run('renderSources(document.getElementById("content"))'); assert.ok(texts(content).includes("Partial source coverage")); assert.ok(texts(content).some(t => t.includes("Attempt: failed")));});
 test(() => {setup([german, english]); run('render()'); const select = find(content, n => n["aria-label"] === "News language"); select.value = "de"; run('state.page=5'); select.events.change(); assert.equal(run('state.page'), 1); assert.ok(texts(content).includes("1 articles matching filters"));});
 test(() => {setup(Array.from({length: 40}, (_, i) => ({...english, url: english.url + i}))); run('render()'); let cards = 0; const count = n => {if(n.tag === "article") cards++; n.children.forEach(count);}; count(content); assert.equal(cards, 12); const next = find(content, n => n.tag === "button" && n.textContent === "Next"); next.events.click(); assert.equal(run('state.page'), 2);});
 for (const url of ["javascript:alert(1)", "https://user:pass@example.invalid", "https://example.invalid/\nheader", "https://x\\evil/", "data:text/html,test"]) {
@@ -109,4 +109,51 @@ for(const attempt of ['not_due','not_modified','provider_backoff']) test(()=>{as
 test(()=>{const f=feeds({...feed,last_attempt:'2026-12-02T11:30:00Z',cache_used:true});assert.equal(f.lastAttempt,'2026-12-02T11:30:00Z');assert.equal(f.cacheUsed,true);});
 test(()=>{setup(expanded);run('renderSources(document.getElementById("content"))');assert.ok(texts(content).includes('CISA Cybersecurity Advisories'));assert.ok(texts(content).some(t=>t.includes('CISA KEV')));assert.ok(texts(content).includes('Disabled pending policy review'));});
 test(()=>{setup([expanded[0]]);run('render()');assert.equal(find(content,n=>['script','iframe','img'].includes(n.tag)),undefined);});
+// Phase 9.2: news first, compact disclosure, and one-pass inert text decoding.
+const all=(n,p)=>[...(p(n)?[n]:[]),...n.children.flatMap(c=>all(c,p))];
+function healthy() {
+    const ids=run('Object.keys(NEWS_SOURCES)');
+    return {source_details:{news:{status:'fresh',complete_coverage:true,feeds:Object.fromEntries(ids.map(id=>[id,{source_id:id,status:'fresh',available:true,article_count:10,last_success:'2026-12-02T11:00:00Z',attempt_status:'success',cache_used:false}]))}}};
+}
+function availability() {return find(content,n=>n.className==='news-availability');}
+function displayTitle(value,marker) {const a={...expanded[0],title:value};if(marker!==undefined)a.title_normalization=marker;setup([a]);run('render()');return find(content,n=>n.tag==='h3').textContent;}
+test(()=>{setup([english,german]);run('render()');const grid=content.children.findIndex(n=>n.className==='news-grid'),pages=content.children.findIndex(n=>n.className==='pagination'),details=content.children.findIndex(n=>n.className==='news-availability');assert.ok(grid>=0&&pages>grid&&details>pages);assert.equal(content.children[0].className,'filters');assert.ok(content.children[1].textContent.includes('articles matching filters'));});
+test(()=>{setup([english]);run('render()');assert.equal(availability().open,false);assert.equal(availability().children[0].tag,'summary');});
+test(()=>{const details=availability();details.open=true;assert.equal(details.open,true);assert.equal(all(details,n=>n.className==='news-availability-row').length,8);details.open=false;assert.equal(details.open,false);});
+test(()=>{const details=availability();const list=find(details,n=>n['aria-label']==='Active news sources');assert.equal(list.tag,'ul');assert.equal(list.children.length,8);assert.ok(list.children.every(n=>n.tag==='li'));assert.equal(find(details,n=>n.className==='news-source-card'),undefined);});
+test(()=>{const deferred=find(availability(),n=>n.className==='news-deferred');assert.equal(deferred.tag,'details');assert.equal(deferred.open,false);assert.equal(deferred.children.filter(n=>n.tag==='p').length,4);assert.ok(texts(deferred).some(t=>t.includes('not operational failures')));assert.ok(texts(deferred).some(t=>t.includes('BACS')));});
+test(()=>{setup([english],healthy());run('render()');const summary=availability().children[0].textContent;assert.ok(summary.includes('8 active'));assert.ok(summary.includes('8 confirmed available'));assert.ok(summary.includes('4 policy-deferred'));assert.ok(summary.includes('Collection: fresh'));});
+test(()=>{const m=healthy();m.source_details.news.available_source_count=999;m.source_details.news.configured_source_count=999;setup([],m);assert.equal(run('newsHealth().available.length'),8);assert.equal(run('newsHealth().active.length'),8);});
+test(()=>{setup([],{source_details:{news:{status:'fresh',available_source_count:8,complete_coverage:true}}});run('render()');assert.equal(run('newsHealth().available.length'),0);assert.equal(run('newsHealth().status'),'unknown');assert.ok(availability().children[0].textContent.includes('8 unknown'));});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc']={source_id:'sans-isc',status:'unavailable',available:false,article_count:0,last_success:null};setup([],m);assert.equal(run('newsHealth().available.length'),7);assert.equal(run('newsHealth().status'),'degraded');});
+test(()=>{const m=healthy();for(const f of Object.values(m.source_details.news.feeds)){f.status='cached';f.cache_used=true;}setup([],m);assert.equal(run('newsHealth().status'),'cached');assert.equal(run('newsHealth().available.length'),8);});
+test(()=>{const m=healthy();for(const f of Object.values(m.source_details.news.feeds)){f.status='unavailable';f.available=false;f.last_success=null;f.article_count=0;}setup([],m);assert.equal(run('newsHealth().status'),'unavailable');});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].source_id='spoof';setup([],m);assert.equal(run('newsHealth().available.length'),7);assert.equal(run('newsHealth().unknown'),1);assert.equal(run('newsHealth().status'),'partial / unknown');});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].article_count=999;setup([],m);assert.equal(run('newsHealth().available.length'),7);assert.equal(run('newsHealth().unknown'),1);});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].article_count=0;setup([],m);assert.equal(run('newsHealth().available.length'),7);assert.equal(run('newsHealth().unknown'),1);});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].status='unavailable';setup([],m);assert.equal(run('newsHealth().available.length'),7);assert.equal(run('newsHealth().unknown'),1);});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].last_success='2026-11-29T11:00:00Z';setup([],m);run('render()');assert.equal(run('newsHealth().available.length'),7);assert.ok(texts(availability()).some(t=>t.includes('State: stale')));});
+test(()=>{const m=healthy();m.source_details.news.feeds['sans-isc'].last_success='2099-01-01T00:00:00Z';setup([],m);assert.equal(run('newsHealth().unknown'),1);});
+test(()=>{setup([english]);run('render()');availability().open=true;const select=find(content,n=>n['aria-label']==='News category');select.value='Security News';select.events.change();assert.equal(availability().open,false);});
+test(()=>{setup(Array.from({length:25},(_,i)=>({...english,url:english.url+i})));run('render()');assert.equal(all(content,n=>n.tag==='article').length,12);find(content,n=>n.tag==='button'&&n.textContent==='Next').events.click();assert.equal(run('state.page'),2);assert.equal(all(content,n=>n.tag==='article').length,12);});
+test(()=>{setup([expanded[0],expanded[1],expanded[3]]);run('render()');const cards=all(content,n=>n.tag==='article'),sans=cards.find(c=>find(c,n=>n.href===expanded[0].url)),cisco=cards.find(c=>find(c,n=>n.href===expanded[1].url)),bsi=cards.find(c=>find(c,n=>n.href===expanded[3].url));assert.ok(texts(sans).includes('SANS Technology Institute, Internet Storm Center'));assert.ok(find(sans,n=>n.href==='https://isc.sans.edu/'));assert.ok(find(sans,n=>n.href==='https://creativecommons.org/licenses/by-nc-sa/4.0/'));assert.ok(texts(cisco).includes('Source: Cisco Systems, Inc.'));assert.ok(texts(bsi).includes(`“${expanded[3].title}”`));});
+test(()=>{setup([english],healthy());run('render()');assert.equal(find(content,n=>n.className==='news-source-grid'),undefined);run('renderSources(document.getElementById("content"))');assert.equal(all(content,n=>n.className==='news-source-card').length,12);});
+for(const [input,expected] of [
+    ['&#x3f;Yes&#x21;&#x3f;: A Look, a Nod, and a Nudge to Dig Deeper','?Yes!?: A Look, a Nod, and a Nudge to Dig Deeper'],
+    ['&#63;Yes&#33;&#63;','?Yes!?'], ['&#X1F30D;','🌍'],
+    ['A &amp; B &copy; &auml; &apos;','A & B © ä \u0027'],
+    ['&lt;img src=x onerror=run&gt;','<img src=x onerror=run>'],
+    ['&amp;lt;script&amp;gt;','&lt;script&gt;'],
+    ['&unknown; &notit; &amp','&unknown; &notit; &amp'],
+    ['&#0; &#xD800; &#x110000;','&#0; &#xD800; &#x110000;']
+]) test(()=>{assert.equal(displayTitle(input),expected);assert.equal(find(content,n=>['img','script','iframe'].includes(n.tag)),undefined);});
+test(()=>{assert.equal(displayTitle('&lt;script&gt;','character-refs-v1'),'&lt;script&gt;');});
+test(()=>{assert.equal(displayTitle('&#63;','future-version'),'&#63;');});
+test(()=>{const value='&amp;lt;script&amp;gt;';displayTitle(value);assert.equal(run('state.news[0].title'),value);run('render()');assert.equal(find(content,n=>n.tag==='h3').textContent,'&lt;script&gt;');});
+test(()=>{const long='Original '+'word '.repeat(58);assert.equal(displayTitle(long),long);});
+test(()=>{setup([{title:'Legacy &#63;',source:'Legacy publisher',url:'https://example.invalid'}]);run('render()');assert.equal(find(content,n=>n.tag==='h3').textContent,'Legacy ?');});
+test(()=>{setup([{...expanded[3],title:'&#91;Advisory&#93;'}]);run('render()');assert.equal(find(content,n=>n.tag==='h3').textContent,'“[Advisory]”');});
+test(()=>{setup(null);run('render()');assert.ok(texts(content).some(t=>t.startsWith('News unavailable:')));assert.equal(availability().open,false);});
+test(()=>{const css=fs.readFileSync('assets/css/style.css','utf8');assert.match(css,/\.news-grid\s*\{[^}]*align-items:\s*start/s);assert.doesNotMatch(css,/\.news-grid a\s*\{[^}]*margin-top:\s*auto/);assert.ok(css.lastIndexOf('@media (max-width: 640px)')>css.lastIndexOf('@media (max-width: 1200px)'));assert.match(css,/summary:focus-visible/);});
+if(process.argv[2]) test(()=>{const fixtures=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));assert.ok(fixtures.length>250);for(const fixture of fixtures){context.headlineFixture=fixture;assert.equal(run('newsTitle({title:headlineFixture.input})'),fixture.article.title);assert.equal(run('newsTitle(headlineFixture.article)'),fixture.article.title);}});
 console.log(`${cases} frontend news cases passed`);

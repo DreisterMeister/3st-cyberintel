@@ -1,5 +1,11 @@
 # Security findings and review register
 
+## Phase 9.2 — inert headline normalization and honest availability
+
+The [bounded one-pass news contract](NEWS_SOURCE_EXPANSION.md#phase-92--compact-news-and-one-pass-title-references) resolves only supported semicolon references; unknown names/unsupported code points remain literal. A strict marker prevents repeat decoding through cache/304/render paths. Legacy correction does not rewrite LKG or advance success/publication times; unknown marker/extra fields fail cache validation. All decoded strings remain untrusted textContent; no HTML parser, markup insertion, execution or decoded URL handling. Frontend count summaries reject missing/contradictory/expired source claims instead of inventing healthy counts. Disclosures do not hide required attribution or conflate policy deferral with failure. Safe source/URL/XML limits, scheduling, dependencies and CSP remain.
+
+PR #30 automatic Pages/source-equality/offline utility evidence does not prove actual browser acceptance or secure erasure. No finding is closed: preserve AI-001/002/003, EX-001, SEC-003/004/005/006/007, original expected failure/assertion, briefing exception and draft PR #19/OCR/Cloudflare 6.4f/NVD/CPE/OSINT gates. Native disclosure/focus/contrast/mobile/screen-reader acceptance remains pending. No new provider, live AI, Cloudflare credential/request/deployment or paid operation.
+
 ## Phase 9.1 — utility presentation threat review
 
 [Utility presentation](LOCAL_SECURITY_UTILITIES.md#phase-91--readable-results-and-explicit-output-actions) changes display/copy projections only. Full hash/JWT JSON remains available, explicit copying is user initiated, structured password strings never receive raw digest-size inference, grouping is not probability and legacy status is not a claim that inspection is unsafe. Invalid expected checksums remain visibly invalid while preserving valid calculated output. JWT claims/dates/algorithm stay unauthenticated; no key/issuer lookup, signing or verification. Safe textContent/pre/textarea rendering never creates links/HTML from decoded content.

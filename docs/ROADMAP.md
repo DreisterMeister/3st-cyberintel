@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase 9.2 — compact news implementation, review pending
+
+PR #30 approved exact 1a30add integrated as fdfc8d7; automatic Pages run 47166229359 passed 706 Python 3.12 tests/original expected failure and deployed-asset compatibility. [Current news layout/one-pass normalization](NEWS_SOURCE_EXPANSION.md#phase-92--compact-news-and-one-pass-title-references) is implemented, preserving source/rights/AI/resource boundaries and detailed Source Status. Local 728 Python (one original expected failure), 955 frontend, 68 Worker, 52 fixture and 31 syntax checks passed; exact-head Python 3.12/CodeQL are PR delivery gates. New PR is not approved for merge. Actual browser/mobile/disclosure/focus/screen-reader/layout acceptance remains; preserve pending Cloudflare 6.4f, NVD/CPE, native OCR 7.4d/unchanged draft PR #19, passive OSINT, all findings and historical evidence.
+
 ## Phase 9.1 — implemented utility output improvements, review pending
 
 [Readable utility results](LOCAL_SECURITY_UTILITIES.md#phase-91--readable-results-and-explicit-output-actions) implement owner feedback: hash size summary/candidate groups/ambiguity, collapsed full JSON and readable/raw copies; checksum metadata/four comparison states; encoder input/output/counts; JWT header/payload/signature/time sections. All original recognition/algorithms/privacy/resource/CSP limits remain. Local 706 Python (one original expected failure), 918 frontend, 68 Worker, 52 fixture and 31 syntax checks passed; exact-head Python 3.12/CodeQL are PR delivery gates. New utility PR is not approved for merge. Desktop/mobile/keyboard/focus/screen-reader/clipboard/file/browser Web Crypto acceptance remains.
