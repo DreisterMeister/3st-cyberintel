@@ -451,6 +451,14 @@ textarea { background: var(--background); color: var(--text); border: 1px solid 
 .nmap-review p { overflow-wrap: anywhere; }
 
 .briefing-section-references a { display: block; overflow-wrap: anywhere; margin-top: 6px; }
+.utility-panel { display: grid; gap: 16px; }
+.utility-panel label { display: grid; gap: 6px; }
+.utility-panel textarea, .utility-panel input, .utility-panel select { width: 100%; min-width: 0; }
+.utility-panel textarea { overflow-wrap: anywhere; font-family: monospace; }
+.utility-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.utility-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.utility-drop { border: 1px dashed var(--border); padding: 16px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .utility-actions button { width: 100%; } }
 
 .scanner-development-banner {
     display: flex;

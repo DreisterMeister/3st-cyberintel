@@ -58,7 +58,7 @@ await test(()=>{const w=world();w.run('renderSoftwareImport(document.getElementB
 await test(()=>{const w=world();w.run('navigate("scanner")');w.notice().open=false;w.notice().events.close({});assert.equal(w.notice(),undefined);assert.ok(w.banner());});
 await test(()=>{const w=world();w.run('navigate("scanner")');w.button("Close").events.click();w.button("View development notice").events.click();w.button("View development notice").events.click();assert.equal(w.find(n=>n.id==="scanner-development-notice").length,1);assert.equal(w.shown(),2);});
 await test(()=>{const code=fs.readFileSync("assets/js/scanner_ui.js","utf8").split("// Transient form")[0];assert.doesNotMatch(code,/\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\.lookup\s*\(|\.confirmed\s*=|\.checked\s*=/);const css=fs.readFileSync("assets/css/style.css","utf8");assert.match(css,/scanner-development-dialog::backdrop/);assert.match(css,/100dvh/);assert.match(css,/scanner-development-banner button:focus-visible/);});
-await test(()=>{const html=fs.readFileSync("index.html","utf8");assert.equal((html.match(/<script src=/g)||[]).length,9);assert.match(html,/script-src 'self';/);assert.match(html,/worker-src 'none';/);assert.doesNotMatch(html,/scanner_notice\.js|unsafe-inline|wasm-unsafe-eval/);});
+await test(()=>{const html=fs.readFileSync("index.html","utf8");assert.equal((html.match(/<script src=/g)||[]).length,11);assert.match(html,/script-src 'self';/);assert.match(html,/worker-src 'none';/);assert.doesNotMatch(html,/scanner_notice\.js|unsafe-inline|wasm-unsafe-eval/);});
 console.log(`${count} frontend scanner notice cases passed`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

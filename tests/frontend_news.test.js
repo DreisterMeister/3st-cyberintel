@@ -74,6 +74,6 @@ test(() => {setup(Array.from({length: 40}, (_, i) => ({...english, url: english.
 for (const url of ["javascript:alert(1)", "https://user:pass@example.invalid", "https://example.invalid/\nheader", "https://x\\evil/", "data:text/html,test"]) {
     test(() => {context.url = url; assert.equal(run('link("Original", url).tag'), "span");});
 }
-test(() => {const html = fs.readFileSync("index.html", "utf8"); assert.deepEqual([...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]), ["overview", "news", "briefing", "cves", "kev", "epss", "scanner", "sources"]);});
+test(() => {const html = fs.readFileSync("index.html", "utf8"); assert.deepEqual([...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]), ["overview", "news", "briefing", "cves", "kev", "epss", "scanner", "hash-analyzer", "checksum", "encoding", "jwt", "sources"]);});
 test(() => {setup([], {source_details: {news: {status: "fresh", last_success: "2026-12-02T11:00:00Z", complete_coverage: false}}}); assert.equal(run('sourceStates().news.healthy'), false);});
 console.log(`${cases} frontend news cases passed`);

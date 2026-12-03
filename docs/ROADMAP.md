@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phases 8.1–8.5 — owner-authorized local implementation, 2026-12-03
+
+The current owner task supersedes earlier future-only Phase 8 descriptions for the [documented utility subset](LOCAL_SECURITY_UTILITIES.md): ambiguous raw/strict structured hash recognition (8.1), bounded native SHA checksums (8.2), UTF-8/Base64/URL/hex/binary/timestamp transformations (8.3), unverified local JWT inspection (8.4), and integrated offline/privacy/native Node crypto verification (8.5). New sidebar entries are functional; no nonfunctional future control, crypto library, provider query, backend or CSP change. Browser/file/clipboard/Web Crypto/mobile/accessibility acceptance remains pending. Additional digest calculation and unsupported hash/JWT serializations are explicitly deferred, not claimed implemented.
+
+PR #23 is integrated/automatically deployed as ae54641/run 47108707061; exact scoped artifact/public/legacy renderer evidence is in PROJECT_STATUS.md and LOCAL_SECURITY_UTILITIES.md. This verifies deployed expanded-renderer support, not new scheduled narrative quality. Preserve every previous requirement: unchanged draft PR #19/native OCR 7.4d, general product/CPE and backend/provider-policy/free-runtime/provisioning gates, passive OSINT/reputation, AI residual findings, historical/export/multilingual follow-ups and later UI/audit/release phases. Utility PR needs exact-head CI/CodeQL and owner review; no merge is authorized here.
+
 ## Phase 6.8b — owner-authorized implementation, 2026-12-03
 
 The owner's current explicit semantic-risk acceptance and implementation approval supersede earlier future-only/deferred prose requirements below for this task; historical records remain. [Expanded contract](EXPANDED_AI_BRIEFING_CONTRACT.md): five bounded analytical sections, up to 25 approved-source news headlines/20 CVE descriptions, local references/group hints, independent cooperative 240-second AI budget, strict validation/fallback and legacy-compatible safe rendering. No RSS excerpts without an established permission basis; no additional AI sources, paid fallback or workflow timeout increase. AI-001/002/003 remain open.

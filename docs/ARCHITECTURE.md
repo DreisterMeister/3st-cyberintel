@@ -1,5 +1,13 @@
 # Architecture
 
+## Phases 8.1–8.5 — local security utilities, 2026-12-03
+
+[LOCAL_SECURITY_UTILITIES.md](LOCAL_SECURITY_UTILITIES.md) is the current scope/format/resource/privacy contract. Two self-hosted vanilla JS modules add bounded format-based Hash Analyzer, native Web Crypto SHA-256/384/512 and legacy SHA-1 checksums, strict UTF-8 encoding/decoding/timestamp conversions and unverified compact JWT inspection. Four entries under UTILITIES reuse existing view navigation; no backend, library, crypto primitive, CSP origin, provider request or sensitive persistence. Recognition is distinct from calculation and never password recovery. Decoding is distinct from signature verification.
+
+Limits are 256 KiB UTF-8 text / 1 MiB output / 32 MiB full-buffer file / 64 KiB JWT, with strict duplicate-key and bounded JSON checks. One checksum operation across revisits, generation-token checks and disposal suppress late updates without claiming native cancellation, hard memory/CPU isolation or secure erasure. Clipboard writes require explicit action; no clipboard read. All arbitrary output is inert text. Real browser/clipboard/file/Web Crypto/accessibility acceptance remains separate from offline DOM and actual Node Web Crypto vectors.
+
+PR #23 integrated as ae54641541424d85f65c10845bf7fb59c18ac48f. Automatic production run 47108707061 passed Python 3.12.16/pip check/576 tests (original expected failure), normal collection and Pages; scoped 15-file artifact inspection and 12 public file comparisons confirmed deployed briefing/scanner support. Existing legacy report rendering passed against deployed scripts; no new AI narrative was generated/quality-verified. Preserve all semantic findings, deferred OCR 7.4d/unchanged draft PR #19, backend/provider-policy gates and future passive OSINT/reputation work. Historical future-only Phase 8 descriptions below are superseded only for this implemented subset.
+
 ## Phase 6.8b — expanded analysis implementation, 2026-12-03
 
 The owner now explicitly accepts residual semantic risk for bounded unverified informational prose and authorizes implementation. This supersedes earlier **future-only/defer prose** statements below for this scope; those statements remain historical decision records. [EXPANDED_AI_BRIEFING_CONTRACT.md](EXPANDED_AI_BRIEFING_CONTRACT.md) is the current contract and resource reference. AI-001/002/003 stay open.

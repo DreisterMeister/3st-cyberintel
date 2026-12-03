@@ -27,6 +27,10 @@ const titles = {
     kev: "Known Exploited Vulnerabilities",
     epss: "EPSS Ranking",
     scanner: "Vulnerability Scanner",
+    "hash-analyzer": "Hash Analyzer",
+    checksum: "Checksum Calculator",
+    encoding: "Encoder / Decoder",
+    jwt: "JWT Decoder",
     sources: "Intelligence Source Status"
 };
 
@@ -360,6 +364,7 @@ function navigate(view) {
 function render() {
     closeSourceMenu();
     disposeScanner();
+    if (typeof UTILITY_UI !== "undefined") UTILITY_UI.dispose();
     const content = $("content");
 
     content.replaceChildren();
@@ -391,6 +396,14 @@ function render() {
         case "sources":
             renderSources(content);
             break;
+        case "hash-analyzer":
+            UTILITY_UI.render(content,"hash");break;
+        case "checksum":
+            UTILITY_UI.render(content,"checksum");break;
+        case "encoding":
+            UTILITY_UI.render(content,"encoding");break;
+        case "jwt":
+            UTILITY_UI.render(content,"jwt");break;
     }
 }
 
