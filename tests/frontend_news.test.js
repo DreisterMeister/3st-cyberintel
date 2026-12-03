@@ -28,7 +28,7 @@ let cases = 0;
 function test(fn) {fn(); cases++;}
 function setup(news = [], metadata = {}) {
     context.fixture = {news, metadata};
-    run('Object.assign(state, fixture, {newsSource: "ALL", newsLanguage: "ALL", newsSort: "newest", page: 1, view: "news"})');
+    run('Object.assign(state, fixture, {newsSource: "ALL", newsLanguage: "ALL", newsCategory: "ALL", newsSort: "newest", page: 1, view: "news"})');
 }
 const article = (id, language, url, published) => ({source_id: id, language, source: "Untrusted display name",
     title: "<img src=x onerror=SYNTHETIC_CANARY>", url, published});
@@ -51,7 +51,7 @@ test(() => {setup([english, {...english, source_id: "new", language: "de"}]); ru
 test(() => {setup([{title: "Legacy", source: "The Hacker News", url: "https://thehackernews.com/old"}]); run('state.newsSource="legacy"'); assert.equal(run('filteredNews().length'), 1);});
 test(() => {setup([null, 42, "bad", {}, english]); assert.equal(run('filteredNews().length'), 1);});
 test(() => {setup(null); assert.equal(run('filteredNews().length'), 0);});
-test(() => {setup(); assert.ok(run('newsFeedStates().every(f => f.status === "unknown")'));});
+test(() => {setup(); assert.ok(run('newsFeedStates().filter(f => f.enabled).every(f => f.status === "unknown")'));});
 const feed = {source_id: "heise-security", status: "cached", available: true, last_success: "2026-12-02T11:00:00Z", attempt_status: "failed", article_count: 20};
 function feeds(value) {setup([], {source_details: {news: {feeds: {"heise-security": value}}}}); return run('newsFeedStates().find(f => f.id === "heise-security")');}
 run('Date.now=()=>Date.parse("2026-12-02T12:00:00Z")');
@@ -76,4 +76,37 @@ for (const url of ["javascript:alert(1)", "https://user:pass@example.invalid", "
 }
 test(() => {const html = fs.readFileSync("index.html", "utf8"); assert.deepEqual([...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]), ["overview", "news", "briefing", "cves", "kev", "epss", "scanner", "hash-analyzer", "checksum", "encoding", "jwt", "sources"]);});
 test(() => {setup([], {source_details: {news: {status: "fresh", last_success: "2026-12-02T11:00:00Z", complete_coverage: false}}}); assert.equal(run('sourceStates().news.healthy'), false);});
+// Expanded registry, combined filters and attribution use only trusted constants.
+const added = [
+    ["sans-isc", "en", "Threat Research", "https://isc.sans.edu/diary/rss/1"],
+    ["cisco-talos", "en", "Threat Research", "https://blog.talosintelligence.com/test/"],
+    ["cisa-advisories", "en", "Government Advisories", "https://www.cisa.gov/news-events/test"],
+    ["cert-bund", "de", "Government Advisories", "https://wid.cert-bund.de/portal/wid/securityadvisory?name=SYNTHETIC"]
+];
+const expanded = added.map(([id, language, category, url]) => ({...article(id, language, url, "2026-12-01T10:00:00Z"), category}));
+test(() => {assert.equal(run('Object.keys(NEWS_SOURCES).length'), 8); assert.equal(run('Object.keys(NEWS_DEFERRED).length'), 4);});
+for (const [i, [id, lang, category]] of added.entries()) {
+    test(() => {setup(expanded); context.sourceId=id; run('state.newsSource=sourceId'); assert.equal(run('filteredNews().length'),1); assert.equal(run('filteredNews()[0].source_id'),id);});
+    test(() => {setup(expanded); context.category=category;context.language=lang; run('state.newsCategory=category;state.newsLanguage=language'); const items=run('filteredNews()');assert.ok(items.some(a=>a.source_id===id));assert.ok(items.every(a=>a.language===lang&&a.category===category));});
+    test(() => {setup([expanded[i]]);run('render()'); assert.ok(texts(content).includes(category));assert.ok(find(content,n=>n.tag==='a'&&n.href===expanded[i].url));});
+}
+test(() => {setup([english,german,...expanded]); run('state.newsCategory="Security News"'); assert.equal(run('filteredNews().length'),2);});
+test(() => {setup(expanded);run('state.newsCategory="Cybercrime";render()');assert.equal(run('filteredNews().length'),0);assert.ok(texts(content).includes('No articles match these filters.'));});
+test(() => {setup(expanded);run('state.newsSource="sans-isc";state.newsLanguage="de";state.newsCategory="Threat Research"');assert.equal(run('filteredNews().length'),0);});
+test(() => {setup(expanded);run('state.newsSource="cert-bund";state.newsLanguage="de";state.newsCategory="Government Advisories"');assert.equal(run('filteredNews().length'),1);});
+test(() => {setup([{...english,category:'Government Advisories',language:'de'}]);run('state.newsCategory="Security News";state.newsLanguage="en"');assert.equal(run('filteredNews().length'),1);});
+test(() => {run('state.newsCategory="Government Advisories"');assert.equal(run('filteredNews().length'),0);});
+test(() => {setup([{title:'Legacy',source:'Original',url:'https://example.invalid',category:'Threat Research'}]);run('state.newsCategory="Threat Research"');assert.equal(run('filteredNews().length'),0);run('state.newsCategory="ALL"');assert.equal(run('filteredNews().length'),1);});
+test(() => {setup(expanded);run('render()');const select=find(content,n=>n['aria-label']==='News category');select.value='Government Advisories';run('state.page=4');select.events.change();assert.equal(run('state.page'),1);assert.equal(run('filteredNews().length'),2);});
+test(() => {setup(Array.from({length:25},(_,i)=>({...expanded[0],url:expanded[0].url+i})));run('state.newsCategory="Threat Research";state.page=3;render()');let n=0;const count=x=>{if(x.tag==='article')n++;x.children.forEach(count);};count(content);assert.equal(n,1);});
+test(() => {setup([expanded[0]]);run('render()');assert.ok(texts(content).includes('SANS Technology Institute, Internet Storm Center'));assert.ok(find(content,n=>n.href==='https://creativecommons.org/licenses/by-nc-sa/4.0/'));assert.ok(find(content,n=>n.href==='https://isc.sans.edu/'));});
+test(() => {setup([expanded[1]]);run('render()');assert.ok(texts(content).includes('Source: Cisco Systems, Inc.'));});
+test(() => {setup([expanded[3]]);run('render()');assert.ok(texts(content).includes(`“${expanded[3].title}”`));assert.equal(find(content,n=>n.tag==='img'),undefined);});
+test(() => {setup([{...expanded[0],published:null}]);run('render()');assert.ok(texts(content).includes('Publication time unavailable'));});
+test(() => {setup();const states=run('newsFeedStates()');assert.equal(states.length,12);assert.equal(states.filter(f=>f.status==='disabled_policy').length,4);assert.ok(states.filter(f=>!f.enabled).every(f=>!f.available&&f.attempt==='not_configured'));});
+test(() => {setup([],{source_details:{news:{feeds:{bacs:{source_id:'bacs',status:'fresh',available:true,last_success:'2026-12-02T11:00:00Z'}}}}});assert.equal(run('newsFeedStates().find(f=>f.id==="bacs").status'),'disabled_policy');});
+for(const attempt of ['not_due','not_modified','provider_backoff']) test(()=>{assert.equal(feeds({...feed,attempt_status:attempt}).attempt,attempt);});
+test(()=>{const f=feeds({...feed,last_attempt:'2026-12-02T11:30:00Z',cache_used:true});assert.equal(f.lastAttempt,'2026-12-02T11:30:00Z');assert.equal(f.cacheUsed,true);});
+test(()=>{setup(expanded);run('renderSources(document.getElementById("content"))');assert.ok(texts(content).includes('CISA Cybersecurity Advisories'));assert.ok(texts(content).some(t=>t.includes('CISA KEV')));assert.ok(texts(content).includes('Disabled pending policy review'));});
+test(()=>{setup([expanded[0]]);run('render()');assert.equal(find(content,n=>['script','iframe','img'].includes(n.tag)),undefined);});
 console.log(`${cases} frontend news cases passed`);

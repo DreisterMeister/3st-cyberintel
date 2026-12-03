@@ -1,5 +1,7 @@
 # News source review — Phase 6.2
 
+Historical review retained verbatim below. Current source decisions and stronger polling/validation limits are in [Phase 6.9](NEWS_SOURCE_EXPANSION.md); eight sources are now active and four requested candidates remain policy-deferred.
+
 Review date: 2026-12-02. Only the four entries in `intelligence/news_sources.py` are enabled. A public feed or a search result alone does not establish redistribution rights. Disabled candidates have no request configuration and cannot enter collection or AI requests. This is a scoped integration assessment, not legal advice or a blanket licence for future content.
 
 ## Enabled sources

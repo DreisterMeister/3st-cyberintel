@@ -633,3 +633,18 @@ footer {
     background: #334155;
     color: #cbd5e1;
 }
+
+/* Independent publisher states remain readable on narrow screens. */
+.news-source-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+}
+.news-source-card {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+.news-source-card h3 { margin-top: 0; }
+.news-source-card p { margin-bottom: 6px; }

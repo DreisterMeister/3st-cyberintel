@@ -4,6 +4,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from email.utils import parsedate_to_datetime
 
 from collectors import cache
 from intelligence.news_sources import SOURCES, MAX_ARTICLES_PER_SOURCE, MAX_TITLE, timestamp, valid_provenance, normalize_url
@@ -29,7 +30,8 @@ def validate_articles(data, source_id):
     seen = set()
     for article in data:
         if (not isinstance(article, dict) or
-                set(article) != {"source_id", "source", "language", "title", "url", "published", "summary"} or
+                set(article) not in ({"source_id", "source", "language", "title", "url", "published", "summary"},
+                    {"source_id", "source", "language", "category", "title", "url", "published", "summary"}) or
                 article.get("source_id") != source_id or not valid_provenance(article) or
                 not isinstance(article.get("title"), str) or not article["title"].strip() or
                 len(article["title"]) > MAX_TITLE or article.get("summary") != ""):
@@ -90,6 +92,76 @@ def save(source_id, data, collected_at):
             file.flush()
             os.fsync(file.fileno())
         check_budget()
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def validator(value, kind):
+    """Only bounded printable HTTP validators may be sent back to a fixed host."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not 1 <= len(value) <= 256 or any(ord(c) < 32 or ord(c) > 126 for c in value):
+        raise ValueError("Invalid feed validator")
+    if kind == "etag":
+        import re
+        if not re.fullmatch(r'(?:W/)?"[\x21\x23-\x7e]*"', value):
+            raise ValueError("Invalid feed ETag")
+    else:
+        parsed = parsedate_to_datetime(value)
+        if parsed.tzinfo is None:
+            raise ValueError("Invalid Last-Modified")
+    return value
+
+
+def control_path(source_id):
+    path_for(source_id)  # Same closed source identity boundary as LKG.
+    return cache.CACHE_DIR / f"news-http-v1-{source_id}.json"
+
+
+def validate_control(value, source_id):
+    required = {"schema_version", "source_id", "endpoint", "last_attempt", "next_check", "etag", "last_modified", "blocked", "last_result", "poll_seconds"}
+    if not isinstance(value, dict) or set(value) != required or type(value["schema_version"]) is not int or value["schema_version"] != 1 or value["source_id"] != source_id or value["endpoint"] != SOURCES[source_id]["url"] or type(value["blocked"]) is not bool:
+        raise ValueError("Invalid feed control identity")
+    if value["last_result"] not in ("pending", "success", "not_modified", "failed"):
+        raise ValueError("Invalid feed attempt outcome")
+    if type(value["poll_seconds"]) is not int or not SOURCES[source_id]["refresh_seconds"] <= value["poll_seconds"] <= 604800:
+        raise ValueError("Invalid persisted feed interval")
+    last, next_check = timestamp(value["last_attempt"]), timestamp(value["next_check"])
+    if (utc_now()-last).total_seconds() < 0 or not value["poll_seconds"] <= (next_check-last).total_seconds() <= 604800:
+        raise ValueError("Invalid feed scheduling time")
+    validator(value["etag"], "etag")
+    validator(value["last_modified"], "last_modified")
+    return value
+
+
+def load_control(source_id):
+    try:
+        with control_path(source_id).open("rb") as file:
+            raw = file.read(4097)
+        if len(raw) > 4096:
+            return None
+        return validate_control(json.loads(raw, object_pairs_hook=cache.unique_fields,
+            parse_constant=cache.reject_constant), source_id)
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        return None
+
+
+def save_control(source_id, value):
+    path = control_path(source_id)
+    validate_control(value, source_id)
+    raw = json.dumps(value, ensure_ascii=True, allow_nan=False).encode("utf-8")
+    if len(raw) > 4096:
+        raise ValueError("Feed control size")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
+            temporary = Path(file.name)
+            file.write(raw)
+            file.flush()
+            os.fsync(file.fileno())
         temporary.replace(path)
     finally:
         if temporary is not None:
