@@ -413,6 +413,8 @@ class Executor:
         self.events.append({"fixture_secret_present": False})
 
     def cleanup(self):
+        # A previous bootstrap/run readback cannot certify a later cleanup.
+        self.cleanup_verified = False
         errors = []
         # Independent best-effort steps; a failed hide must not prevent secret
         # revocation or release restoration. Never delete/reset the namespace.
@@ -489,13 +491,15 @@ class Executor:
                 "remaining_acceptance": "RT-01 through RT-13, distributed/restart/CPU/privacy evidence remains separately scoped"}
 
 
-def prompt_token():
+def prompt_token(purpose="deployment"):
+    if purpose not in ("deployment", "analytics", "read-only preflight"):
+        raise PlanError("credential_purpose_invalid")
     if not sys.stdin.isatty():
         raise PlanError("secure_local_terminal_required")
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
-            return getpass.getpass("Dedicated short-lived Cloudflare deployment token (hidden): ")
+            return getpass.getpass("Dedicated short-lived Cloudflare "+purpose+" token (hidden): ")
         except (getpass.GetPassWarning, EOFError, OSError):
             raise PlanError("secure_credential_handoff_unavailable") from None
 
@@ -531,13 +535,62 @@ def main(argv=None):
     p.add_argument("--live", action="store_true")
     p.add_argument("--approved-plan", type=Path)
     p.add_argument("--resource-evidence", type=Path)
+    p.add_argument("--mode", choices=("plan", "preflight", "bootstrap", "smoke", "cleanup", "full"))
+    p.add_argument("--bootstrap-receipt", type=Path)
+    p.add_argument("--output", type=Path)
     args = p.parse_args(argv)
     root = Path(__file__).resolve().parents[1] / "backend/cloudflare"
     client = executor = None
     try:
+        mode = args.mode or ("full" if args.live else "plan")
+        if mode != "plan" and not args.live:
+            raise PlanError("explicit_live_mode_required")
         if not args.live:
             print(json.dumps(approval_template(root, args.account_id), indent=2, sort_keys=True))
             return 0
+        if mode in ("preflight", "bootstrap", "smoke", "cleanup"):
+            from tools.cloudflare_bootstrap import PracticalExecutor, read_file, source_plan, receipt, save_receipt
+            if not args.approved_plan:
+                raise PlanError("explicit_source_plan_required")
+            approval = read_file(args.approved_plan)
+            source_plan(root, args.account_id, approval)
+            if mode != "preflight" and mode != "cleanup":
+                verify_approval(root, args.account_id, approval)
+            if mode == "bootstrap" and (not args.output or args.output.exists()):
+                raise PlanError("new_nonsecret_bootstrap_receipt_path_required")
+            if mode in ("smoke", "cleanup") and not args.bootstrap_receipt:
+                raise PlanError("explicit_bootstrap_receipt_required")
+            proof = receipt(read_file(args.bootstrap_receipt), args.account_id, root, fresh=mode != "cleanup") if args.bootstrap_receipt else None
+            headroom = read_file(args.resource_evidence) if mode == "smoke" and args.resource_evidence else None
+            if mode == "smoke" and headroom is None:
+                raise PlanError("one_time_actual_headroom_required")
+            class ReadOnlyClient(Client):
+                def api(self, name, method="GET", *values, **options):
+                    if method != "GET": raise PlanError("read_only_preflight")
+                    return super().api(name, method, *values, **options)
+                def fixture(self, *values, **options):
+                    raise PlanError("read_only_preflight")
+            kind = ReadOnlyClient if mode == "preflight" else Client
+            client = kind(args.account_id, prompt_token("read-only preflight" if mode == "preflight" else "deployment"))
+            executor = PracticalExecutor(client, root, approval)
+            if mode == "preflight":
+                result = executor.preflight()
+                print("Read-only preflight finished; owner prerequisites ready." if result["owner_prerequisites_ready"] else "Read-only preflight finished; owner prerequisites still required.")
+            elif mode == "bootstrap":
+                result = executor.bootstrap()
+                save_receipt(args.output, result, args.account_id, root)
+                print("Disabled bootstrap and nonsecret receipt verified. No fixture or provider request.")
+            elif mode == "smoke":
+                executor.smoke(proof, headroom, root/".worker-build")
+                print("Bounded smoke finished; cleanup verified. Platform reconciliation/CPU maximum/full acceptance pending.")
+            else:
+                executor.namespace = proof["namespace_id"]
+                executor.cleanup()
+                print("Emergency disabled-release restoration readbacks verified; namespace preserved.")
+            emit_status(executor)
+            return 0
+        if mode != "full":
+            raise PlanError("invalid_live_mode")
         if not args.approved_plan or not args.resource_evidence:
             raise PlanError("explicit_plan_and_resource_evidence_required")
         if args.approved_plan.stat().st_size > 16384:

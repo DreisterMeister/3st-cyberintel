@@ -14,10 +14,11 @@ let network=0;globalThis.fetch=async()=>{network++;throw Error("External network
 const req=(body={fixture_id:"admission"},options={})=>new Request("https://fixture.invalid"+(options.path??"/_fixtures"),{method:options.method??"POST",headers:{Authorization:"Bearer "+SECRET,"Content-Type":"application/json",...options.headers},...(options.method==='GET'?{}:{body:options.raw??JSON.stringify(body)}),signal:options.signal});
 function storageFixture(filename=":memory:"){
     const db=new DatabaseSync(filename);let broken=false;
-    const storage={sql:{exec(sql,...args){if(broken)throw Error("PRIVATE_STORAGE_CANARY");const rows=db.prepare(sql).all(...args);return{toArray:()=>rows};}},transactionSync(fn){db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}}};
+    const audit={statements:0,returnedRows:0};
+    const storage={sql:{exec(sql,...args){if(broken)throw Error("PRIVATE_STORAGE_CANARY");const rows=db.prepare(sql).all(...args);audit.statements++;audit.returnedRows+=rows.length;return{toArray:()=>rows};}},transactionSync(fn){db.exec("BEGIN IMMEDIATE");try{const out=fn();db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}}};
     const object=new GlobalAdmission({storage},{});let calls=0;
     const env={...flags,ADMISSION:{idFromName(name){assert.equal(name,"global-admission-v1");return name;},get(){return{fetch(r){calls++;return object.fetch(r);}};}}};
-    return{db,storage,object,env,calls:()=>calls,broken:v=>broken=v,close:()=>db.close()};
+    return{db,storage,object,env,audit,calls:()=>calls,broken:v=>broken=v,close:()=>db.close()};
 }
 const internal=id=>new Request("https://fixture.invalid/internal-fixture",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fixture_id:id})});
 
@@ -88,3 +89,17 @@ test("file-backed SQLite restart preserves synthetic marker and meter",async()=>
     }
 });
 test("no scenario uses external transport",()=>assert.equal(network,0));
+test("minimal smoke source bounds use only two fixed singleton tables",async()=>{
+    const f=storageFixture();try{
+        assert.equal((await harness.fetch(req({}, {headers:{Authorization:""}}),f.env)).status,401);
+        assert.equal(f.calls(),0);
+        for(const id of ["http-disabled","http-boundary","normalization"])assert.equal((await harness.fetch(req({fixture_id:id}),f.env)).status,200);
+        assert.equal(f.calls(),3);assert.ok(f.audit.statements<40);assert.ok(f.audit.returnedRows<100);
+        assert.deepEqual(f.db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map(r=>r.name),["admission_state","fixture_meter"]);
+        assert.equal(JSON.parse(f.db.prepare("SELECT value FROM admission_state WHERE id=1").get().value).used,0);
+        assert.equal(f.db.prepare("SELECT calls FROM fixture_meter WHERE id=1").get().calls,3);
+        const pages=f.db.prepare('PRAGMA page_count').get().page_count,size=f.db.prepare('PRAGMA page_size').get().page_size;
+        assert.ok(pages*size<1048576);
+        // Native SQLite/source bound evidence, NOT Cloudflare billed rows/CPU.
+    }finally{f.close();}
+});

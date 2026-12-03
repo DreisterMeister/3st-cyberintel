@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 6.4f — implemented tooling, owner-local runtime pending
+
+Implemented [staged executable handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03): offline plan, GET-only preflight, disabled bootstrap independent of per-fixture receipts, fresh-only four-attempt smoke with conservative reservations/persistent claims, separate read-only schema-discovered measurements and independent cleanup. Local 786 Python (one unchanged expected failure), 955 frontend, 68 Worker, 53 fixture, 31 syntax checks and synthetic report/renderer integration pass. Current-head Python 3.12/CodeQL are PR delivery gates; the new PR is not authorized for merge.
+
+PR #31 exact approved 2febff7 merged as ccb7e97; automatic Pages 47172220270 passed 728 Python 3.12 tests and production-asset checks. Remaining account-wide paid-product/privacy/terms/route evidence and secure owner-local credentials gate bootstrap, without repeating existing Free-plan confirmation. Actual exclusive namespace/resource headroom gates smoke. Delayed/sampled metrics do not prove exact counters, remaining daily quota or maximum CPU; deferred reconciliation and full RT-01–13 remain pending. No agent Cloudflare/live provider/AI operation or production API activation. Preserve all findings, NVD refresh/CPE, unchanged draft PR #19/native OCR, passive OSINT and original AI allowlist/news restrictions; historical pending statements below describe prior phases.
+
 ## Phase 9.2 — compact news implementation, review pending
 
 PR #30 approved exact 1a30add integrated as fdfc8d7; automatic Pages run 47166229359 passed 706 Python 3.12 tests/original expected failure and deployed-asset compatibility. [Current news layout/one-pass normalization](NEWS_SOURCE_EXPANSION.md#phase-92--compact-news-and-one-pass-title-references) is implemented, preserving source/rights/AI/resource boundaries and detailed Source Status. Local 728 Python (one original expected failure), 955 frontend, 68 Worker, 52 fixture and 31 syntax checks passed; exact-head Python 3.12/CodeQL are PR delivery gates. New PR is not approved for merge. Actual browser/mobile/disclosure/focus/screen-reader/layout acceptance remains; preserve pending Cloudflare 6.4f, NVD/CPE, native OCR 7.4d/unchanged draft PR #19, passive OSINT, all findings and historical evidence.

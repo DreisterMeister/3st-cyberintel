@@ -1,5 +1,72 @@
 # Direct REST deployment and isolated runtime fixtures — Phase 6.4d
 
+## Phase 6.4f — executable owner handoff (2026-12-03)
+
+Current implementation separates **offline plan / GET-only preflight / disabled bootstrap / small smoke / full acceptance / future production**. It supersedes per-fixture receipts for bootstrap and the small smoke only; historical `full` retains `EvidenceMonitor`. **No Cloudflare credential/API request/mutation/runtime measurement occurred during implementation. Live commands below are owner-local only.** Pages evidence is in PROJECT_STATUS.md.
+
+Existing Free-plan/base-limit/workers.dev confirmation is accepted without repetition. Remaining prerequisites: designated account, dated account-wide paid-product/privacy/terms/zone-route evidence and exact source hashes. Bootstrap needs valid owner evidence, **no resource receipt**. It inspects identity/migrations/modules/settings/deployment; initial v1 only when genuinely absent, existing namespace preserved; immediately disables workers.dev/previews and verifies exact inert release, disabled flags/providers, no fixture secret/custom domains/tails and observability. Previously approved inert-first-upload exception remains. Ambiguous mutations reconcile and stop, never blindly repeat initial migration. No namespace deletion/reset/recreation.
+
+### Credentials
+
+Bootstrap/smoke/cleanup use a short-lived designated-account **Workers Scripts / Edit** token (API Workers Scripts Write): [upload](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/methods/update/) and [tail listing](https://developers.cloudflare.com/api/python/resources/workers/subresources/scripts/subresources/tail/methods/get/) accept it. No deployment-token expansion. GET-only preflight can use it; a separate read-only preflight token needs **Workers Scripts / Read plus Workers Tail / Read**. [Account subdomain](https://developers.cloudflare.com/api/typescript/resources/workers/subresources/subdomains/methods/get/) and [namespace listing](https://developers.cloudflare.com/api/python/resources/durable_objects/subresources/namespaces/methods/list/) accept Scripts Read; tail listing requires the additional Tail Read. Actual account/schema access remains fail-closed. Unavailable subscription access requires owner evidence, not billing permission expansion; zone routes remain owner-evidenced.
+
+Measurements use a **separate Account / Account Analytics / Read** token per [official authentication](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/). All tokens enter only through hidden Python `getpass`, never chat/argv/environment files/source/logs/reports/artifacts. No Global API Key or ambient credential lookup; no-echo/noninteractive failure stops. Reports reconstruct nonsecret schemas, never raw API errors/execution objects.
+
+### Exact PowerShell commands
+
+Run at repository root with existing Python 3.13.14. Account ID is nonsecret; do not assign tokens to shell variables.
+
+```powershell
+$accountId = Read-Host 'Designated Cloudflare account ID (not a token)'
+$work = 'backend/cloudflare/.worker-build'
+New-Item -ItemType Directory -Force $work | Out-Null
+.\.venv\Scripts\python.exe -m tools.cloudflare_executor --account-id $accountId --mode plan |
+    Set-Content -Encoding utf8 "$work/approved-plan.json"
+# Source-matching inspection is allowed before owner evidence is complete; GET-only.
+.\.venv\Scripts\python.exe -m tools.cloudflare_executor --account-id $accountId --live --mode preflight --approved-plan "$work/approved-plan.json"
+```
+
+Review generated hashes without replacing them. Complete existing `owner_evidence` fields only from actual observations: `observed_at` (UTC Unix seconds, <=24 hours), `paid_products_absent`, `privacy_reviewed`, `terms_reviewed`, `no_custom_routes`. True only where evidenced. Set `expires_at` to future UTC Unix seconds within 24 hours. Existing inert-first-upload approval allows `allow_inert_first_upload=true` for that reviewed initial upload, not production exposure. This completes the already approved handoff; no new general architecture approval is required.
+
+```powershell
+# No fixture, secret, resource receipt or provider request.
+.\.venv\Scripts\python.exe -m tools.cloudflare_executor --account-id $accountId --live --mode bootstrap --approved-plan "$work/approved-plan.json" --output "$work/bootstrap.json"
+# Only after the smoke prerequisites below are established.
+.\.venv\Scripts\python.exe -m tools.cloudflare_executor --account-id $accountId --live --mode smoke --approved-plan "$work/approved-plan.json" --bootstrap-receipt "$work/bootstrap.json" --resource-evidence "$work/smoke-headroom.json"
+# Independent recovery, including after evidence expiry; exact source/account/namespace remain mandatory.
+.\.venv\Scripts\python.exe -m tools.cloudflare_executor --account-id $accountId --live --mode cleanup --approved-plan "$work/approved-plan.json" --bootstrap-receipt "$work/bootstrap.json"
+```
+
+Receipts/output paths must be new; preserve historical evidence. Smoke requires a <=24-hour account/source/namespace/version-bound bootstrap receipt proving a **fresh namespace and no intervening version change**. Existing inert installations can bootstrap without namespace replacement but cannot use this fresh-only smoke. Never delete a namespace to satisfy this gate. Cleanup accepts older receipts.
+
+### Smoke resource contract
+
+Approved ceilings remain **15 external attempts / 100 DO calls / 5,000 SQL rows read / 1,000 written / 1 MiB additional state / 30 minutes**. This smaller batch admits **four external attempts**: one unauthenticated rejection, then authenticated `http-disabled`, `http-boundary`, `normalization` (three DO calls). Fixed scenarios never create probe/scenario tables or enable provider transport. Fresh process-local 256-bit secret, exact fixture version and disabled flags are verified before temporary workers.dev-only exposure. Finally cleanup independently disables exposure, removes FIXTURE_AUTH, restores exact release and verifies readbacks. Cleanup now clears prior success before attempting readback, preventing stale success after a later failure; no remote incident is claimed.
+
+Whole-batch reservations: **4 attempts / 3 DO calls / 1,024 rows read / 256 written / 1 MiB state**. SQL/storage reservations are conservative source-bound assumptions, **not measured Cloudflare billing counters**. Native SQLite regression verifies three scenarios, two one-row tables, unused admission, <40 statements, <100 returned rows and <1 MiB logical allocation, not platform billing/CPU. Exposure requires fresh exclusive namespace, quiet shared-account window and actual owner-obtained headroom >=twice each reservation. If sufficient bounds cannot be established, stop before exposure; disabled bootstrap remains available.
+
+`smoke-headroom.json` has exactly: `schema_version=1`, `account_id`, `namespace_id`, integer UTC Unix `observed_at` <=900 seconds old, `source="owner-obtained-cloudflare-platform-measurements"`, `namespace_exclusive=true`, `quiet_account_window=true`, and `headroom` containing integer `external_attempts`, `do_calls`, `rows_read`, `rows_written`, `storage_bytes`. Minimum headroom respectively **8 / 6 / 2,048 / 512 / 2,097,152**. Populate actual observations only; never predeclare future measurements. One snapshot is checked before setup and again before exposure, not after every request. Unknown CPU stays pending; **10 ms Free / 8 ms acceptance** remain, not waived.
+
+Exclusive ignored `smoke-<account>-<namespace>.json` claims the entire batch before exposure; attempts including failed/ambiguous/rejected I/O persist before requests. Write failure stops; interrupted claims survive. Further batches are refused pending deferred reconciliation; no reset/unlock command. Preserve namespace/admission and existing persistent 200-call/30-minute meter. Smoke does not renew that meter window; full future acceptance must coordinate remaining time or obtain a separately reviewed procedure, never reset/delete state.
+
+### Read-only deferred measurements
+
+```powershell
+$bootstrap = Get-Content "$work/bootstrap.json" -Raw | ConvertFrom-Json
+$journalPath = "$work/smoke-$accountId-$($bootstrap.namespace_id).json"
+$journal = Get-Content $journalPath -Raw | ConvertFrom-Json
+$start = [DateTimeOffset]::FromUnixTimeSeconds(([long]$journal.started_at - 5)).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ')
+$end = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+# Omit --live for an offline plan. Live prompts for the separate analytics token.
+.\.venv\Scripts\python.exe -m tools.cloudflare_measurements --account-id $accountId --namespace-id $bootstrap.namespace_id --start $start --end $end --live --journal $journalPath --output "$work/measurements-1.json"
+```
+
+Existing Requests collector: fixed GraphQL endpoint, <=24 queries/5 minutes, <=24-hour UTC window, bounded actual-schema discovery and account/script-or-namespace/time filters. Documented datasets considered: Workers requests/errors/subrequests/P99; DO invocations, periodic SQL counters, storage maximum. Query only if actual introspection establishes required filters/fields; no guessed unscoped DO query. Unknown schema/permissions/Free entitlement, delayed/empty/truncated results remain pending, not zero. Local journal attempts stay separate from platform estimates; join requires verified cleanup and covering window.
+
+[Workers query](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/), [Workers metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/), [DO datasets](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/), [sampling](https://developers.cloudflare.com/analytics/graphql-api/sampling/) and [limits](https://developers.cloudflare.com/analytics/graphql-api/limits/) document sampled/delayed/entitlement-dependent observations. P99 is never maximum CPU; units stay unverified unless schema description establishes microseconds. Native counters differ from [platform storage accounting](https://developers.cloudflare.com/durable-objects/best-practices/access-durable-objects-storage/). Windowed observations do not establish exact remaining daily Free quota. Wait for aggregation and use a new output filename for subsequent collection, retaining history. Report joining neither unlocks the journal nor claims reconciliation/full acceptance. Actual maximum CPU, precise account/DO/row/storage evidence, distributed/restart/durability/privacy behavior and RT-01–13 remain required.
+
+If cleanup cannot be verified: stop; owner disables workers.dev/previews, checks/removes unintended routes, removes FIXTURE_AUTH, restores exact disabled release and obtains independent readbacks. Revoke short-lived token after recovery. Never reset/delete namespace/admission/meter or blindly retry initial upload. No public API/frontend/provider activation is authorized.
+
 ## Phase 6.4e — implemented executor and credential handoff
 
 The owner authorized the consolidated isolated REST/temporary-secret/Workers.dev/synthetic-test/cleanup procedure, including an unavoidable inert-first-upload window, conditional on reviewed code, account prerequisites and securely supplied credentials. **No Cloudflare credential was supplied and no Cloudflare API request or mutation was executed in this phase. Actual resources, fixtures, CPU/quota consumption and final disabled-state readbacks remain unverified.** No native tool/dependency is installed or executed; workerd is excluded from this task. PR #27 integration/Pages evidence and local/CI results are in PROJECT_STATUS.md. Historical preparation-only statements below describe the prior phase.
