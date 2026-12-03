@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "status": "blocked-native-and-licensing-gates-no-adoption",
+  "packages": [
+    {
+      "name": "tesseract.js",
+      "version": "7.0.0",
+      "url": "https://registry.npmjs.org/tesseract.js/-/tesseract.js-7.0.0.tgz",
+      "integrity": "sha512-exPBkd+z+wM1BuMkx/Bjv43OeLBxhL5kKWsz/9JY+DXcXdiBjiAch0V49QR3oAJqCaL5qURE0vx9Eo+G5YE7mA==",
+      "source_commit": "42eae669e4b3a66429d8516f078912cc747a89df",
+      "archive_bytes": 616435,
+      "expanded_tar_bytes": 1473536,
+      "entries": 79
+    },
+    {
+      "name": "tesseract.js-core",
+      "version": "7.0.0",
+      "url": "https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-7.0.0.tgz",
+      "integrity": "sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==",
+      "source_commit": "acffef2b66eb44a31df297e11d905f4b39001068",
+      "archive_bytes": 16935308,
+      "expanded_tar_bytes": 45280768,
+      "entries": 22
+    },
+    {
+      "name": "@tesseract.js-data/eng",
+      "version": "1.0.0",
+      "url": "https://registry.npmjs.org/@tesseract.js-data/eng/-/eng-1.0.0.tgz",
+      "integrity": "sha512-mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==",
+      "source_commit": null,
+      "archive_bytes": 13839644,
+      "expanded_tar_bytes": 13882368,
+      "entries": 5
+    }
+  ],
+  "files": [
+    {
+      "path": "runtime/dist/tesseract.min.js",
+      "bytes": 62961,
+      "sha256": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+      "kind": "payload"
+    },
+    {
+      "path": "runtime/dist/worker.min.js",
+      "bytes": 111307,
+      "sha256": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+      "kind": "payload"
+    },
+    {
+      "path": "runtime/package.json",
+      "bytes": 2914,
+      "sha256": "fa342f37afd665595eca66ee867197c47c9ac35a7967123d1132c39a40b3dfbd",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "runtime/LICENSE.md",
+      "bytes": 11357,
+      "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "runtime/dist/tesseract.min.js.LICENSE.txt",
+      "bytes": 149,
+      "sha256": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "runtime/dist/worker.min.js.LICENSE.txt",
+      "bytes": 466,
+      "sha256": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "core/LICENSE",
+      "bytes": 11358,
+      "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "core/tesseract-core-lstm.wasm.js",
+      "bytes": 3896484,
+      "sha256": "eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680",
+      "kind": "payload"
+    },
+    {
+      "path": "core/tesseract-core-relaxedsimd-lstm.wasm.js",
+      "bytes": 3905767,
+      "sha256": "861a536cf9ef8e63cb644d57bab39c388f37f7d6b6f60024b741c5f6b39a59b3",
+      "kind": "payload"
+    },
+    {
+      "path": "core/tesseract-core-relaxedsimd.wasm.js",
+      "bytes": 4697227,
+      "sha256": "843074aa5bad1cc6421b74a86201768ced9f244795e4d81435435a61a40ce535",
+      "kind": "payload"
+    },
+    {
+      "path": "core/tesseract-core-simd-lstm.wasm.js",
+      "bytes": 3899472,
+      "sha256": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38",
+      "kind": "payload"
+    },
+    {
+      "path": "core/tesseract-core-simd.wasm.js",
+      "bytes": 4690932,
+      "sha256": "6b61ef4e911b5cf57e656bbfe983d6e2b3711a02dd164154ddda064566e8e09d",
+      "kind": "payload"
+    },
+    {
+      "path": "core/tesseract-core.wasm.js",
+      "bytes": 4687944,
+      "sha256": "0bc6ce3e5fbbd0cd89706cf2fd70960e3372f4f01ee24265b26990808aaeb286",
+      "kind": "payload"
+    },
+    {
+      "path": "core/package.json",
+      "bytes": 1784,
+      "sha256": "554b867684677c81aa3ffab61f31e83618445fa09adee99e8fff3515cee6ca54",
+      "kind": "package-metadata-or-notice"
+    },
+    {
+      "path": "english/4.0.0_best_int/eng.traineddata.gz",
+      "bytes": 2952873,
+      "sha256": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91",
+      "kind": "payload"
+    },
+    {
+      "path": "english/package.json",
+      "bytes": 530,
+      "sha256": "b603509212196b5d09e10519bf252c1e344b79704d065e0d62886846f8554c80",
+      "kind": "package-metadata-or-notice"
+    }
+  ],
+  "model": {
+    "expanded_bytes": 5199098,
+    "sha256": "5dc5d8d640a212c9d6184921ba103b186f50e0fed9ee716c53e6b312b400d747"
+  },
+  "payload_bytes": 28904967,
+  "selected_bytes": 28933525,
+  "static_wasm": [
+    {
+      "path": "core/tesseract-core-lstm.wasm.js",
+      "bytes": 2855361,
+      "sha256": "66b17df6e20c5329a17ffa9c202a47eaa3e32500b253d4c7f38e7f2bc01457c3",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    },
+    {
+      "path": "core/tesseract-core-relaxedsimd-lstm.wasm.js",
+      "bytes": 2862266,
+      "sha256": "7985c92d4c64e7267d24cadffe1b2a1da6bf8aa55fdcaf953fe94fe122a24545",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    },
+    {
+      "path": "core/tesseract-core-relaxedsimd.wasm.js",
+      "bytes": 3456075,
+      "sha256": "45f8c9b516df326b6ae6b493ed3a6289df5cbd10490e7b6ff8bf5b12ea42d1da",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    },
+    {
+      "path": "core/tesseract-core-simd-lstm.wasm.js",
+      "bytes": 2857601,
+      "sha256": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    },
+    {
+      "path": "core/tesseract-core-simd.wasm.js",
+      "bytes": 3451410,
+      "sha256": "7d237a13edfeb0fa2f104744fccde0a00e0c076c3e23b7a8fc7af75ec9af2c3e",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    },
+    {
+      "path": "core/tesseract-core.wasm.js",
+      "bytes": 3449168,
+      "sha256": "c7f5ace62ac0ad065e71e9c6725f1d7cdf82e7eda8fba532cbb9563964da7098",
+      "observed_strings": [
+        "invalid WebP file",
+        "WebP decode failed",
+        "pixReadStreamWebP"
+      ],
+      "interpretation": "Static strings are not proof of patch state or exploit reachability"
+    }
+  ],
+  "deployed_vendor_bytes": 0,
+  "gates": {
+    "native": "blocked: no binary-bound component/patch/reachability attestation",
+    "licensing": "blocked: model provenance and complete native notices unresolved",
+    "engine_execution": "not performed",
+    "browser_worker_network": "pending; no implementation"
+  }
+}

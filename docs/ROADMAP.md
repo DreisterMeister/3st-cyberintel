@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase 7.4/7.5 current gate — blocked after approved inspection
+
+Exact Tesseract.js/core 7.0.0 and English 1.0.0 acquisition was approved and statically verified on 2026-12-03. Mandatory native patch/build/reachability and complete model/native licensing evidence could not be established, so adoption stopped as required. No OCR feature is implemented; [review and alternative](OCR_ADOPTION_REVIEW.md) plus [manifest](OCR_SUPPLY_CHAIN_MANIFEST.json) are the deliverable. Obtain a concrete binary-bound upstream attestation or separately approve a reviewed reproducible rebuild and resolved notices/model provenance before adopting any engine. Then complete the existing worker/network/browser/accuracy acceptance and scoped Phase 7.5 verification. Keep this inspection PR draft/blocked, with no merge/deployment. Phase 6.8b remains deferred until scanner completion; do not start AI changes. Earlier approval-request wording is historical and superseded by this gate outcome.
+
 Owner-provided plan, recorded 2026-12-02. Phases are not completion claims unless explicitly identified below.
 
 ## Baseline
@@ -26,9 +30,9 @@ The owner confirms completion of 5.5a, 5.5b.1, 5.5b.2 and 5.5b.3.1. Repository c
 | 6.8b | Future evidence-based expanded analysis; retain flexible 700–1,200-word objective, reviewed evidence/output contract and source-isolation gates. Current two 150-word fields and nominal 630-second retry versus ten-minute job concern remain unchanged. |
 | 7.1 | Integrated with PR #17 / a17242b; bounded direct GitHub historical CVE/package/version lookup and optional FIRST scores. Static index/backend/product/CPE/KEV/OSV/vendor extensions remain gated. |
 | 7.2 | Owner-approved PR #17 integrated; automatic run 46911892682 passed 486 Python 3.12 tests and deployed scanner assets/CSP. No actual browser or live interactive lookup acceptance claimed. |
-| 7.3 | Current feature branch implements local normal text/XML paste, .txt/.nmap/.xml files/drop, bounded safe parser, editable original/corrected candidates, shared manual/import model and at most two confirmed deduplicated package targets. General product/CPE adapter remains gated by documented NVD policy/quota/identity blockers. New PR requires CI/owner review, not authorized for merge. |
-| 7.4 | Screenshot and Photo Upload/OCR, including drag and drop; local image processing by default and user verification before matching. |
-| 7.5 | Scanner Security and Regression Tests. |
+| 7.3 | Integrated via owner-approved PR #18 / 1be2f31. Automatic run 47068223085 passed 486 Python 3.12 tests and deployed local Nmap import/review assets; 400 offline cases ran against code-equal deployed assets. Real browser/file-drop/accessibility acceptance remains pending. |
+| 7.4 | Exact approved packages acquired and verified in quarantine; adoption stopped at mandatory native-code/licensing gates. No OCR UI/engine/CSP change. See OCR_ADOPTION_REVIEW.md for evidence and separately approved alternatives. |
+| 7.5 | Existing manual/Nmap baseline preserved; 13 inspection-tool tests added (499 Python total / 400 JS cases). OCR image/worker/network/engine/browser acceptance remains unimplemented and blocked; no scanner-completion claim. |
 | 8.0 | Local Security Utilities, with the dedicated phases and privacy constraints below. |
 | 8.1 | Hash Analyzer: candidate algorithm identification, raw/structured-format distinction and security explanations. |
 | 8.2 | Checksum Calculator: local text/file hashing, checksum verification and hash comparison. |
@@ -125,6 +129,8 @@ Evaluate Executive Summary, Major Cybersecurity Developments, Vulnerability Anal
 Evaluate whether the current **8,192-token output ceiling** suffices, without assuming free-router context capacity, availability or quality. **Address the nominal 630-second AI retry envelope versus the ten-minute daily job before increasing generation workloads.** Maintain zero-cost usage with no paid fallback. Current two 150-word narrative fields and all current runtime/output limits remain unchanged until a separately reviewed/approved implementation. New capacity, licensing, runtime, schema/backward-compatibility and semantic-risk decisions belong to that future task.
 
 ## Unified Vulnerability Scanner — Phases 7.1–7.5
+
+**Historical pre-approval integration update (superseded by the current gate above):** PR #18 is merged and its actual production run is verified. Phase 7.4's [concrete OCR proposal](LOCAL_OCR_ARCHITECTURE.md) is documentation only until explicit owner dependency approval. Preserve screenshot/photo select/drop, local preview, explicit recognition, progress/cancel/clear, text correction and shared review requirements; no fake OCR or functioning upload control is added. Native-code/notices, exact assets/integrity, controlled worker/CSP/network and resource/lifecycle acceptance gates remain mandatory. Phase **6.8b is the next planned implementation after scanner completion**, with separate output-contract approval; do not start it while OCR/scanner acceptance is incomplete. Existing phase numbers and all other requirements remain intact.
 
 **Phase 7.3 update:** PR #17 is integrated and production-verified as documented in PROJECT_STATUS.md. New local import/review code remains on `codex/phase-7.3-nmap-import`. It preserves version uncertainty, original observations/local associations and explicit selection/confirmation before bounded existing-provider lookups. Nmap is never executed or uploaded. Restricted XML has no entity/DTD/XSL/resource execution; unsupported formats/caps are explicit. General product/CPE lookup is evaluated honestly, with fixed research links only and Phase 6.4 follow-up priorities. All 486 Python / 306 JavaScript baseline cases retain coverage; 94 new import cases bring JavaScript to 400. Phase **7.4 remains local screenshot/photo OCR**, requiring separate approved dependency/licence/worker/image-resource review and reuse of this candidate model; no upload/OCR feature is implemented here. Phase 7.5 retains expanded security/real browser acceptance. Phase 6.8b requirements remain future documentation-only; no AI changes during 7.3.
 
