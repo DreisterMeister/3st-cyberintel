@@ -18,6 +18,7 @@ vm.runInContext(fs.readFileSync("assets/js/briefing.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/scanner.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/software_candidates.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/nmap_import.js", "utf8"), context);
+vm.runInContext(fs.readFileSync("assets/js/structured_import.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/nmap_ui.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/scanner_ui.js", "utf8"), context);
 vm.runInContext(fs.readFileSync("assets/js/app.js", "utf8"), context);

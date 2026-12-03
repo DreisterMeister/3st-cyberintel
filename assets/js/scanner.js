@@ -29,7 +29,7 @@ const SCANNER = (() => {
         if (!PACKAGES[raw.ecosystem].test(name) || !/^[A-Za-z0-9][A-Za-z0-9._+~:!/-]*$/.test(version)) throw new LookupError("invalid_input");
         const vendor = inputText(raw.vendor ?? "", 100, true);
         const source = raw.source ?? "manual";
-        if (!["manual", "nmap", "ocr", "user-corrected"].includes(source) || typeof raw.confirmed !== "boolean" || raw.cpe != null) throw new LookupError("invalid_input");
+        if (!["manual", "nmap", "ocr", "user-corrected", "pasted-text", "dependency", "sbom"].includes(source) || typeof raw.confirmed !== "boolean" || raw.cpe != null) throw new LookupError("invalid_input");
         const original = raw.original_text ?? [vendor, name, version].filter(Boolean).join(" ");
         if (!text(original, 1024)) throw new LookupError("invalid_input");
         if (raw.candidate_id != null && (typeof raw.candidate_id !== "string" || !/^candidate-[1-9][0-9]{0,8}$/.test(raw.candidate_id))) throw new LookupError("invalid_input");

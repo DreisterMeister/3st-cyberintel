@@ -1,5 +1,21 @@
 # Roadmap
 
+## Revised owner-approved scanner sequence — 2026-12-03
+
+Preserve every earlier requirement; the following subdivisions refine Phase 7.4 without cancelling screenshot/photo OCR. Prefer dependency-free imports and historical product coverage before introducing a native OCR runtime. Details and acceptance limits: [structured import architecture](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md).
+
+| Phase | Revised scope and state |
+| --- | --- |
+| 7.4a | Paste Software Text: local editable software/version and supported Nmap-shaped text, explicit Parse/clear/review/consent; source is pasted text, never verified OCR. Implemented on the new feature branch. |
+| 7.4b | Dependency File Import: supported npm package-lock v1/2/3/package.json, requirements/pip freeze and direct pom.xml subsets; exact/range/resolved/declaration evidence stays distinct. Implemented on the new feature branch. |
+| 7.4c | CycloneDX 1.5/1.6 JSON and SPDX-2.3 JSON partial inventory extraction with validated explicit PURL/CPE assertions, bounded complexity and shared review. Implemented on the new feature branch; full-schema and bulk assessment excluded. |
+| 7.4d | Native Screenshot and Photo OCR remains approved future product work. Preserve blocked draft PR #19 / 0915d12 untouched. Conceptual minimal reproducible WASM/raw-pixel build investigation only; no compiler/download/codec-risk acceptance. |
+| 7.1b | High-priority General Historical Product and CPE Lookup decision: common infrastructure/explicit Nmap CPEs, NVD historical queries, OSV package queries, dated KEV/EPSS and backend quota/privacy controls. Separate provider approval; no infrastructure provisioned. |
+| 7.5 | Integrated Scanner Security Verification spans manual/Nmap/new imports and future OCR. Offline regression is distinct from pending real browser/file/privacy/accessibility acceptance. No universal or complete scanner-security claim. |
+| 6.8b | Expanded AI analysis remains a subsequent objective after current scanner work and separate contract approval. No AI behavior change here. |
+
+Actual new branch codex/phase-7.4a-c-structured-software-import starts from main 1be2f31, excluding PR #19's 13 tests and all OCR assets. Current provider limits remain two unique targets/four requests; scalable bulk SBOM assessment requires future backend design. Older implementation statuses below are historical snapshots, not cancellation of these revised priorities.
+
 Owner-provided plan, recorded 2026-12-02. Phases are not completion claims unless explicitly identified below.
 
 ## Baseline

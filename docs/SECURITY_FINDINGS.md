@@ -1,5 +1,13 @@
 # Security findings and review register
 
+## Structured import security assessment — 2026-12-03
+
+New local text/dependency/SBOM parsers use fixed supported subsets, strict duplicate-key JSON preflight, prototype-sensitive-key rejection, bounded iterative traversal, safe non-resolving XML, UTF-8/file/field/depth/node/record/candidate limits and cooperative time checks. No evaluation, package manager, remote schema/reference/include, storage, new origin or AI path. The shared editor keeps immutable originals/provenance, revokes confirmation on changes, cancels pending requests and suppresses late results. Changing EPSS provider selection also revokes approval; revoking provider consent cancels pending work. Selection/file drop/parse never initiates a provider lookup. Only confirmed minimal package/version fields and optional returned CVEs leave the browser, under unchanged quotas. See [exact controls and limits](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md).
+
+SBOM PURLs/CPEs and dependency versions are unverified source assertions. Conflicting supported identities reject; qualified/unsupported identities remain unmapped; ranges are never treated as installed exact versions. External assessments/scores are ignored. Import completeness is explicitly partial; over 100 distinct candidates rejects rather than silently truncating. Browser/client bounds are not hard CPU/memory isolation or global quota enforcement. Unknown provider coverage, distribution backports and unsupported range semantics remain unknown, not safe/negative verdicts. No full schema, universal applicability, actual browser or complete secret-scan claim.
+
+Blocked OCR PR #19 remains untouched and draft at 0915d12; no payload/inspection-tool/test adoption or native/licence risk acceptance here. Future minimal reproducible/raw-pixel OCR remains gated. AI-001/002/003, EX-001, SEC-003/004/005/006/007 and historical audit evidence remain open/preserved. No production collector/workflow dispatch, exploit, scan, secret access or live AI request.
+
 Recorded 2026-12-02 from repository inspection and owner-provided findings. This is not a complete security audit, production configuration assessment or proof of exploitability. Onboarding execution and verification history are recorded in PROJECT_STATUS.md.
 
 ## Phase 7.3 current assessment and PR #17 integration

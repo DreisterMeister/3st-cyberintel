@@ -1,5 +1,13 @@
 # Project status
 
+## Phase 7.4a–c — local structured imports on a new feature branch
+
+Owner revised scope on 2026-12-03. Synchronized main by fast-forward-only checks, actual baseline 1be2f317ec04c43f3a04b19d7dc9ef49493dd921; created codex/phase-7.4a-c-structured-software-import directly from main. Actual local baseline Python 3.13.14: pip check passed, 486 tests in 4.179s, 485 regular passes plus unchanged expected failure; 400 JavaScript cases passed. Read-only GitHub verification confirmed PR #19 still open/draft at 0915d12c42e13aedb40d733f5f1b3e8a092f8bbb. No modification, closure, merge, branch rewrite or payload publication; its 13 tests are absent from this branch.
+
+Implemented Paste Software Text, Dependency Import and SBOM Import alongside unchanged Manual Input/Nmap methods. Supported exact npm lock v1/2/3/declarations, Python pin/extras/marker subset, direct Maven declarations and partial CycloneDX 1.5/1.6 / SPDX-2.3 JSON inventories. [Architecture](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md) specifies exact format/resource/identity limits, immutable source evidence, explicit review and future product/CPE/OCR decisions. Local parsers and the existing editable candidate/SCANNER boundary share consent, cancellation, stale protection and two-target/four-request limits. Ranges, missing mappings and unsupported ecosystems stay unknown until user correction; source declarations/SBOMs do not prove installation or exploitability.
+
+No dependency/toolchain, OCR, new provider, collector, workflow, CSP, paid service, infrastructure or AI behavior change. No production verification or deployment of this feature. General historical products/CPEs and scalable bulk assessment remain future backend/provider-policy work. Native OCR remains approved future 7.4d with mandatory native/licensing gates; Phase 6.8b follows scanner work. Local final regression is recorded below; exact-head CI evidence is maintained in the submitted PR. Real browser/file-drop/CORS/keyboard/mobile/screen-reader acceptance remains pending.
+
 Inspection date: 2026-12-02. Repository: `DreisterMeister/3st-cyberintel`. Production URL: https://intel.3st.ch. Production branch: `main`. DEV-01 branch: `codex/dev-01-repository-onboarding`.
 
 ## Current state
@@ -326,3 +334,9 @@ Create a PR in GitHub with base `main` and compare `codex/dev-01-repository-onbo
 Wait for `Pull Request CI` / `Python 3.12 deterministic tests` on the latest PR revision, inspect its logs and record the real Python 3.12 result. Resolve any failures without weakening tests or integrity controls. Obtain explicit owner merge approval. The owner then merges and verifies the resulting production workflow/deployment. A feature-branch push alone does not authorise merge or production workflow dispatch.
 
 The branch is ready for owner review and commit/push approval. It is not yet verified by the newly added GitHub CI and is not declared ready to merge.
+
+## Final local verification — 2026-12-03
+
+Python **3.13.14**, pip check passed; **486 tests in 2.375s**, 485 regular passes and the original unchanged `test_unsafe_qualitative_recommendation` expected failure, no errors/unexpected failures. No Python code/tests/dependencies changed, no new Python tests; PR #19's 13 tests remain excluded. All **17 JavaScript files** passed syntax; **570 offline cases passed: 400 original + 170 new structured-import cases** in eight fixture files. Existing fixture loaders/static checks include the new script; existing assertions were not removed or weakened. New cases cover supported formats, ranges/extras/markers, unresolved Maven data, unsafe XML, explicit PURL/CPE identity, conflicting/duplicate structured fields, prototype keys, resource limits, local deduplication/provenance, editing/consent revocation, no automatic/raw-data transmission, file selection/drop, late parse/lookup suppression, safe DOM and unchanged AI isolation/provider limits.
+
+These are synthetic/offline DOM and mocked transport results, not actual browser/real file-drop/CORS/mobile/screen-reader or production acceptance. Current-head Python 3.12 CI/CodeQL evidence is recorded in the submitted feature PR after inspection; this local snapshot does not assert those checks passed. Browser checklist and general-product/native-OCR/provider-policy acceptance remain as documented. No merge, deployment, live AI, package-manager execution or active scan.
