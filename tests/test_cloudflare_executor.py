@@ -16,6 +16,7 @@ from tools.cloudflare_deployment import FLAGS, WORKER, PlanError, canonical, mod
 from tools.cloudflare_executor import (
     API, CAPS, IDS, AmbiguousMutation, Client, EvidenceMonitor, Executor,
     approval_template, envelope, main, prompt_token, strict, verify_approval, verify_content,
+    emit_status,
 )
 
 ROOT = Path(__file__).resolve().parents[1] / "backend/cloudflare"
@@ -342,6 +343,21 @@ class TestExecutor(unittest.TestCase):
         with patch("builtins.print"), patch("getpass.getpass") as prompt, patch("requests.Session") as session:
             self.assertEqual(main(["--account-id", ACCOUNT]), 0)
             prompt.assert_not_called(); session.assert_not_called()
+
+    def test_terminal_status_never_serializes_unexpected_secret_fields(self):
+        self.executor.events = [{"workers_dev": True, "fixture_secret_present": True,
+                                 "unexpected": TOKEN, "secret": TOKEN},
+                                {"workers_dev": False,"fixture_secret_present":False,"error":TOKEN}]
+        with patch('sys.stdout',new_callable=io.StringIO) as out:
+            emit_status(self.executor)
+        self.assertNotIn(TOKEN,out.getvalue())
+        self.assertIn('Workers.dev and previews disabled',out.getvalue())
+        self.assertIn('binding absent',out.getvalue())
+
+    def test_terminal_status_absent_executor_is_fixed_text(self):
+        with patch('sys.stdout',new_callable=io.StringIO) as out:
+            emit_status(None)
+        self.assertEqual(out.getvalue(),'No mutation attempted; secure handoff/preflight incomplete.\n')
 
     def test_live_requires_explicit_plan_and_observations(self):
         with patch("sys.stderr", new_callable=io.StringIO), patch("getpass.getpass") as prompt:

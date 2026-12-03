@@ -500,6 +500,31 @@ def prompt_token():
             raise PlanError("secure_credential_handoff_unavailable") from None
 
 
+def emit_status(executor):
+    """Only fixed status text reaches the terminal, never result/API objects.
+
+    Even a future unexpected result field must not turn a credential-tainted
+    execution object into clear-text logs. Detailed validated results remain in
+    the programmatic run() return value; they are not implicitly serialized.
+    """
+    if executor is None:
+        print("No mutation attempted; secure handoff/preflight incomplete.")
+        return
+    print("Mutation attempted." if executor.mutated else "No mutation attempted.")
+    print("Final disabled-state readbacks verified." if executor.cleanup_verified else "Final disabled-state readbacks NOT verified.")
+    for event in executor.events:
+        if not isinstance(event, dict):
+            continue
+        if event.get("workers_dev") is True:
+            print("Readback: Workers.dev enabled; previews disabled.")
+        elif event.get("workers_dev") is False:
+            print("Readback: Workers.dev and previews disabled.")
+        if event.get("fixture_secret_present") is True:
+            print("Readback: temporary fixture binding present.")
+        elif event.get("fixture_secret_present") is False:
+            print("Readback: temporary fixture binding absent.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--account-id", required=True)
@@ -523,16 +548,14 @@ def main(argv=None):
         monitor.observe(0)
         client = Client(args.account_id, prompt_token())
         executor = Executor(client, root, approval, monitor)
-        result = executor.run()
-        print(json.dumps(result, indent=2))
+        executor.run()
+        emit_status(executor)
+        print("Bounded sequence finished. Full RT-01 through RT-13 acceptance still requires its scoped evidence.")
         return 0
-    except Exception as error:
-        # Deliberately no exception/HTTP text, request, token or raw API output.
-        code = str(error) if isinstance(error, PlanError) and re.fullmatch(r"[A-Za-z0-9_]{1,160}", str(error)) else "safe_execution_error"
-        print(json.dumps({"status": "stopped", "error": code,
-                          "mutation_attempted": executor.mutated if executor else False,
-                          "cleanup_verified": executor.cleanup_verified if executor else False,
-                          "last_verified_events": executor.events if executor else []}), file=sys.stderr)
+    except Exception:
+        # Do not serialize exception text or a credential-tainted execution/result
+        # graph, even when currently inspected fields appear innocuous.
+        emit_status(executor)
         print("Execution stopped. No success claimed; inspect preflight prerequisites. If mutation began and cleanup could not be verified, disable Workers.dev/previews, check routes and remove FIXTURE_AUTH in the dashboard.", file=sys.stderr)
         return 1
     finally:
