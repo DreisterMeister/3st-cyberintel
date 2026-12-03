@@ -121,13 +121,15 @@ def control_path(source_id):
 
 
 def validate_control(value, source_id):
-    required = {"schema_version", "source_id", "endpoint", "last_attempt", "next_check", "etag", "last_modified", "blocked", "last_result"}
+    required = {"schema_version", "source_id", "endpoint", "last_attempt", "next_check", "etag", "last_modified", "blocked", "last_result", "poll_seconds"}
     if not isinstance(value, dict) or set(value) != required or type(value["schema_version"]) is not int or value["schema_version"] != 1 or value["source_id"] != source_id or value["endpoint"] != SOURCES[source_id]["url"] or type(value["blocked"]) is not bool:
         raise ValueError("Invalid feed control identity")
     if value["last_result"] not in ("pending", "success", "not_modified", "failed"):
         raise ValueError("Invalid feed attempt outcome")
+    if type(value["poll_seconds"]) is not int or not SOURCES[source_id]["refresh_seconds"] <= value["poll_seconds"] <= 604800:
+        raise ValueError("Invalid persisted feed interval")
     last, next_check = timestamp(value["last_attempt"]), timestamp(value["next_check"])
-    if (utc_now()-last).total_seconds() < 0 or not 0 <= (next_check-last).total_seconds() <= 604800:
+    if (utc_now()-last).total_seconds() < 0 or not value["poll_seconds"] <= (next_check-last).total_seconds() <= 604800:
         raise ValueError("Invalid feed scheduling time")
     validator(value["etag"], "etag")
     validator(value["last_modified"], "last_modified")

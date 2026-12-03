@@ -30,7 +30,8 @@ class TestExpandedSources(unittest.TestCase):
         data = source_articles(sources.SOURCES[source_id]["name"])
         news_cache.save(source_id, data, (NOW-timedelta(seconds=age)).isoformat())
         state = news.next_control(source_id, None, validators={"etag": etag})
-        state.update(last_attempt=(NOW-timedelta(seconds=age)).isoformat(), next_check=(NOW-timedelta(seconds=1)).isoformat())
+        state.update(last_attempt=(NOW-timedelta(seconds=age)).isoformat(),
+                     next_check=(NOW+timedelta(seconds=max(sources.SOURCES[source_id]['refresh_seconds']-age,-1))).isoformat())
         news_cache.save_control(source_id, state)
         return data, state
 
@@ -166,6 +167,23 @@ class TestExpandedSources(unittest.TestCase):
     def test_short_ttl_does_not_reduce_interval(self):
         self.collect(lambda name,url: news.FeedResult(source_articles(name), ttl='1'))
         self.assertEqual((sources.timestamp(news_cache.load_control(ID)['next_check'])-NOW).total_seconds(), 1800)
+
+    def test_ttl_floor_survives_304_and_failed_refresh(self):
+        self.collect(lambda name,url:news.FeedResult(source_articles(name),ttl='120',headers={'ETag':'"old"'}))
+        later=NOW+timedelta(seconds=7201)
+        with patch.object(news_cache,'utc_now',return_value=later):
+            self.collect(lambda name,url,**kw:news.FeedResult(not_modified=True))
+        # Read under the same controlled wall clock: future-dated controls fail closed.
+        with patch.object(news_cache,'utc_now',return_value=later):
+            control=news_cache.load_control(ID)
+        self.assertEqual(control['poll_seconds'],7200)
+        self.assertEqual((sources.timestamp(control['next_check'])-later).total_seconds(),7200)
+        later+=timedelta(seconds=7201)
+        with patch.object(news_cache,'utc_now',return_value=later):
+            self.collect(lambda *a,**kw:(_ for _ in ()).throw(news.FeedFailure('1')))
+            control=news_cache.load_control(ID)
+        self.assertEqual(control['poll_seconds'],7200)
+        self.assertEqual((sources.timestamp(control['next_check'])-later).total_seconds(),7200)
 
     def test_invalid_or_unbounded_ttl_blocks_further_polling(self):
         for ttl in ('-1', '9'*5000, '10081'):

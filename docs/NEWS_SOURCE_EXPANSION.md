@@ -108,7 +108,7 @@ Activation requires a separately reviewed fixed configuration/rights update.
   publication/success times; healthy source data survives another outage.
 - New 4 KiB **news-http-v1-ID.json** control sidecar within the existing ignored
   `.collector-cache`: fixed ID/endpoint, last actual request/result, next check,
-  validated printable bounded ETag/Last-Modified and blocked flag. Existing
+  validated printable bounded ETag/Last-Modified, learned polling floor and blocked flag. Existing
   serialized production workflows already restore/save that directory. No
   cache, raw feed, validator or endpoint control is published to Pages.
   Before network I/O, persist a blocked pending marker; if that fails, no fetch.
@@ -119,7 +119,9 @@ Activation requires a separately reviewed fixed configuration/rights update.
   Solicited 304 reads no body, revalidates that LKG and advances successful-check
   age while preserving article publication time; absent/expired LKG cannot be
   revived. A 200 without valid response validators clears old validators. Not-due
-  reuse leaves the original last-success time. Refresh floors can only lengthen
+  reuse leaves the original last-success time. Learned RSS TTL floors survive
+  304 responses and failed refreshes, separately from a one-off provider backoff.
+  Refresh floors can only lengthen
   through RSS TTL or provider backoff. HTTP 429/503 Retry-After seconds/date is
   persisted in full up to seven days; absent value waits at least one hour;
   invalid/longer values block polling until manual review, never clipped shorter.
@@ -175,8 +177,8 @@ internal/backend/cache/environment paths; 13 static files matched the merge and
 14 HTTP files including briefing matched the artifact. Scoped path/equality
 inspection is not exhaustive secret attestation or actual browser acceptance.
 
-Implementation local results: Python 3.13.14 pip check; **704 tests in 26.482 s**,
-703 regular passes/one unchanged expected failure, **40 new Python cases**.
+Implementation local results: Python 3.13.14 pip check; **705 tests in 14.984 s**,
+704 regular passes/one unchanged expected failure, **41 new Python cases**.
 All **857 frontend cases** passed (**34 new**, news suite 72), **68 Worker** and
 **52 fixture** cases passed; **31 JS/MJS syntax checks** passed. Python wrappers
 execute the same Worker/fixture cases, not additional distinct JS cases. Latest

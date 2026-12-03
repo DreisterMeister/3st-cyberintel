@@ -156,12 +156,13 @@ class NewsResult(list):
         self.source_details = details
 
 
-def next_control(source_id, previous, *, delay=None, blocked=False, validators=None, outcome="failed"):
+def next_control(source_id, previous, *, delay=None, blocked=False, validators=None, outcome="failed", poll_seconds=None):
     now = news_cache.utc_now()
+    floor = poll_seconds if poll_seconds is not None else (previous or {}).get("poll_seconds", SOURCES[source_id]["refresh_seconds"])
     value = {"schema_version": 1, "source_id": source_id, "endpoint": SOURCES[source_id]["url"],
-             "last_attempt": now.isoformat(), "next_check": (now+timedelta(seconds=delay or SOURCES[source_id]["refresh_seconds"])).isoformat(),
+             "last_attempt": now.isoformat(), "next_check": (now+timedelta(seconds=max(delay or floor, floor))).isoformat(),
              "etag": (previous or {}).get("etag"), "last_modified": (previous or {}).get("last_modified"), "blocked": blocked,
-             "last_result": outcome}
+             "last_result": outcome, "poll_seconds": floor}
     if validators:
         value.update(validators)
     return value
@@ -243,7 +244,7 @@ def _collect_sources(articles, feeds, phase):
                     details.update(status="fresh", available=True, cache_used=not_modified, last_success=success, age_seconds=0,
                         attempt_status="not_modified" if not_modified else "success", failure_category=None)
                     details["last_attempt_status"] = details["attempt_status"]
-                    delay, blocked = config["refresh_seconds"], False
+                    delay, blocked = (control["poll_seconds"] if not_modified and control else config["refresh_seconds"]), False
                     if isinstance(result, FeedResult) and result.ttl is not None:
                         ttl = str(result.ttl)
                         delay, blocked = retry_delay(str(int(ttl)*60) if len(ttl) <= 6 and ttl.isascii() and ttl.isdigit() else "invalid", delay)
@@ -260,7 +261,7 @@ def _collect_sources(articles, feeds, phase):
                     # Persist validators only AFTER their corresponding snapshot.
                     # A failed final write leaves the provisional blocked marker.
                     details["scheduling_persisted"] = _persist_control(source_id, next_control(source_id, control,
-                        delay=delay, blocked=blocked, validators=validators, outcome=details["attempt_status"]))
+                        delay=delay, blocked=blocked, validators=validators, outcome=details["attempt_status"], poll_seconds=delay))
             if data is None and stored:
                 data = stored["data"]
                 details.update(status="cached", available=True, cache_used=True, last_success=stored["cached_at"], age_seconds=stored["age_seconds"])
