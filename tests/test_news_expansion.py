@@ -260,7 +260,7 @@ class TestNewsExpansion(unittest.TestCase):
         before = briefing.prepare_intelligence(original, deepcopy(TEST_CVES), deepcopy(TEST_METADATA))
         after = briefing.prepare_intelligence(extra + original, deepcopy(TEST_CVES), deepcopy(TEST_METADATA))
         self.assertEqual(before, after)
-        self.assertEqual(len(after[1]), 10)
+        self.assertEqual(len(after[1]), 15)
 
     def test_cross_source_duplicate_cannot_evict_original_ai_article(self):
         config = deepcopy(sources.SOURCES["heise-security"])

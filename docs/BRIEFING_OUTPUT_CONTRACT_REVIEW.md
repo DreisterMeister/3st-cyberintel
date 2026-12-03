@@ -1,5 +1,7 @@
 # Briefing output contract and resource review
 
+**2026-12-03 decision update:** the owner explicitly accepted bounded informational narrative's residual semantic risk and authorized Phase 6.8b implementation. [EXPANDED_AI_BRIEFING_CONTRACT.md](EXPANDED_AI_BRIEFING_CONTRACT.md) is now the current v2 contract/resource reference (25 headlines/20 descriptions, 1,200 words/12,000 narrative characters, independent cooperative 240-second AI budget). Earlier defer-prose and two-field-only decisions below are preserved as historical review evidence, not a new implementation prohibition. Strict legacy response/published-report compatibility remains; AI-001/002/003 and the original expected failure stay open. No live-model quality, scheduled runtime or universal semantic-safety verification is claimed.
+
 Review date: 2026-12-02. Phase 6.8 decision: implement deterministic presentation and retain the current AI contract. **Defer expanded free prose.** This is a code/documentation assessment, not live model testing or a semantic-safety certification.
 
 ## Existing evidence and authority

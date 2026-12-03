@@ -450,6 +450,8 @@ details p {
 textarea { background: var(--background); color: var(--text); border: 1px solid var(--border); padding: 12px; resize: vertical; }
 .nmap-review p { overflow-wrap: anywhere; }
 
+.briefing-section-references a { display: block; overflow-wrap: anywhere; margin-top: 6px; }
+
 .scanner-development-banner {
     display: flex;
     align-items: center;

@@ -146,7 +146,8 @@ class TestBriefingPresentation(unittest.TestCase):
         _,selected,context=briefing.prepare_intelligence(news,self.cves,deepcopy(TEST_METADATA))
         self.assertEqual(len(selected),1)
         self.assertEqual(selected[0]["source_id"],"the-hacker-news")
-        self.assertEqual(set(context["news"][0]),{"title","source"})
+        self.assertEqual(set(context["news"][0]),{"title","source","id","group_id"})
+        self.assertEqual(context["news"][0]["id"], "news-1")
         self.assertNotIn("source_id",json.dumps(context))
         self.assertNotIn("Excluded",json.dumps(context))
 
@@ -215,7 +216,7 @@ class TestBriefingProviderBoundaries(unittest.TestCase):
         params=post.call_args.kwargs
         self.assertEqual(params["json"]["model"],"openrouter/free")
         self.assertEqual(params["json"]["max_tokens"],8192)
-        self.assertEqual(params["timeout"],(10,180))
+        self.assertEqual(params["timeout"],(10,30))
         self.assertFalse(params["allow_redirects"])
         self.assertNotIn("response_format",params["json"])
 

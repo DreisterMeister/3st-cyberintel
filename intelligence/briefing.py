@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import requests
+import hashlib
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -12,7 +13,7 @@ from datetime import datetime, timezone
 if __package__:
 
     from .briefing_presentation import build_presentation
-    from .news_sources import ai_news
+    from .news_sources import ai_news, normalize_url
     from .validation import validate_briefing
 
     from .report_builder import (
@@ -29,13 +30,14 @@ if __package__:
     )
 
     from .fallback import build_fallback_report
-    from .api_retry import post_with_retry
     from .http_body import read_body
+    from .ai_runtime import post_with_budget, RuntimeBudget, BudgetExhausted, AI_SECONDS
+    from .expanded_analysis import parse_expanded, legacy_projection, MAX_INPUT_CHARACTERS, MAX_TOTAL_INPUT_CHARACTERS
 
 else:
 
     from briefing_presentation import build_presentation
-    from news_sources import ai_news
+    from news_sources import ai_news, normalize_url
     from validation import validate_briefing
 
     from report_builder import (
@@ -52,8 +54,9 @@ else:
     )
 
     from fallback import build_fallback_report
-    from api_retry import post_with_retry
     from http_body import read_body
+    from ai_runtime import post_with_budget, RuntimeBudget, BudgetExhausted, AI_SECONDS
+    from expanded_analysis import parse_expanded, legacy_projection, MAX_INPUT_CHARACTERS, MAX_TOTAL_INPUT_CHARACTERS
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -62,8 +65,9 @@ DATA_DIR = BASE_DIR / "data"
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "openrouter/free"
 
-MAX_NEWS = 10
+MAX_NEWS = 25
 MAX_CVES = 10
+MAX_CVE_EVIDENCE = 20
 MAX_API_BYTES = 1024 * 1024
 
 
@@ -103,12 +107,11 @@ cybersecurity information.
 
 OUTPUT CONTRACT:
 
-Return only a valid JSON object containing
-exactly these two string fields:
+Return only a versioned JSON object with exactly these fields:
 
 {
-    "executive_summary": "...",
-    "news_analysis": "..."
+    "schema_version": 2,
+    "sections": [{"id": "executive_summary", "text": "...", "source_refs": ["news-1"]}]
 }
 
 RULES:
@@ -127,10 +130,19 @@ RULES:
 - Technical terms such as IPv6 and 2FA are allowed.
 - Do not include URLs, HTML or Markdown.
 - Do not include credentials or secrets.
-- Each field must contain a single paragraph.
-- Aim for forty to eighty words per field.
-- Never exceed one hundred words per field.
-- Do not repeat information across fields.
+- Section IDs and maximum words: executive_summary 300, major_developments 600,
+  vulnerability_analysis 400, emerging_threats 250, enterprise_impact 250.
+- Include executive_summary; omit other sections when evidence is insufficient.
+- Maximum 1200 narrative words AND 12000 narrative characters across all sections.
+- Aim for 700-1200 words only when evidence supports them. Shorter is valid.
+- Do not invent filler, attribution, incident details or confirmed exploitation.
+- Each section must cite one or more supplied internal id values in source_refs.
+- Never invent reference IDs. References do not guarantee factual correctness.
+- Related group_id values suggest similar headlines only, not confirmed shared events.
+- Clearly distinguish reported claims, known facts, uncertainty and potential impact.
+- Headlines are not full articles; avoid unsupported detail or extrapolation.
+- No recommendations in narrative; application Recommended Actions are authoritative.
+- Do not repeat information across sections. No extra section fields.
 - Do not add additional JSON fields.
 - Do not wrap JSON inside code fences.
 
@@ -151,7 +163,7 @@ def load_json(filename):
         return json.load(file)
 
 
-def rank_cves(cves, metadata):
+def rank_cves(cves, metadata, limit=MAX_CVES):
 
     normalized = []
 
@@ -186,7 +198,7 @@ def rank_cves(cves, metadata):
 
         reverse=True
 
-    )[:MAX_CVES]
+    )[:limit]
 
 
 def prepare_intelligence(news, cves, metadata):
@@ -230,6 +242,8 @@ def prepare_intelligence(news, cves, metadata):
         cves,
         metadata
     )
+    if len({c["id"] for c in cves}) != len(cves):
+        raise ReportValidationError("Duplicate input CVE")
 
     selected_news = [
         {
@@ -243,18 +257,24 @@ def prepare_intelligence(news, cves, metadata):
 
             "published": article.get("published"),
 
-            "url": article.get("url", ""),
+            "url": normalize_url(article["url"]),
             "source_id": article["source_id"],
             "language": article["language"]
         }
 
-        for article in ai_news(news)[:MAX_NEWS]
+        for article in ai_news(news)
+        if isinstance(article.get("title"), str) and article["title"].strip()
     ]
 
-    sanitized_news = [
-        sanitize_news_for_ai(article)
-        for article in selected_news
-    ]
+    # Remove duplicate canonical URLs before assigning immutable local IDs.
+    selected_news = list({a["url"]: a for a in reversed(selected_news)}.values())[::-1][:MAX_NEWS]
+    sanitized_news = []
+    for index, article in enumerate(selected_news, 1):
+        record = sanitize_news_for_ai(article)
+        # Conservative related-story hint: identical normalized headline only.
+        group = re.sub(r"[^a-z0-9]+", " ", record["title"].lower()).strip()
+        record.update(id=f"news-{index}", group_id="story-" + hashlib.sha256(group.encode()).hexdigest()[:16])
+        sanitized_news.append(record)
 
     descriptions = {
         cve["id"]: sanitize_cve_description(
@@ -264,6 +284,9 @@ def prepare_intelligence(news, cves, metadata):
         for cve in cves
     }
 
+    evidence_cves = rank_cves(cves, metadata, MAX_CVE_EVIDENCE)
+    if len({c["id"] for c in evidence_cves}) != len(evidence_cves):
+        raise ReportValidationError("Duplicate evidence CVE")
     context = {
 
         "data_classification":
@@ -281,9 +304,12 @@ def prepare_intelligence(news, cves, metadata):
                 "severity": cve["severity"]
             }
 
-            for cve in ranked_cves
+            | {"id": f"cve-{index}"}
+            for index, cve in enumerate(evidence_cves, 1)
         ]
     }
+    if len(json.dumps(context, ensure_ascii=False)) > MAX_INPUT_CHARACTERS:
+        raise ReportValidationError("AI context exceeds character budget")
 
     logging.info(
         "External intelligence sanitized"
@@ -292,7 +318,7 @@ def prepare_intelligence(news, cves, metadata):
     logging.info(
         "Prepared %d news articles and %d CVEs",
         len(sanitized_news),
-        len(ranked_cves)
+        len(evidence_cves)
     )
 
     return ranked_cves, selected_news, context
@@ -307,6 +333,12 @@ def request_ai_analysis(context):
         raise AIUnavailableError(
             "missing_api_key"
         )
+
+    if len(json.dumps(context, ensure_ascii=False)) > MAX_INPUT_CHARACTERS:
+        raise ReportValidationError("AI context exceeds character budget")
+    budget = RuntimeBudget(AI_SECONDS)
+    if len(SYSTEM_PROMPT) + len(json.dumps(context, ensure_ascii=False)) > MAX_TOTAL_INPUT_CHARACTERS:
+        raise ReportValidationError("AI messages exceed total character budget")
 
     payload = {
 
@@ -341,11 +373,12 @@ def request_ai_analysis(context):
 
     try:
 
-        response = post_with_retry(
+        response = post_with_budget(
 
             API_URL,
 
             post=requests.post,
+            budget=budget,
 
             headers={
                 "Authorization": f"Bearer {api_key}",
@@ -357,12 +390,13 @@ def request_ai_analysis(context):
 
             json=payload,
 
-            timeout=(10, 180),
             stream=True,
 
             allow_redirects=False
         )
 
+    except BudgetExhausted as error:
+        raise AIUnavailableError("ai_runtime_budget_exhausted") from error
     except requests.RequestException as error:
 
         raise AIUnavailableError(
@@ -373,8 +407,10 @@ def request_ai_analysis(context):
         if response.status_code != 200:
             raise AIUnavailableError(f"api_http_{response.status_code}")
         try:
-            result = json.loads(read_body(response, MAX_API_BYTES), object_pairs_hook=reject_duplicate_keys)
-        except (ValueError, requests.RequestException) as error:
+            result = json.loads(read_body(response, MAX_API_BYTES, budget=budget), object_pairs_hook=reject_duplicate_keys)
+        except BudgetExhausted as error:
+            raise AIUnavailableError("ai_runtime_budget_exhausted") from error
+        except (ValueError, RecursionError, requests.RequestException) as error:
             raise AIUnavailableError("invalid_api_json") from error
     finally:
         response.close()
@@ -385,13 +421,7 @@ def request_ai_analysis(context):
             "invalid_api_response"
         )
 
-    if result.get("error"):
-
-        raise AIUnavailableError(
-            "api_error_response"
-        )
-
-    usage = result.get("usage") or {}
+    usage = result.get("usage", {})
 
     if not isinstance(usage, dict):
 
@@ -410,9 +440,12 @@ def request_ai_analysis(context):
             "Unexpected API cost"
         )
 
+    if result.get("error"):
+        raise AIUnavailableError("api_error_response")
+
     choices = result.get("choices")
 
-    if not isinstance(choices, list) or not choices:
+    if not isinstance(choices, list) or len(choices) != 1:
 
         raise AIUnavailableError(
             "missing_api_choices"
@@ -428,7 +461,7 @@ def request_ai_analysis(context):
 
     finish_reason = choice.get("finish_reason")
 
-    model = result.get("model", "Unknown")
+    model = result.get("model")
     # Provider metadata is untrusted too; never publish/log arbitrary objects,
     # control characters, markup or an echoed authorization credential.
     if (not isinstance(model, str)
@@ -474,11 +507,23 @@ def request_ai_analysis(context):
 
     raw_content = message.get("content")
 
-    analysis = parse_ai_response(
-        raw_content
-    )
-    if any(api_key in value for value in analysis.values()):
+    # Legacy responses remain strictly validated for compatibility; new prompts
+    # request v2. Neither parser accepts mixed contracts or arbitrary fields.
+    try:
+        candidate = json.loads(raw_content, object_pairs_hook=reject_duplicate_keys) if isinstance(raw_content, str) and len(raw_content) <= 20000 else None
+    except (ValueError, RecursionError) as error:
+        raise ReportValidationError("Invalid AI JSON") from error
+    if isinstance(candidate, dict) and "schema_version" in candidate:
+        refs = {r["id"] for field in ("news", "priority_vulnerabilities") for r in context.get(field, []) if isinstance(r, dict) and isinstance(r.get("id"), str)}
+        analysis = parse_expanded(raw_content, refs, api_key)
+    else:
+        analysis = parse_ai_response(raw_content)
+    if api_key in json.dumps(analysis, ensure_ascii=False):
         raise ReportValidationError("AI response contains authorization credential")
+    try:
+        budget.check()
+    except BudgetExhausted as error:
+        raise AIUnavailableError("ai_runtime_budget_exhausted") from error
 
     logging.info(
         "Structured AI analysis validated"
@@ -569,7 +614,7 @@ def generate_briefing(
     else:
 
         content = build_report(
-            analysis,
+            legacy_projection(analysis) if analysis.get("schema_version") == 2 else analysis,
             ranked_cves
         )
 
@@ -598,7 +643,11 @@ def generate_briefing(
         generation_mode.upper()
     )
 
-    return {
+    expanded = generation_mode == "ai" and analysis.get("schema_version") == 2
+    # Older/fallback reports retain their historical ten-news presentation.
+    if not expanded:
+        selected_news = selected_news[:10]
+    report = {
 
         "generated_at": datetime.now(
             timezone.utc
@@ -618,7 +667,7 @@ def generate_briefing(
 
         "priority_vulnerabilities": ranked_cves,
 
-        "presentation": build_presentation(content, ranked_cves, selected_news),
+        "presentation": build_presentation(content, ranked_cves, selected_news[:10]),
 
         "sources": {
 
@@ -639,6 +688,14 @@ def generate_briefing(
             ]
         }
     }
+    if expanded:
+        report["schema_version"] = 2
+        report["analysis"] = analysis
+        report["sources"]["cves"] = [{"id": c["id"], "url": "https://nvd.nist.gov/vuln/detail/" + c["id"]}
+            for c in rank_cves(cves, metadata, MAX_CVE_EVIDENCE)]
+        # Presentation v1 remains a bounded legacy digest, not v2 authority.
+        report.pop("presentation")
+    return report
 
 
 def main():
