@@ -1,5 +1,13 @@
 # Roadmap
 
+## Phase 6.4 / 7.1b architecture evaluation — 2026-12-03
+
+PR #20 structured imports are production-integrated via 6dc2240; verified automatic run 47092815829 and deployed-code offline regressions are recorded in PROJECT_STATUS.md. Preserve all earlier phase requirements and acceptance caveats.
+
+Current task delivers [serverless comparison, threat model and approval packet](SERVERLESS_BACKEND_ARCHITECTURE.md), [general-product contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md) and isolated synthetic contract tests. Conditional Workers Free/SQLite DO preference preserves Pages and scheduled jobs. Phase 6.4 remains architecture evaluation; 7.1b general-product/CPE functionality is **not implemented**. NVD current terms/rate access, account/privacy/free CPU and globally durable admission tests are prerequisites, not completed gates. No infrastructure, production adapter, origin, SDK, secret or paid service.
+
+Next concrete step, only after separate owner approval: minimal pinned free-runtime implementation/benchmark of discovery, explicit CPE selection and bounded historical CVE lookup, with fixed destinations, global quotas, exact provenance and unknown applicability. Prove policy/zero-cost/privacy/runtime feasibility before provisioning, then separately approve test deployment and eventual UI/CSP activation. OSV/package/enrichment and bounded SBOM batches remain incremental future contracts, not broad automatic scanning. Native OCR 7.4d remains deferred with PR #19 untouched; 6.8b expanded AI analysis remains subsequent work. No current lookup-limit increase or AI change.
+
 ## Revised owner-approved scanner sequence — 2026-12-03
 
 Preserve every earlier requirement; the following subdivisions refine Phase 7.4 without cancelling screenshot/photo OCR. Prefer dependency-free imports and historical product coverage before introducing a native OCR runtime. Details and acceptance limits: [structured import architecture](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md).
