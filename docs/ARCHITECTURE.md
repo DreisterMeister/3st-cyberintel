@@ -1,5 +1,15 @@
 # Architecture
 
+## Phase 6.8b — expanded analysis implementation, 2026-12-03
+
+The owner now explicitly accepts residual semantic risk for bounded unverified informational prose and authorizes implementation. This supersedes earlier **future-only/defer prose** statements below for this scope; those statements remain historical decision records. [EXPANDED_AI_BRIEFING_CONTRACT.md](EXPANDED_AI_BRIEFING_CONTRACT.md) is the current contract and resource reference. AI-001/002/003 stay open.
+
+V2 accepts five enumerated optional analytical sections (Executive Summary required), section-specific word caps and aggregate 1,200-word/12,000-character ceilings, with report-local validated references. Up to 25 original-three headlines and 20 CVE descriptions enter bounded context; exact normalized headline groups are hints only. RSS excerpt permission is not established, so no summaries/full articles/new sources enter AI. The authoritative priority snapshot stays ten records. V2 publishes full typed analysis plus a bounded legacy digest; old published JSON and strict two-field legacy responses remain supported. The frontend checks the new registry, labels each narrative unverified, builds links locally and recomputes rule actions/metrics independently.
+
+An independent 240-second cooperative AI deadline replaces the nominal 630-second envelope, with at most three 10/30-second connect/read attempts, bounded Retry-After/backoff admission and streamed-read checks/cleanup/fallback. Collector budget stays 240 seconds; workflow stays ten minutes. Planning reserve is not a hard wall-clock guarantee. Keep openrouter/free, 8,192 output tokens, 1 MiB response bound, credential/cost protections, no paid fallback, safe DOM and CSP. Actual free-model quality/token sufficiency/scheduled runtime and browser/accessibility acceptance are pending; no live AI or manual dispatch.
+
+PR #22 integrated as 167481235432ab9f8956fdd05308c51a889a384f, with automatic production run 47104814559 successful (527 Python 3.12 tests/original expected failure). Deployed scanner HTML/CSS/scripts matched the merge; no real browser verification is inferred. PR #19, deferred native OCR 7.4d and backend policy/provisioning gates remain unchanged.
+
 ## Scanner beta notice — UI-only update
 
 PR #21 architecture/offline models are integrated as aceee906089d68d1b750885436fdf4643168ebc3; automatic production run 47099301949 passed Python 3.12.16/pip check/527 tests (original expected failure), normal collection and Pages. No backend is provisioned or activated.

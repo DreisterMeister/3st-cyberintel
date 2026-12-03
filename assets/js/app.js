@@ -1263,7 +1263,7 @@ function renderNews(content) {
 // last published intelligence report.
 
 function briefingMode(data) {
-    if (data?.schema_version != null && data.schema_version !== 1 ||
+    if (data?.schema_version != null && ![1, 2].includes(data.schema_version) ||
         data?.presentation != null && data.presentation.schema_version !== 1) return "unavailable";
     if (
         !data ||

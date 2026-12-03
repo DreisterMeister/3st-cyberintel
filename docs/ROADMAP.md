@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 6.8b — owner-authorized implementation, 2026-12-03
+
+The owner's current explicit semantic-risk acceptance and implementation approval supersede earlier future-only/deferred prose requirements below for this task; historical records remain. [Expanded contract](EXPANDED_AI_BRIEFING_CONTRACT.md): five bounded analytical sections, up to 25 approved-source news headlines/20 CVE descriptions, local references/group hints, independent cooperative 240-second AI budget, strict validation/fallback and legacy-compatible safe rendering. No RSS excerpts without an established permission basis; no additional AI sources, paid fallback or workflow timeout increase. AI-001/002/003 remain open.
+
+PR #22 is integrated and automatically production-verified as 1674812/run 47104814559, including code-equal scanner assets and 527 Python 3.12 tests. The new AI branch requires exact-head CI/CodeQL and owner review; it must not be merged by this task. Actual scheduled expanded report quality/capacity/runtime and real browser/accessibility acceptance remain pending. Preserve every other roadmap requirement, including native OCR 7.4d/unchanged draft PR #19, historical product/provider approval, conditional backend free-runtime/privacy/quota/provisioning gates, future history/export/language/comparison work and unresolved findings. No Cloudflare resources or backend adapter is introduced.
+
 ## Scanner development-status UI — 2026-12-03
 
 PR #21 architecture/prototype work is integrated with successful automatic production verification; no backend implementation/provisioning is implied. The current scoped UI feature adds a scanner-only informational Work in Progress/BETA dialog once per page load, a permanent compact banner and manual reopen. See [notice behavior and acceptance](SCANNER_BETA_NOTICE.md). It makes provider/format limitations and planned functionality visible without authorizing lookups or changing their limits.
