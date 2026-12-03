@@ -1,5 +1,11 @@
 # Roadmap
 
+## Phase 6.4b — owner-authorized preparation, 2026-12-03
+
+PR #24 is integrated as cedf481 with successful automatic production run 47113158247 and deployed utility/scanner/briefing compatibility evidence. This task implements only the [isolated Worker foundation and owner setup proposal](CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md): strict versioned local HTTP schemas/CORS/no-store errors, permanently absent provider transport, fixed symbolic NVD/FIRST plans/mocked evidence and SQLite-compatible transactional quota/lease/breaker state. Earlier no-code/configuration statements are historical; no provisioning, deployment, tool/dependency install, new frontend origin/CSP or live provider is implied.
+
+Next gates remain explicit: actual account Free/no-card/terms/privacy, approved pinned native tooling and least-privilege credentials, single Worker/SQLite namespace/migration and fixture invocation approval, NVD full policy/auth/quota/cache clarification, signed selection/cursor and real bounded adapters/admission wiring, then actual runtime CPU/global concurrency/restart/cancellation/storage-exhaustion/no-log/abuse tests. Only later approve service exposure and frontend integration. Static-only remains fallback; never upgrade to paid capacity. Preserve every original phase/requirement including draft PR #19/native OCR 7.4d, product/CPE applicability, passive OSINT/reputation, later audits and open AI findings. This foundation PR requires CI/owner review and is not authorized for merge.
+
 ## Phases 8.1–8.5 — owner-authorized local implementation, 2026-12-03
 
 The current owner task supersedes earlier future-only Phase 8 descriptions for the [documented utility subset](LOCAL_SECURITY_UTILITIES.md): ambiguous raw/strict structured hash recognition (8.1), bounded native SHA checksums (8.2), UTF-8/Base64/URL/hex/binary/timestamp transformations (8.3), unverified local JWT inspection (8.4), and integrated offline/privacy/native Node crypto verification (8.5). New sidebar entries are functional; no nonfunctional future control, crypto library, provider query, backend or CSP change. Browser/file/clipboard/Web Crypto/mobile/accessibility acceptance remains pending. Additional digest calculation and unsupported hash/JWT serializations are explicitly deferred, not claimed implemented.

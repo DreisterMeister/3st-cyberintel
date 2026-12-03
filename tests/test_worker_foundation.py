@@ -1,0 +1,17 @@
+"""Run dependency-free Worker fixtures using existing Node and native SQLite."""
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+class TestWorkerFoundation(unittest.TestCase):
+    def test_offline_worker_and_sqlite_contract(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Existing Node with node:sqlite is required; do not install automatically")
+        result = subprocess.run(
+            [node, "--experimental-sqlite", "--test", "--test-reporter=tap", "tests/backend_worker.test.mjs"],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-12000:])
+        self.assertIn("# fail 0", result.stdout)

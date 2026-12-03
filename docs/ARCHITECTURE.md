@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 6.4b — isolated Worker foundation, 2026-12-03
+
+[CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md](CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md) now records project-local dependency-free ES-module Worker/SQLite-DO-compatible code, disabled configuration, dated official platform/provider evidence, tooling/owner setup packet and activation gates. It supersedes older **no implementation/configuration** statements below only for this isolated preparation. No Cloudflare account, resource, secret, CLI, deployment, provider execution or frontend activation occurred.
+
+Versioned POST schemas, bounded duplicate-key JSON/UTF-8/body time/chunks, exact production-origin CORS, no-store safe errors and fixed NVD/FIRST symbolic plans are implemented. All actual lookups return unavailable/unknown because no provider transport exists; flags cannot enable missing code. Mocked provider normalization and explicit candidate selection preserve source/configuration/date evidence and unknown metrics/conservative applicability. Full signed-token/cursor, cache and live-adapter orchestration remain gates, not implemented guarantees. Pages/collectors/AI/UI/CSP/dependencies are unchanged and staging excludes backend/.
+
+Admission uses one proposed singleton SQLite DO, synchronous parameterized transactions, durable daily/attempt counters, pacing, two 90-second action leases, one inflight attempt/provider, breakers and fail-closed state/clock/storage validation. Cancelled inflight slots persist until matching completion/expiry; consumed attempts are never refunded. Local native SQLite/API-shim tests are not Cloudflare/workerd/distributed/CPU/billing verification. PR #24 merged as cedf4817589b4c7b611fb306e2b4da884f385b70; automatic run 47113158247/17-file public artifact/14 HTTP comparisons and all 823 deployed-code offline cases verified utility/scanner/briefing compatibility. Actual browser/accessibility and scheduled AI quality remain pending. Preserve all unresolved findings, draft PR #19/native OCR 7.4d and provider/backend/OSINT gates.
+
 ## Phases 8.1–8.5 — local security utilities, 2026-12-03
 
 [LOCAL_SECURITY_UTILITIES.md](LOCAL_SECURITY_UTILITIES.md) is the current scope/format/resource/privacy contract. Two self-hosted vanilla JS modules add bounded format-based Hash Analyzer, native Web Crypto SHA-256/384/512 and legacy SHA-1 checksums, strict UTF-8 encoding/decoding/timestamp conversions and unverified compact JWT inspection. Four entries under UTILITIES reuse existing view navigation; no backend, library, crypto primitive, CSP origin, provider request or sensitive persistence. Recognition is distinct from calculation and never password recovery. Decoding is distinct from signature verification.
