@@ -15,16 +15,17 @@ const SOFTWARE_CANDIDATES = (() => {
         return value; // Syntax only: no verified identity or inferred CPE mapping.
     }
     function create(detected = {}, source = "manual", context = {}) {
-        if (!["manual","nmap","ocr"].includes(source)) invalid("invalid_input");
+        if (!["manual","nmap","ocr","pasted-text","dependency","sbom"].includes(source)) invalid("invalid_input");
         if (!Array.isArray(detected.cpes ?? []) || (detected.cpes ?? []).length > 8) invalid("invalid_input");
         const original = Object.freeze({vendor:field(detected.vendor ?? "",100), product:field(detected.product ?? "",256),
             version:field(detected.version ?? "",128), extra:field(detected.extra ?? "",512),
-            banner:field(detected.banner ?? "",1024), cpes:Object.freeze((detected.cpes ?? []).map(value=>{const parsed=cpe(value);if(!parsed)invalid("invalid_input");return parsed;}))});
+            banner:field(detected.banner ?? "",1024), cpes:Object.freeze((detected.cpes ?? []).map(value=>{const parsed=cpe(value);if(!parsed)invalid("invalid_input");return parsed;})),
+            ecosystem:field(detected.ecosystem ?? "",20),package_name:field(detected.package_name ?? "",214)});
         const local = Object.freeze({host:field(context.host ?? "",255), port:context.port ?? null,
             protocol:field(context.protocol ?? "",8), state:field(context.state ?? "",20), service:field(context.service ?? "",64)});
         if (local.port !== null && (!Number.isInteger(local.port) || local.port < 0 || local.port > 65535)) invalid("invalid_input");
         return {schema_version:1,id:`candidate-${++serial}`,source,original,context:local,
-            corrected:{vendor:original.vendor,product:original.product,version:original.version,ecosystem:"",package_name:""},
+            corrected:{vendor:original.vendor,product:original.product,version:original.version,ecosystem:original.ecosystem,package_name:original.package_name},
             selected:false,user_confirmed:false,identity_uncertain:true,version_uncertain:source!=="manual"||!original.version};
     }
     function edit(candidate, changes) {

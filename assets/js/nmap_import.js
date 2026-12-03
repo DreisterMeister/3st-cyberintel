@@ -18,9 +18,9 @@ const NMAP_IMPORT = (() => {
             return String.fromCodePoint(n);
         });
     }
-    function attributes(raw) {
+    function attributes(raw, maven = false) {
         const attrs=Object.create(null);let at=0,count=0;
-        const re=/\s+([A-Za-z][A-Za-z0-9_.-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y;
+        const re=maven?/\s+([A-Za-z][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y:/\s+([A-Za-z][A-Za-z0-9_.-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y;
         while(at<raw.length) {
             if(/^\s*$/.test(raw.slice(at))) break;
             re.lastIndex=at;const m=re.exec(raw);
@@ -30,7 +30,7 @@ const NMAP_IMPORT = (() => {
         }
         return attrs;
     }
-    function xmlTree(text,check) {
+    function xmlTree(text,check,maven=false) {
         const stack=[],roots=[];let at=0,nodes=0,doctype=false,declaration=false,stylesheet=false;
         const retained=new Set(["nmaprun","host","address","hostname","port","state","service"]);
         function count(){if(++nodes>LIMITS.nodes) fail("resource_limit");check();}
@@ -42,7 +42,7 @@ const NMAP_IMPORT = (() => {
                 const data=entities(text.slice(at,end));
                 if(data.includes("]]>"))fail("malformed_xml");
                 if(!stack.length&&data.trim()) fail("malformed_xml");
-                if(stack.at(-1)?.name==="cpe") {stack.at(-1).text+=data;if(stack.at(-1).text.length>512)fail("resource_limit");}
+                if(stack.length&&(maven||stack.at(-1).name==="cpe")) {stack.at(-1).text+=data;if(stack.at(-1).text.length>(maven?65536:512))fail("resource_limit");}
                 at=end;continue;
             }
             count();
@@ -56,7 +56,7 @@ const NMAP_IMPORT = (() => {
                 if(match[1]==="xml") {
                     if(declaration || at!==0 || a.version!=="1.0" || a.encoding&&!/^utf-8$/i.test(a.encoding) ||
                         Object.keys(a).some(k=>!["version","encoding","standalone"].includes(k)) || a.standalone&&!['yes','no'].includes(a.standalone)) fail("unsafe_xml");declaration=true;
-                } else if(match[1]==="xml-stylesheet") {
+                } else if(match[1]==="xml-stylesheet"&&!maven) {
                     if(stylesheet || a.type!=="text/xsl" || typeof a.href!=="string" || a.href.length>512 || Object.keys(a).some(k=>!["type","href"].includes(k))) fail("unsafe_xml");
                     let safe=a.href==="nmap.xsl";
                     try {const u=new URL(a.href);safe=safe||u.protocol==="file:"&&!u.host&&u.pathname.endsWith("/nmap.xsl")&&!u.search&&!u.hash || u.origin==="https://nmap.org"&&["/svn/docs/nmap.xsl","/data/nmap.xsl"].includes(u.pathname)&&!u.search&&!u.hash&&!u.username&&!u.password;}catch{}
@@ -65,6 +65,7 @@ const NMAP_IMPORT = (() => {
                 at=end+2;continue;
             }
             if(text.startsWith("<!DOCTYPE",at)) {
+                if(maven)fail("unsafe_xml");
                 const match=/^<!DOCTYPE\s+nmaprun\s*>/.exec(text.slice(at));
                 if(!match || doctype || stack.length || roots.length) fail("unsafe_xml");doctype=true;at+=match[0].length;continue;
             }
@@ -78,13 +79,23 @@ const NMAP_IMPORT = (() => {
                 if(!m || !stack.length || stack.at(-1).name!==m[1])fail("malformed_xml");stack.pop();continue;
             }
             const m=/^([A-Za-z][A-Za-z0-9_.-]*)([\s\S]*?)(\/?)$/.exec(tag);if(!m)fail("malformed_xml");
-            const a=attributes(m[2]);if(Object.hasOwn(a,"xmlns"))fail("unsafe_xml");
+            const a=attributes(m[2],maven);
+            if(maven) {
+                for(const key of Object.keys(a)) {
+                    if(key==="xmlns"||key.includes(":")) {
+                        if(stack.length||roots.length||m[1]!=="project" ||
+                            !(key==="xmlns"&&a[key]==="http://maven.apache.org/POM/4.0.0" ||
+                              key==="xmlns:xsi"&&a[key]==="http://www.w3.org/2001/XMLSchema-instance" ||
+                              key==="xsi:schemaLocation"&&a["xmlns:xsi"]==="http://www.w3.org/2001/XMLSchema-instance"))fail("unsafe_xml");
+                    }
+                }
+            } else if(Object.hasOwn(a,"xmlns"))fail("unsafe_xml");
             if(stack.length+1>LIMITS.depth)fail("resource_limit");
-            const node={name:m[1],attrs:retained.has(m[1])?a:{},children:[],text:""};
+            const node={name:m[1],attrs:maven||retained.has(m[1])?a:{},children:[],text:""};
             if(stack.length)stack.at(-1).children.push(node);else roots.push(node);
             if(!m[3]){stack.push(node);if(stack.length>LIMITS.depth)fail("resource_limit");}
         }
-        if(stack.length || roots.length!==1 || roots[0].name!=="nmaprun" || roots[0].attrs.scanner&&roots[0].attrs.scanner!=="nmap")fail("malformed_xml");
+        if(stack.length || roots.length!==1 || roots[0].name!==(maven?"project":"nmaprun") || !maven&&roots[0].attrs.scanner&&roots[0].attrs.scanner!=="nmap")fail("malformed_xml");
         return {root:roots[0],nodes};
     }
     const children=(node,name)=>node.children.filter(c=>c.name===name);
@@ -159,5 +170,5 @@ const NMAP_IMPORT = (() => {
         if(/\.xml$/i.test(file.name)&&!text.trimStart().startsWith("<"))fail("unsupported_format");
         return parse(text,{file:true});
     }
-    return {LIMITS,parse,readFile,ImportError};
+    return {LIMITS,parse,readFile,ImportError,parseDependencyXML:(text,check)=>xmlTree(text,check,true)};
 })();

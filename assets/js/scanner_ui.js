@@ -5,7 +5,8 @@ function disposeScanner() {scannerDispose?.(); scannerDispose = null;}
 
 function renderScanner(content) {
     const intro = panel("Vulnerability Scanner");
-    intro.append(el("h4","Manual Input"),button("Nmap Import",()=>{disposeScanner();content.replaceChildren();renderNmapImport(content);}));
+    intro.append(el("h4","Manual Input"));
+    appendScannerImportMethods(intro,content);
     intro.append(el("p", "Historical public advisory research, independent of the seven-day dashboard. Search an exact CVE or an exact npm, PyPI or Maven package/version. General vendor/product and CPE matching are not available.", "muted"),
         el("p", "This tool does not inspect your systems or confirm asset vulnerability. No matching reviewed advisories does not mean that software is safe. Nmap import requires local review; screenshot/OCR remains planned.", "warning"));
     content.append(intro);

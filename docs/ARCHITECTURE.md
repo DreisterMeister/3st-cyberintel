@@ -1,5 +1,11 @@
 # Architecture
 
+## Structured scanner imports — revised owner decision, 2026-12-03
+
+Phase 7.4a/b/c adds dependency-free local pasted software text, npm/Python/Maven dependency and CycloneDX/SPDX JSON import. See [implemented subset and boundaries](STRUCTURED_SOFTWARE_IMPORT_ARCHITECTURE.md). The pure extractor feeds the existing SOFTWARE_CANDIDATES and shared review/SCANNER path; no independent matcher, dependency, external source, CSP, backend or AI behavior change. Immutable original package fields and evidence retain resolved/declaration/range/unknown distinctions. Explicit per-candidate/provider approval gates two unique targets/four requests; no raw document, URL, PURL qualifier or host transmission. PyPI/Maven applicability remains unknown where existing comparison syntax is unsupported.
+
+Main baseline is 1be2f31 / 486 Python and 400 JavaScript cases. The new branch starts from main, not the blocked OCR branch. [PR #19](https://github.com/DreisterMeister/3st-cyberintel/pull/19) remains untouched/open/draft at 0915d12; its assets and 13 supply-chain tests are excluded here. OCR remains future 7.4d: preferred investigation is a minimal reproducible WASM/raw-pixel boundary, with wrapper feasibility, native/codec risk, binary-bound provenance/SBOM, notices/model and worker/network gates. No native risk acceptance or replacement build/download. Prioritize separately approved 7.1b product/CPE/provider-policy/backend quota design; Phase 6.4 remains evaluation and 6.8b AI remains subsequent work.
+
 Repository inspection date: 2026-12-02. Runtime sections describe checked-in behaviour, not a live production audit. The explicitly marked future-design section records owner-approved requirements only; its tools, providers and backend are not implemented or provisioned.
 
 ## Phase 6.8 report presentation and contract decision
