@@ -39,9 +39,30 @@ class TestBriefingPresentation(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "data" / "briefing.json"
         before = path.read_bytes()
         legacy = json.loads(before)
-        result = view.build_presentation(legacy["content"], legacy["priority_vulnerabilities"], legacy["sources"]["news"])
+        # Match generation's bounded v1 digest; a valid v2 publication retains
+        # up to 25 sources and is not itself subject to the legacy news cap.
+        result = view.build_presentation(legacy["content"], legacy["priority_vulnerabilities"], legacy["sources"]["news"][:10])
         self.assertEqual(result["summary_metrics"]["priority_count"], len(legacy["priority_vulnerabilities"]))
+        self.assertEqual(result["summary_metrics"]["news_count"], min(10, len(legacy["sources"]["news"])))
         self.assertEqual(path.read_bytes(), before)
+
+    def test_legacy_news_boundary_requires_explicit_projection(self):
+        news = [{"title": f"Synthetic reporting {i}", "source_id": "the-hacker-news",
+                 "source": "The Hacker News", "language": "en",
+                 "url": f"https://thehackernews.com/synthetic-{i}"} for i in range(25)]
+        before = deepcopy(news)
+        result = view.build_presentation(self.content, self.cves, news[:10])
+        self.assertEqual(result["summary_metrics"]["news_count"], 10)
+        for count in (11, 25):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "Invalid briefing selection size"):
+                view.build_presentation(self.content, self.cves, news[:count])
+        for count in (10, 11, 25):
+            with self.subTest(legacy_generation=count), patch.object(briefing, "request_ai_analysis", return_value=(deepcopy(VALID_ANALYSIS), "synthetic/model:free", 0)):
+                report = briefing.generate_briefing(news[:count], self.cves, TEST_METADATA)
+                self.assertEqual(report["presentation"]["summary_metrics"]["news_count"], 10)
+                self.assertEqual([n["url"] for n in report["sources"]["news"]], [n["url"] for n in news[:10]])
+                self.assertNotIn("analysis", report)
+        self.assertEqual(news, before)
 
     def test_fallback_projection(self):
         report = build_fallback_report(self.cves, [])
