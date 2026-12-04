@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 6.4f — practical bootstrap and observation stages
+
+[Current REST handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03) separates GET-only preflight, exact disabled bootstrap, fresh-namespace four-attempt smoke and read-only deferred metrics from full RT acceptance and future production. Bootstrap removes the per-fixture EvidenceMonitor dependency without weakening account/source/migration/namespace/flag/readback/cleanup controls. Historical `full` keeps its strict receipt adapter. No agent Cloudflare API/mutation/runtime execution occurred; owner executes local getpass commands.
+
+Smoke reserves the entire fixed no-provider batch, journals attempts before I/O and blocks repeats pending reconciliation. Native SQLite bounds are source assumptions, not managed billing/CPU proof; actual conservative headroom/exclusive state is required before exposure. Separate account-scoped analytics credential, bounded schema discovery and identity/time-filtered queries produce closed nonsecret sampled/delayed reports; missing data stays pending, P99 never implies maximum CPU or remaining Free quota. The 10 ms/8 ms CPU boundary, persistent meter/namespace and full RT-01–13 requirements remain. No backend module, frontend/CSP/provider/dependency/workflow changes or finding closures.
+
+PR #31 approved exact 2febff7 integrated as ccb7e97; automatic Pages 47172220270 passed and published existing news/utilities/scanner/briefing assets. Actual eight-available/four-deferred snapshot includes cached sources, not universal freshness. Detailed production and test evidence is in PROJECT_STATUS.md; browser/accessibility and managed Cloudflare acceptance remain distinct.
+
 ## Phase 9.2 — news-first layout and title normalization
 
 [Current news contract](NEWS_SOURCE_EXPANSION.md#phase-92--compact-news-and-one-pass-title-references) places compact articles/pagination before native collapsed availability, with validated source-local aggregate counts, compact active rows and separate policy deferrals. Full diagnostics stay on Source Status. Responsive natural-height cards retain attribution/licences/quotations and all filters/twelve-card pagination. Standard-library one-pass semicolon reference normalization adds an optional strict title marker to changed records; old LKG is normalized in memory without refreshing dates and marked data is never decoded again. A matching static frontend text substitution handles older published data without HTML parsing. URLs/provenance/cache bounds/polling/240/60/180-second budgets, AI scope, dependencies and CSP remain unchanged. Browser/visual/accessibility acceptance remains separate from deterministic tests; Cloudflare 6.4f remains pending.
