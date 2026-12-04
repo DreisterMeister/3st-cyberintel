@@ -67,7 +67,7 @@ class AmbiguousMutation(PlanError):
 
 
 class Client:
-    def __init__(self, account, token, session=None, clock=time.monotonic):
+    def __init__(self, account, token, session=None, clock=time.monotonic, diagnostics=None):
         if not isinstance(account, str) or not HEX.fullmatch(account):
             raise PlanError("invalid_account")
         if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,256}", token):
@@ -80,6 +80,11 @@ class Client:
         self.session.trust_env = True
         self.session.auth = lambda request: request
         self.deadline = clock() + 1800
+        self.diagnostics = diagnostics
+
+    def diagnostic_stage(self, stage):
+        if self.diagnostics is not None:
+            self.diagnostics.at(stage)
 
     def __repr__(self):
         return "<CloudflareClient credentials=redacted>"
@@ -110,6 +115,8 @@ class Client:
             response = self.session.request(method, url, headers=headers, data=data,
                                             timeout=(5, 5), verify=True,
                                             allow_redirects=False, stream=True)
+            if self.diagnostics is not None:
+                self.diagnostics.response(response.status_code)
             if response.status_code not in statuses:
                 if mutation:
                     raise AmbiguousMutation("mutation_outcome_requires_reconciliation")
@@ -133,7 +140,9 @@ class Client:
             return response.status_code, body, response.headers.get("Content-Type", "")
         except AmbiguousMutation:
             raise
-        except (requests.RequestException, PlanError, OSError):
+        except (requests.RequestException, PlanError, OSError) as error:
+            if self.diagnostics is not None:
+                self.diagnostics.fail(error)
             if mutation:
                 raise AmbiguousMutation("mutation_outcome_requires_reconciliation") from None
             raise PlanError("bounded_request_failed") from None
@@ -142,6 +151,8 @@ class Client:
                 response.close()
 
     def api(self, name, method="GET", value=None, body=None, content_type=None, *, missing=False, cleanup=False):
+        if self.diagnostics is not None:
+            self.diagnostics.request(name)
         if name not in self.routes() or method not in self.routes()[name][1] or value is not None and body is not None:
             raise PlanError("destination_not_allowlisted")
         path = self.routes()[name][0]
@@ -303,6 +314,9 @@ class Executor:
         scripts = self.client.api("scripts", cleanup=cleanup)
         namespaces = self.client.api("namespaces", cleanup=cleanup)
         domains = self.client.api("domains", cleanup=cleanup)
+        if self.client.diagnostics is not None:
+            # Cross-list validation has no single failing HTTP endpoint.
+            self.client.diagnostics.request("none")
         if not all(isinstance(v, list) and all(isinstance(item, dict) for item in v) for v in (scripts, namespaces, domains)):
             raise PlanError("invalid_state_listing")
         found = [v for v in scripts if v.get("id") == WORKER]
@@ -541,6 +555,8 @@ def main(argv=None):
     args = p.parse_args(argv)
     root = Path(__file__).resolve().parents[1] / "backend/cloudflare"
     client = executor = None
+    from tools.cloudflare_diagnostics import PreflightDiagnostics
+    diagnostics = PreflightDiagnostics()
     try:
         mode = args.mode or ("full" if args.live else "plan")
         if mode != "plan" and not args.live:
@@ -571,11 +587,15 @@ def main(argv=None):
                 def fixture(self, *values, **options):
                     raise PlanError("read_only_preflight")
             kind = ReadOnlyClient if mode == "preflight" else Client
-            client = kind(args.account_id, prompt_token("read-only preflight" if mode == "preflight" else "deployment"))
+            diagnostics.at("credential")
+            token = prompt_token("read-only preflight" if mode == "preflight" else "deployment")
+            client = kind(args.account_id, token, **({"diagnostics": diagnostics} if mode == "preflight" else {}))
             executor = PracticalExecutor(client, root, approval)
             if mode == "preflight":
                 result = executor.preflight()
                 print("Read-only preflight finished; owner prerequisites ready." if result["owner_prerequisites_ready"] else "Read-only preflight finished; owner prerequisites still required.")
+                if not result["owner_prerequisites_ready"]:
+                    diagnostics.emit()
             elif mode == "bootstrap":
                 result = executor.bootstrap()
                 save_receipt(args.output, result, args.account_id, root)
@@ -605,10 +625,13 @@ def main(argv=None):
         emit_status(executor)
         print("Bounded sequence finished. Full RT-01 through RT-13 acceptance still requires its scoped evidence.")
         return 0
-    except Exception:
+    except Exception as error:
         # Do not serialize exception text or a credential-tainted execution/result
         # graph, even when currently inspected fields appear innocuous.
         emit_status(executor)
+        if (args.mode or ("full" if args.live else "plan")) == "preflight":
+            diagnostics.fail(error)
+            diagnostics.emit(executor is not None and executor.mutated is True)
         print("Execution stopped. No success claimed; inspect preflight prerequisites. If mutation began and cleanup could not be verified, disable Workers.dev/previews, check routes and remove FIXTURE_AUTH in the dashboard.", file=sys.stderr)
         return 1
     finally:
