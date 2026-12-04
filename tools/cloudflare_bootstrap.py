@@ -63,13 +63,16 @@ class PracticalExecutor(Executor):
         self.subdomain = None
 
     def preflight(self):
+        self.client.diagnostic_stage("local-plan")
         source_plan(self.root, self.client.account, self.approval)
+        self.client.diagnostic_stage("preflight-account")
         subdomain = self.client.api("account-subdomain")
         if (not isinstance(subdomain, dict) or not isinstance(subdomain.get("subdomain"), str) or
                 not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", subdomain["subdomain"])):
             raise PlanError("account_subdomain_unverified")
         self.subdomain = subdomain["subdomain"]
         billing = "owner_evidence_required"
+        self.client.diagnostic_stage("preflight-billing")
         try:
             subscriptions = self.client.api("subscriptions")
             if isinstance(subscriptions, list) and any(isinstance(v, dict) and type(v.get("price")) in (int, float) and v["price"] > 0 for v in subscriptions):
@@ -78,14 +81,20 @@ class PracticalExecutor(Executor):
         except PlanError as error:
             if str(error) == "paid_subscription_observed": raise
             billing = "unavailable_no_permission_expansion"
+        self.client.diagnostic_stage("preflight-resources")
         state = self.snapshot()
         if state["exists"]:
+            self.client.diagnostic_stage("preflight-release")
             state = self.inspect()
             if self.client.api("secrets") != []:
                 raise PlanError("unexpected_secrets")
         ready = True
+        self.client.diagnostic_stage("preflight-owner-evidence")
         try: verify_approval(self.root, self.client.account, self.approval)
-        except PlanError: ready = False
+        except PlanError as error:
+            ready = False
+            if self.client.diagnostics is not None:
+                self.client.diagnostics.fail(error)
         # No mutation, secret generation, fixture, provider or measurement request.
         return {"state": state, "owner_prerequisites_ready": ready, "billing": billing}
 

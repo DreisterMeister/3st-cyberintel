@@ -1,5 +1,7 @@
 # Direct REST deployment and isolated runtime fixtures — Phase 6.4d
 
+GET-only failure diagnosis: [closed diagnostic fields, endpoint permission matrix and exact owner command](CLOUDFLARE_PREFLIGHT_TROUBLESHOOTING.md). Required GETs accept Workers Scripts/Edit; optional subscriptions needs billing permission and stays nonfatal without it. Never broaden token scope. Confirmed owner-side valid plan/local checks do not establish remote authentication/schema success; expiry alone yields readiness false rather than the reported generic abort. Existing operational plans/receipts/journals and hidden-token procedure remain unchanged.
+
 ## Phase 6.4f — executable owner handoff (2026-12-03)
 
 Current implementation separates **offline plan / GET-only preflight / disabled bootstrap / small smoke / full acceptance / future production**. It supersedes per-fixture receipts for bootstrap and the small smoke only; historical `full` retains `EvidenceMonitor`. **No Cloudflare credential/API request/mutation/runtime measurement occurred during implementation. Live commands below are owner-local only.** Pages evidence is in PROJECT_STATUS.md.
