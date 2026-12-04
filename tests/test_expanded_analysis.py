@@ -191,12 +191,27 @@ class TestExpandedProvider(unittest.TestCase):
         self.assertNotIn("tools", payload); self.assertFalse(self.post.call_args.kwargs["allow_redirects"])
 
     def test_twenty_cve_references_and_25_news(self):
+        from intelligence.briefing_presentation import build_presentation
         cves = [dict(TEST_CVES[0], id=f"CVE-2099-{10000+i}") for i in range(22)]
         d = analysis(); d["sections"][0]["source_refs"] = ["news-25", "cve-20"]
         self.payload["choices"][0]["message"]["content"] = json.dumps(d)
-        with patch.object(briefing.requests, "post", return_value=response(self.payload)):
-            report = briefing.generate_briefing([article(i) for i in range(30)], cves, TEST_METADATA)
-        self.assertEqual((len(report["sources"]["news"]), len(report["sources"]["cves"]), len(report["priority_vulnerabilities"])), (25,20,10))
+        for count in (25, 26, 30):
+            with self.subTest(input_news=count):
+                news = [article(i) for i in range(count)]
+                before = deepcopy(news)
+                with patch.object(briefing.requests, "post", return_value=response(self.payload)):
+                    report = briefing.generate_briefing(news, cves, TEST_METADATA)
+                self.assertEqual((len(report["sources"]["news"]), len(report["sources"]["cves"]), len(report["priority_vulnerabilities"])), (25,20,10))
+                self.assertEqual(report["schema_version"], 2)
+                self.assertNotIn("presentation", report)
+                self.assertEqual(report["analysis"], d)
+                self.assertEqual([n["url"] for n in report["sources"]["news"]], [n["url"] for n in news[:25]])
+                self.assertTrue(all(n["source_id"] == "the-hacker-news" and n["source"] == "The Hacker News" for n in report["sources"]["news"]))
+                published_before = deepcopy(report)
+                projection = build_presentation(report["content"], report["priority_vulnerabilities"], report["sources"]["news"][:10])
+                self.assertEqual(projection["summary_metrics"]["news_count"], 10)
+                self.assertEqual(report, published_before)
+                self.assertEqual(news, before)
 
     def test_invalid_reference_fallback(self):
         d = analysis(); d["sections"][0]["source_refs"] = ["news-26"]

@@ -36,6 +36,7 @@ function setup(d=fixture()) {
 function reject(change) {const d=fixture();change(d);assert.ok(setup(d).includes("No supported, valid briefing"));}
 let cases=0;function test(fn){fn();cases++;}
 test(()=>{const t=setup();assert.ok(!t.includes("No supported, valid briefing"));assert.equal(run('reportView(fixture).metrics.news_count'),25);assert.equal(run('reportView(fixture).metrics.priority_count'),1);});
+test(()=>reject(d=>d.sources.news.push({...d.sources.news[0],title:"Synthetic report 26",url:"https://thehackernews.com/synthetic-26"})));
 test(()=>{const t=setup();let before=-1;for(const title of [...titles,"Recommended Actions","Priority Vulnerabilities (","Referenced Sources (","Intelligence Limitations"]){const at=t.indexOf(title);assert.ok(at>before,title);before=at;}});
 test(()=>{setup();assert.equal(texts(content).filter(t=>t==="Unverified AI-generated analysis; references do not prove individual claims.").length,5);});
 test(()=>{const d=fixture();d.analysis.sections.reverse();const t=setup(d);assert.ok(t.indexOf(titles[0])<t.indexOf(titles[4]));});
