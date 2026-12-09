@@ -35,9 +35,9 @@ def namespace_envelope(value, diagnostics=None):
     if errors is not None and not (isinstance(errors, list) and len(errors) == 0):
         reject("ns-errors-empty", "errors", "array-empty-or-null", errors)
     # Informational messages never establish success or resource absence.
-    if "messages" in value and (not isinstance(value["messages"], list) or
+    if "messages" in value and value["messages"] is not None and (not isinstance(value["messages"], list) or
                                 any(not isinstance(item, dict) for item in value["messages"])):
-        reject("ns-messages-array", "messages", "array-of-objects", value["messages"])
+        reject("ns-messages-array", "messages", "array-of-objects-or-null", value["messages"])
     info = value.get("result_info", {})
     if not isinstance(info, dict):
         reject("ns-info-object", "result_info", "object", info, error="incomplete_api_listing")

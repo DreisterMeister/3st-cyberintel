@@ -66,7 +66,8 @@ class TestNamespaceEnvelope(unittest.TestCase):
     def test_messages_do_not_establish_absence(self):
         self.assertEqual(namespace_envelope(self.empty(messages=[])), [])
         self.assertEqual(namespace_envelope(self.empty(messages=[{"message":TOKEN}])), [])
-        for messages in (None, {}, "", [TOKEN]):
+        self.assertEqual(namespace_envelope(self.empty(messages=None)), [])
+        for messages in ({}, "", [TOKEN]):
             self.reject(self.empty(messages=messages), "ns-messages-array")
 
     def test_zero_pages_only_when_result_empty(self):

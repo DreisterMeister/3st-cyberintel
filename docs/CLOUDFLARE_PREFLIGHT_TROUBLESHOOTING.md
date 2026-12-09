@@ -1,5 +1,27 @@
 # GET-only preflight troubleshooting
 
+## Consolidated diagnostic-only session — 2026-12-09
+
+Owner's next actual observation is `ns-messages-array / messages / actual=null`, after the confirmed namespace HTTP 200 and explicit null errors. No mutation was reported. These are the only newly confirmed response observations; result, pagination and resource identity shapes remain unverified. Messages are informational in the namespace validator and do not establish success/absence. Explicit namespace `messages:null`, omitted messages and valid object arrays are now accepted; malformed non-null messages still fail. No other speculative representation (including `result_info:null`) is accepted by normal validation.
+
+Use **`--mode diagnose`**, rather than repeated fail-fast preflight retests, to collect all available structural evidence in one owner execution. This path reuses the existing authenticated transport and fixed inventory but never constructs an Executor, returns resource objects for downstream operations, calls fixtures or invokes deployment/cleanup. It is independently GET-only and restricted to account-subdomain, scripts, namespaces and domains. There is no subscriptions, identity-dependent script inspection or unrelated discovery call. The normal preflight/bootstrap/readback paths retain their fail-closed validation.
+
+After the existing `$pythonExe`, `$ownerPlan` and `$planPath` setup, the single owner command is:
+
+```powershell
+& $pythonExe -m tools.cloudflare_executor --account-id $ownerPlan.account_id --live --mode diagnose --approved-plan $planPath
+```
+
+The agent did not execute this command against Cloudflare. Enter the owner-held valid token only at hidden getpass. Expired or incomplete owner evidence permits diagnosis without refresh; source/account/plan integrity is still required. Output/receipt/resource-evidence arguments are rejected, and no response dump is written. Diagnostic observations are neither operational evidence receipts nor deployment approval.
+
+For each endpoint, the output includes status/category, JSON root and all known envelope field presence/types, explicit true-success state (`boolean-true`), empty/nonempty array states, result length/category, known pagination types/relationships, aggregate known resource identity types, unknown-key counts, inspection coverage and **all independently evaluable structural findings**. Fixed type enums represent values; no strings or identifiers are echoed. Unknown property names are never traversed or printed. Identity format checks and page completeness checks remain findings even when independent envelope fields are malformed. Invalid identities never influence the next request: all destinations are fixed before reading any response. A schema failure does not suppress other independent GETs. A malformed/duplicate-key JSON response stays unavailable, not partially trusted.
+
+Bounds: four requests maximum, one attempt per endpoint, existing five-second connect/read timeout, cooperative twenty-second request budget, session at most eighty seconds without extending an earlier deadline, unchanged 1 MiB/128-chunk body limit, structural traversal depth three, first 100 resource/message entries inspected and 16 KiB total ASCII output. Counts saturate at 100; larger result lengths use `100-plus`. `inspection=truncated`/`inspection-truncated` explicitly marks uninspected entries. JSON parsing itself retains duplicate-key/depth/error rejection; observations never recursively dump nested values. Unknown property counts use dictionary length and known-key membership only. A late malformed message beyond the diagnostic inspection cap remains subject to the unchanged normal validator's full validation; a diagnostic summary does not validate such data.
+
+401/403, redirects, 429, TLS/proxy/network/timeout, exhausted deadline and unexpected errors stop further requests; remaining endpoints are marked not-requested. Other bounded HTTP/schema failures can be reported while independent GETs continue. TLS verification, managed proxy/CA settings, no redirects and existing transport limits remain. No fallback network, policy bypass or retry loop is introduced. Session-close errors are fixed/redacted and return failure.
+
+Exit **0** means the four-endpoint collection completed, even if structural findings exist. Exit **1** means the collection stopped/was incomplete. Both print `mutation_attempted=false deployment_authorized=false`; completion explicitly prints `normal_preflight_validated=false`. These are diagnostic findings, including conservative schema/consistency concerns, not a replacement for normal validator results. Return the complete sanitised output and exit code to consolidate any remaining confirmed compatibility corrections in PR #34. Do not infer account absence, successful preflight or bootstrap acceptance from this mode. Full regression/CI and owner review remain required before final corrective integration; no merge is requested by this diagnostic preparation.
+
 ## Confirmed namespace errors null compatibility — 2026-12-09
 
 Owner's actual retest on 6e918f4 confirmed `ns-errors-empty / field=errors / expected=array-empty / actual=null`, HTTP 200, no mutation. **The rejected field is now confirmed: explicit JSON null in errors.** Token permission, TLS, network and empty-result explanations are not the cause of this particular rejection. The remaining response fields have not yet passed the full validator in a live owner run.

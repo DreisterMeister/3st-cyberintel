@@ -31,6 +31,7 @@ CAPS = {"external_attempts": 50, "do_calls": 100, "rows_read": 5000,
 HEX = re.compile(r"^[a-f0-9]{32}$")
 API = "https://api.cloudflare.com/client/v4/accounts/"
 LIMIT = 1048576
+DISCOVERY_ENDPOINTS = ("account-subdomain", "scripts", "namespaces", "domains")
 
 
 def strict(raw, limit=LIMIT):
@@ -552,7 +553,7 @@ def main(argv=None):
     p.add_argument("--live", action="store_true")
     p.add_argument("--approved-plan", type=Path)
     p.add_argument("--resource-evidence", type=Path)
-    p.add_argument("--mode", choices=("plan", "preflight", "bootstrap", "smoke", "cleanup", "full"))
+    p.add_argument("--mode", choices=("plan", "preflight", "diagnose", "bootstrap", "smoke", "cleanup", "full"))
     p.add_argument("--bootstrap-receipt", type=Path)
     p.add_argument("--output", type=Path)
     args = p.parse_args(argv)
@@ -567,13 +568,15 @@ def main(argv=None):
         if not args.live:
             print(json.dumps(approval_template(root, args.account_id), indent=2, sort_keys=True))
             return 0
-        if mode in ("preflight", "bootstrap", "smoke", "cleanup"):
+        if mode in ("preflight", "diagnose", "bootstrap", "smoke", "cleanup"):
             from tools.cloudflare_bootstrap import PracticalExecutor, read_file, source_plan, receipt, save_receipt
+            if mode == "diagnose" and any((args.output, args.resource_evidence, args.bootstrap_receipt)):
+                raise PlanError("diagnostic_input_scope")
             if not args.approved_plan:
                 raise PlanError("explicit_source_plan_required")
             approval = read_file(args.approved_plan)
             source_plan(root, args.account_id, approval)
-            if mode != "preflight" and mode != "cleanup":
+            if mode not in ("preflight", "diagnose", "cleanup"):
                 verify_approval(root, args.account_id, approval)
             if mode == "bootstrap" and (not args.output or args.output.exists()):
                 raise PlanError("new_nonsecret_bootstrap_receipt_path_required")
@@ -585,14 +588,33 @@ def main(argv=None):
                 raise PlanError("one_time_actual_headroom_required")
             class ReadOnlyClient(Client):
                 def api(self, name, method="GET", *values, **options):
-                    if method != "GET": raise PlanError("read_only_preflight")
+                    if method != "GET" or mode == "diagnose" and name not in DISCOVERY_ENDPOINTS:
+                        raise PlanError("read_only_preflight")
                     return super().api(name, method, *values, **options)
                 def fixture(self, *values, **options):
                     raise PlanError("read_only_preflight")
-            kind = ReadOnlyClient if mode == "preflight" else Client
+                def observation(self, name):
+                    # Only diagnostic mode may inspect pre-envelope JSON, and
+                    # only these four fixed independent account GETs exist here.
+                    if mode != "diagnose" or name not in DISCOVERY_ENDPOINTS:
+                        raise PlanError("read_only_preflight")
+                    self.diagnostic_stage("preflight-account" if name == "account-subdomain" else "preflight-resources")
+                    self.diagnostics.request(name)
+                    path = self.routes()[name][0]
+                    headers = {"Authorization":"Bearer "+self._token, "Accept-Encoding":"identity",
+                               "User-Agent":"3ST-CyberIntel-Deployment/1"}
+                    _, raw, mime = self._request("GET", API+self.account+"/"+path, headers, None, statuses=(200,))
+                    if mime.split(";",1)[0].strip().lower() != "application/json":
+                        raise PlanError("api_media_type")
+                    return strict(raw)
+            kind = ReadOnlyClient if mode in ("preflight", "diagnose") else Client
             diagnostics.at("credential")
-            token = prompt_token("read-only preflight" if mode == "preflight" else "deployment")
-            client = kind(args.account_id, token, **({"diagnostics": diagnostics} if mode == "preflight" else {}))
+            token = prompt_token("read-only preflight" if mode in ("preflight", "diagnose") else "deployment")
+            client = kind(args.account_id, token, **({"diagnostics": diagnostics} if mode in ("preflight", "diagnose") else {}))
+            if mode == "diagnose":
+                from tools.cloudflare_discovery_diagnostic import run_discovery_diagnostic
+                # Executor/PracticalExecutor is deliberately never constructed.
+                return run_discovery_diagnostic(client)
             executor = PracticalExecutor(client, root, approval)
             if mode == "preflight":
                 result = executor.preflight()
@@ -632,14 +654,20 @@ def main(argv=None):
         # Do not serialize exception text or a credential-tainted execution/result
         # graph, even when currently inspected fields appear innocuous.
         emit_status(executor)
-        if (args.mode or ("full" if args.live else "plan")) == "preflight":
+        if (args.mode or ("full" if args.live else "plan")) in ("preflight", "diagnose"):
             diagnostics.fail(error)
             diagnostics.emit(executor is not None and executor.mutated is True)
         print("Execution stopped. No success claimed; inspect preflight prerequisites. If mutation began and cleanup could not be verified, disable Workers.dev/previews, check routes and remove FIXTURE_AUTH in the dashboard.", file=sys.stderr)
         return 1
     finally:
         if client:
-            client.close()
+            if args.mode == "diagnose":
+                try: client.close()
+                except Exception:
+                    print("Discovery diagnostic: session_close=failed mutation_attempted=false deployment_authorized=false", file=sys.stderr)
+                    return 1
+            else:
+                client.close()
 
 
 if __name__ == "__main__":
