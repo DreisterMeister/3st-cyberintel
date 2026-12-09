@@ -263,7 +263,11 @@ function renderProductResearch(content, fixtureDiscover = null) {
     });
     confirm.disabled = true;
     const clear = button("Clear product research", () => {invalidate();for (const input of Object.values(fields)) input.value = "";status.textContent = "Product research cleared. No input is saved.";});
-    form.append(discovery,clear);intro.append(form,status,choices,consentLabel,confirm,
+    const confirmation = el("section", "", "product-confirmation");
+    confirmation.setAttribute("aria-label","Explicit product confirmation");
+    confirmation.append(el("h4","Confirm reviewed identity"),consentLabel,confirm);
+    const actions = el("div", "", "scanner-actions");actions.append(discovery,clear);
+    form.append(actions);intro.append(form,status,choices,confirmation,
         el("p", "Review every candidate independently. CPE versions are identifiers, not universally comparable version numbers. Missing/wildcard versions and unsupported syntax remain unknown. Deprecated entries are never substituted. No vulnerability or safety conclusion follows from selection.", "muted"));
     content.append(intro);
     let page = null, selected = null, generation = 0, disposed = false;
@@ -285,7 +289,7 @@ function renderProductResearch(content, fixtureDiscover = null) {
             page = PRODUCT_RESEARCH.page(response);
             choices.append(el("legend", "Synthetic possible product identities — select one explicitly"));
             for (const r of page.records) {
-                const row = el("div", "", "product-candidate"), label = el("label",r.title), radio = el("input");
+                const row = el("div", "", "product-candidate"), label = el("label", "", "product-candidate-select"), radio = el("input");
                 radio.type = "radio";radio.name = "product-candidate";radio.value = r.id;
                 const mismatch = !!request.version && r.parsed.version !== request.version;
                 radio.disabled = r.deprecated || !r.parsed.concrete || mismatch;
@@ -294,12 +298,19 @@ function renderProductResearch(content, fixtureDiscover = null) {
                     selected = r.id;consent.checked = false;consent.disabled = false;confirm.disabled = true;
                     status.textContent = "Synthetic candidate selected, not confirmed. Review its identity, provenance and version before confirming.";
                 });
-                label.append(radio);row.append(label);
+                const identity = el("span", "", "product-candidate-identity"), heading = el("span", "", "product-candidate-heading");
+                heading.append(el("strong",r.title),el("span",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture", "severity severity-unknown"));
+                identity.append(heading,el("span",`Vendor: ${r.parsed.vendor} · Product: ${r.parsed.product} · Version: ${r.parsed.version ?? "Unknown — wildcard or unspecified"}`, "product-candidate-summary"));
+                label.append(radio,identity);row.append(label);
+                const cpe = el("p", "", "product-candidate-cpe");
+                cpe.append(el("span","CPE"),el("code",r.cpe));row.append(cpe);
+                const details = el("details", "", "product-candidate-details");
+                details.open = false;details.append(el("summary","Source and identity details"));
                 const metadata = el("dl", "", "scanner-comparison-grid");
                 for (const [key,value] of [["Vendor",r.parsed.vendor],["Product identifier",r.parsed.product],["CPE part",{a:"Application",o:"Operating system",h:"Hardware"}[r.parsed.part]],["CPE version",r.parsed.version ?? "Unknown — wildcard or unspecified"],["CPE identifier",r.cpe],["Deprecation",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture"],["Source",`SYNTHETIC fixture using NVD contract · ${r.id}`],["Fixture retrieval time",formatDate(r.retrieved_at)],["Source created / modified",`${formatDate(r.created)} / ${formatDate(r.modified)}`]]) {
                     const pair = el("div");pair.append(el("dt",key),el("dd",value));metadata.append(pair);
                 }
-                row.append(metadata);
+                details.append(metadata);row.append(details);
                 if (radio.disabled) row.append(el("p", mismatch ? "Researched version differs or is unknown. Revise the research input; no identity is substituted." : "Deprecated or unresolved identity/version — confirmation unavailable.", "warning"));
                 choices.append(row);
             }

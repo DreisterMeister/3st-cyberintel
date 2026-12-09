@@ -1,5 +1,13 @@
 # Project status
 
+## Product discovery presentation refinement — 2026-12-09
+
+Owner review of the synthetic preview found excessive density. Source comparison identified both an isolated preview wrapper (custom 1,000px main, missing actual workspace/sidebar/content) and the component's always-visible nine-field metadata grid. Candidate presentation now uses separate spaced cards with a left-hand radio, title/deprecation indicator, vendor/product/version summary and wrapped compact CPE. All metadata remains in native initially collapsed source/identity details; explicit confirmation has its own labelled section and existing scanner action layout. CPE validation, selection/confirmation handlers, provider contracts, unavailable production state and synthetic isolation are unchanged.
+
+The optional test preview exporter now inserts readable fictional candidates into the actual index.html shell with sidebar/topbar/workspace/content, removes application scripts to prevent I/O, and copies the exact stylesheet without layout overrides. A companion 390px iframe provides a mobile viewport over that same shell. Malicious-string canaries remain in security fixtures and are excluded from design previews. Previews are static presentation artifacts, not live research or browser/accessibility acceptance.
+
+Actual local Python **3.13.14**, pip check passed: **948 tests in 24.718s**, 947 regular passes and the unchanged original expected failure. All **1,021 frontend cases**, including **53 product research** and **149 scanner** cases, plus application syntax and whitespace checks passed. Three additional focused cases verify radio-first layout, collapsed complete metadata, separate confirmation and mobile/CPE-wrap styles. Final focused rerun after action-container alignment also passed. Updated-head Python 3.12/CodeQL remain separate PR delivery checks; no merge, production/provider activation, dependency, backend or operational-evidence changes.
+
 ## General product discovery interface foundation — 2026-12-09
 
 Based on owner-confirmed merged/published PR #41 main `33425a5`, the scanner adds a separate General Product Research view. Product name and optional vendor/exact version remain transient. Production discovery is honestly unavailable and disabled: no live source, endpoint, request, provider flag, fixture dataset or runtime activation is introduced. Existing package/CVE/import paths and budgets are unchanged.
