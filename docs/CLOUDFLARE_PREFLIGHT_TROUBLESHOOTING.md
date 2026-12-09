@@ -1,5 +1,21 @@
 # GET-only preflight troubleshooting
 
+## Namespace envelope refinement — 2026-12-09
+
+Owner's actual diagnostic now identifies `preflight-resources / namespaces / HTTP 200 / api-envelope`, with no mutation. This proves the namespace HTTP/media/JSON stages completed, not that discovery succeeded. In the previously reviewed head 611d799, exactly four predicate groups produce this category: root not an object; success missing/not exact true; errors missing/not an empty array; result missing. Explicit `result: []` already passes that gate. Pagination zero/multiple pages would instead produce `incomplete-listing`; invalid/null result with otherwise valid envelope reaches later state validation. **The actual rejected field is still unknown.** No raw account response was collected by the agent.
+
+[Official namespace API](https://developers.cloudflare.com/api/resources/durable_objects/subresources/namespaces/methods/list/) marks result/result_info and pagination properties optional; errors/messages are arrays and success must be true. Response pagination numbers have no documented positive minimum; requested page starts at one. Resource identity properties are optional in the schema. These facts do not make absent discovery data proof of absence.
+
+Namespace-only compatibility now permits an omitted result only with explicit global `total_count=0` and consistent pagination; explicit empty arrays support zero or one total page. No missing/null listing is otherwise converted to empty. Global envelope validation is unchanged. Explicit success/empty errors remain mandatory; messages may be omitted as before, but present messages must be an array of objects. Whole nonnegative integer pagination values must agree with actual length; only first-page discovery below the existing 100-item cap is accepted. Fractions/booleans/coercion, contradictory totals, multiple pages and identity-incomplete resources fail closed. Returned resources need validated id/script/class to rule out an unknown namespace belonging to this Worker; missing optional identity is not silently ignored. Existing migration/storage/namespace protections still apply.
+
+Failed namespace validation now adds one closed structural line, for example (synthetic, not an owner observation):
+
+```text
+Namespace validation: rule=ns-errors-empty field=errors expected=array-empty actual=missing relation=none
+```
+
+Only fixed rule/field/type/presence/relationship enums are output, never server strings, counts, identifiers or raw JSON. `ns-result-zero-proof` means an omitted result lacks sufficient global-zero evidence; `ns-count-consistency` plus `greater-than-result` means incomplete/conflicting discovery; `ns-complete-pages` rejects incompatible pagination. Preserve and share both diagnostic lines and exit code only. Do not add HTTP debug logging or persist the response. The existing GET-only command below is unchanged, expired local evidence still allows diagnosis, and no timestamp/plan/receipt/journal is refreshed. A successful GET-only owner retest is required before claiming live compatibility. Before bootstrap, separately ensure current valid owner evidence/expiry and exact reviewed source/account/state; no bootstrap is performed by diagnosis.
+
 ## Confirmed implementation findings
 
 The owner reported the hidden token prompt, `No mutation attempted.`, `Final disabled-state readbacks NOT verified.`, the fixed abort message and exit 1. In the original merged executor, that exact two-line status means a Client and PracticalExecutor already existed: local source-plan checks and local token grammar had passed. It does not prove remote token validity or account authorization. Earlier plan/file/token-format failures instead print `No mutation attempted; secure handoff/preflight incomplete.`

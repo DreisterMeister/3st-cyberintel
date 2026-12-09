@@ -172,6 +172,9 @@ class Client:
             return raw, mime
         if mime.split(";", 1)[0].strip().lower() != "application/json":
             raise PlanError("api_media_type")
+        if name == "namespaces":
+            from tools.cloudflare_namespace_envelope import namespace_envelope
+            return namespace_envelope(strict(raw), self.diagnostics)
         return envelope(raw)
 
     def fixture(self, subdomain, secret, fixture_id, *, authorized=True):

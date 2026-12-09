@@ -36,6 +36,24 @@ CATEGORIES = tuple(sorted(set(REASONS.values()))) + (
     "http-authentication", "http-authorization", "http-rate-limit", "http-redirect",
     "http-server", "http-rejected", "tls", "proxy", "timeout", "network", "local-file",
     "unexpected-error", "unknown")
+NAMESPACE_RULES = ("ns-root-object", "ns-success-true", "ns-errors-empty", "ns-messages-array",
+    "ns-info-object", "ns-pagination-integer", "ns-result-zero-proof", "ns-result-array",
+    "ns-result-bound", "ns-first-page", "ns-page-size", "ns-page-capacity",
+    "ns-count-consistency", "ns-complete-pages", "ns-item-object", "ns-item-identity",
+    "ns-item-unique", "ns-item-storage-type", "ns-item-name-type")
+NAMESPACE_FIELDS = ("root", "success", "errors", "messages", "result_info", "result",
+    "result_info.page", "result_info.per_page", "result_info.count", "result_info.total_count",
+    "result_info.total_pages", "result.item", "result.item.id", "result.item.script",
+    "result.item.class", "result.item.use_sqlite", "result.item.name")
+NAMESPACE_EXPECTED = ("object", "boolean-true", "array-empty", "array-of-objects",
+    "nonnegative-integer", "array-or-proven-zero", "array", "below-page-cap", "first-page",
+    "requested-page-bound", "covers-result", "equals-result-length", "complete-single-page",
+    "resource-identity", "unique-identity", "boolean", "bounded-string")
+NAMESPACE_ACTUAL = ("missing", "null", "boolean-true", "boolean-false", "integer-zero",
+    "integer-positive", "integer-negative", "number", "array-empty", "array-nonempty",
+    "object", "string", "unknown")
+NAMESPACE_RELATIONS = ("none", "at-or-above-limit", "not-first", "outside-limit",
+    "less-than-result", "greater-than-result", "inconsistent-pages", "duplicate")
 
 
 def member(value, choices, fallback):
@@ -50,10 +68,17 @@ class PreflightDiagnostics:
     def at(self, stage):
         self.stage = member(stage, STAGES, "unknown")
         self.endpoint, self.status, self.category = "none", None, None
+        self.namespace_failure = None
 
     def request(self, endpoint):
         self.endpoint = member(endpoint, ENDPOINTS, "none")
         self.status, self.category = None, None
+        self.namespace_failure = None
+
+    def namespace_rejection(self, rule, field, expected, actual, relation="none"):
+        self.namespace_failure = (member(rule, NAMESPACE_RULES, "unknown"),
+            member(field, NAMESPACE_FIELDS, "unknown"), member(expected, NAMESPACE_EXPECTED, "unknown"),
+            member(actual, NAMESPACE_ACTUAL, "unknown"), member(relation, NAMESPACE_RELATIONS, "none"))
 
     def response(self, status):
         self.status = int(status) if type(status) is int and 100 <= status <= 599 else None
@@ -86,3 +111,12 @@ class PreflightDiagnostics:
         status = str(int(self.status)) if type(self.status) is int and 100 <= self.status <= 599 else "none"
         mutation = "true" if mutation_attempted is True else "false"
         print(f"Preflight diagnostic: stage={stage} endpoint={endpoint} http_status={status} category={category} mutation_attempted={mutation}")
+        if endpoint == "namespaces" and type(self.namespace_failure) is tuple and len(self.namespace_failure) == 5:
+            rule, field, expected, actual, relation = self.namespace_failure
+            # Re-validate at output; incidental/modified state is never trusted.
+            rule = member(rule, NAMESPACE_RULES, "unknown")
+            field = member(field, NAMESPACE_FIELDS, "unknown")
+            expected = member(expected, NAMESPACE_EXPECTED, "unknown")
+            actual = member(actual, NAMESPACE_ACTUAL, "unknown")
+            relation = member(relation, NAMESPACE_RELATIONS, "none")
+            print(f"Namespace validation: rule={rule} field={field} expected={expected} actual={actual} relation={relation}")
