@@ -1,5 +1,25 @@
 # General historical product lookup contract — draft v1
 
+## Mandatory pre-activation review backlog — PR #43, 2026-12-09
+
+Independent review approved only isolated transport head `0202db6f4ef026a5076f23e16832b730e8c6a7af`, integrated as `c2719f5e7df03ac40a662f7ae609fb5638f83280`. This approval is not managed-runtime acceptance or permission for provider activation. The following findings remain open; these documentation notes introduce no compatibility exception, breaker change or live test.
+
+### Runtime HTTP compatibility — required before activation
+
+Verify actual Cloudflare Workers fetch behavior for `Accept-Encoding: identity`, automatic response decompression, the observed `Content-Encoding` representation, `Content-Length` versus decoded body length, response URL serialization, and timeout/cancellation behavior. Mocked Node/HTTP results do not prove these managed-runtime semantics. Preserve strict limits on the bytes actually consumed and on the decoded response body, existing chunk/time limits and strict validation. Any observed mismatch requires an evidence-based, separately reviewed correction; do not speculate, accept compressed/decoded length discrepancies blindly, or relax bounds to make fixtures pass. No such runtime observations or exceptions are claimed here.
+
+### Circuit breaker recovery policy — required before activation
+
+Explicitly review the operational consequences of the current indefinite breaker states after HTTP 403 and HTTP 429 without a valid supported Retry-After. Do not infer a temporary quota reset from an access denial or missing/unsupported header. Evaluate a documented bounded recovery policy with controlled probes, defined authorization/stop conditions and unchanged daily/per-action/pacing/lease/concurrency/resource budgets. Every future probe must be accounted for before I/O and must not refund consumed attempts or bypass admission. This is a future policy review, not an implemented probe/reset procedure. Preserve GlobalAdmission, its namespace, migration v1 and all persistent accounting: no reset, deletion, recreation, stale-state restore or quota rollback. The current breaker implementation remains unchanged.
+
+### Additional deferred observations
+
+- Review deadline and `performance.now` semantics on the managed runtime, including monotonic versus wall-clock observations, timer scheduling and synchronous processing. A cooperative deadline is not proof of a hard CPU/runtime ceiling.
+- Review a successful `finish` at the timeout boundary: distinguish durable completion from caller-visible timeout/output suppression, with no duplicate finish, refund or silent accounting reset. Add focused boundary evidence in a separately scoped implementation/test change if needed.
+- Consider improving transport code readability through a separate behavior-preserving change; do not mix refactoring into this reviewed integration.
+
+The earlier PR #42 trusted-selection qualifier and case-insensitive duplicate prerequisites remain open independently. Production Worker routes stay disconnected from the transport, the upload graphs exclude it, and no production NVD provider calls are enabled by this integration.
+
 ## Isolated NVD CPE transport — 2026-12-09
 
 `backend/cloudflare/nvd_cpe_transport.mjs` implements one unconnected, injection-only `discoverNvdCpe` function. No default fetch, API key, public caller, release/fixture upload-graph entry or provider flag is added. Existing Worker routes still return unavailable even with all flags enabled. `plans.mjs` generates the sole GET destination and encoded parameters after existing discovery validation. The existing normalizer now rejects nonzero discovery response offsets; its existing CVE-page handling is unchanged.
