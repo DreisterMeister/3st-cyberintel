@@ -70,7 +70,7 @@ class PreflightDiagnostics:
         self.endpoint, self.status, self.category = "none", None, None
         self.namespace_failure = None
 
-    def request(self, endpoint):
+    def request(self, endpoint, method="GET"):
         self.endpoint = member(endpoint, ENDPOINTS, "none")
         self.status, self.category = None, None
         self.namespace_failure = None

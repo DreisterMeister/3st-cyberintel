@@ -1,5 +1,9 @@
 # Architecture
 
+## Phase 6.4f incident: resource-preserving read-only reconciliation
+
+Owner's first failed bootstrap left a newly visible SQLite GlobalAdmission namespace and no visible dashboard Worker/receipt. This is partial remote state, not a pristine target or a confirmed orphan. [Incident controls and contract review](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md) suspend retries, preserve namespace identity and separate bounded GET-only inventory/dependent observations from deployment authority. Bootstrap diagnostics preserve the primary failure before independent recovery errors; cumulative readback events or HTTP acceptance cannot certify the entire disabled deployment. Existing normal orphan/migration/source/flag/completeness checks remain fail-closed. No orphan adoption/reset, receipt synthesis, new provider/Worker implementation or resource-budget change; exact API state and supported namespace-preserving recovery remain pending owner read-only evidence.
+
 ## Phase 6.4f — practical bootstrap and observation stages
 
 [Current REST handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03) separates GET-only preflight, exact disabled bootstrap, fresh-namespace four-attempt smoke and read-only deferred metrics from full RT acceptance and future production. Bootstrap removes the per-fixture EvidenceMonitor dependency without weakening account/source/migration/namespace/flag/readback/cleanup controls. Historical `full` keeps its strict receipt adapter. No agent Cloudflare API/mutation/runtime execution occurred; owner executes local getpass commands.

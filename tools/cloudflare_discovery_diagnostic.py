@@ -142,13 +142,17 @@ def safe_value(value):
 
 
 class BoundedOutput:
-    def __init__(self):self.used=0;self.truncated=False
+    def __init__(self, bootstrap=False):
+        self.used=0;self.truncated=False;self.bootstrap=bootstrap is True
     def write(self, line):
         # Callers pass fixed labels plus revalidated primitive observations only.
         if self.truncated:return
         size=len(line.encode("ascii"))+1
         if self.used+size>MAX_OUTPUT_BYTES-120:
-            print("Discovery diagnostic: output=truncated mutation_attempted=false deployment_authorized=false")
+            if self.bootstrap:
+                print("Bootstrap diagnostic: output=truncated deployment_authorized=false")
+            else:
+                print("Discovery diagnostic: output=truncated mutation_attempted=false deployment_authorized=false")
             self.truncated=True;return
         self.used+=size;print(line)
 
