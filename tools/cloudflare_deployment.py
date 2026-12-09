@@ -1,7 +1,7 @@
 """Offline-only, dependency-free Cloudflare ES-module deployment preparation.
 
-No credential discovery or live CLI mode here. The separate explicit executor
-requires an approved source plan, supplied client and resource observer.
+No credential discovery or live CLI mode here. The legacy custom REST executor
+is retired for mutations; only independent read-only verification remains.
 The multipart body is data to review, never authority to deploy.
 """
 import argparse
@@ -204,10 +204,7 @@ def validate_response(raw, operation, status=200):
 
 
 def execute_live(*args, **kwargs):
-    if args or set(kwargs) != {"client", "root", "approval", "monitor"} or any(v is None for v in kwargs.values()):
-        raise PlanError("live_deployment_requires_separately_approved_executor")
-    from tools.cloudflare_executor import Executor
-    return Executor(**kwargs).run()
+    raise PlanError("legacy_cloudflare_mutations_disabled")
 
 
 def main(argv=None):

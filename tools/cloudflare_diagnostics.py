@@ -5,7 +5,7 @@ from tools.cloudflare_deployment import PlanError
 
 STAGES = ("local-plan", "credential", "preflight-account", "preflight-billing",
           "preflight-resources", "preflight-release", "preflight-owner-evidence", "unknown")
-ENDPOINTS = ("none", "account-subdomain", "subscriptions", "scripts", "namespaces", "domains",
+ENDPOINTS = ("none", "account-subdomain", "subscriptions", "scripts", "namespaces", "domains", "script-settings",
              "settings", "content", "exposure", "secrets", "deployments", "versions", "tails")
 REASONS = {
     "approved_source_mismatch": "source-integrity", "approval_expired": "plan-expired",
@@ -70,7 +70,7 @@ class PreflightDiagnostics:
         self.endpoint, self.status, self.category = "none", None, None
         self.namespace_failure = None
 
-    def request(self, endpoint):
+    def request(self, endpoint, method="GET"):
         self.endpoint = member(endpoint, ENDPOINTS, "none")
         self.status, self.category = None, None
         self.namespace_failure = None

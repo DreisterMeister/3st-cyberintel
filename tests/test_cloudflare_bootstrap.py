@@ -14,6 +14,8 @@ from tools.cloudflare_bootstrap import PracticalExecutor, SmokeJournal, SMOKE_CA
 from test_cloudflare_executor import Service, approved, ROOT, ACCOUNT, TOKEN, NAMESPACE
 
 
+# Preserve historical failure/safeguard assertions with synthetic I/O only.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestPracticalBootstrap(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.folder=Path(temp.name)
@@ -222,10 +224,12 @@ class TestPracticalBootstrap(unittest.TestCase):
         token.assert_not_called();session.assert_not_called()
 
     def test_cli_bootstrap_getpass_and_nonsecret_output(self):
+        # Superseded successful execution now requires no prompt or receipt.
         path=self.folder/'approved.json';path.write_bytes(canonical(self.plan));out=self.folder/'receipt.json'
-        with patch('requests.Session',return_value=self.service),patch('tools.cloudflare_executor.prompt_token',return_value=TOKEN),patch('sys.stdout',new_callable=io.StringIO) as stdout:
+        with patch('requests.Session') as session,patch('tools.cloudflare_executor.prompt_token') as prompt,patch('sys.stdout',new_callable=io.StringIO) as stdout,patch('sys.stderr',new_callable=io.StringIO):
             code=main(['--account-id',ACCOUNT,'--live','--mode','bootstrap','--approved-plan',str(path),'--output',str(out)])
-        self.assertEqual(code,0);self.assertNotIn(TOKEN,stdout.getvalue());self.assertTrue(out.exists())
+        self.assertEqual(code,1);self.assertNotIn(TOKEN,stdout.getvalue());self.assertFalse(out.exists())
+        prompt.assert_not_called();session.assert_not_called()
 
     def test_cli_preflight_get_only_even_with_writable_token(self):
         path=self.folder/'approved.json';path.write_bytes(canonical(approval_template(ROOT,ACCOUNT)))

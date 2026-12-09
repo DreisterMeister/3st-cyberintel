@@ -13,6 +13,8 @@ from test_cloudflare_executor import ACCOUNT, TOKEN, ROOT, NAMESPACE, Service, R
 import test_cloudflare_diagnostics as diagnostic_fixtures
 
 
+# Archived mutation algorithms run only against the synthetic Service.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestNamespaceEnvelope(unittest.TestCase):
     def empty(self, **extra): return {"success": True, "errors": [], "result": [], **extra}
 
@@ -189,6 +191,7 @@ class TestNamespaceStructuralDiagnostic(unittest.TestCase):
         self.assertNotIn(TOKEN,out.getvalue());self.assertIn("rule=unknown field=unknown",out.getvalue())
 
 
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestNamespaceNullCompatibility(unittest.TestCase):
     def value(self, **extra):
         return {"success":True,"errors":None,"result":[],**extra}

@@ -1,5 +1,23 @@
 # Architecture
 
+## Deployment phase closure: read-only verification retained
+
+The owner closed this engineering phase without further Cloudflare mutation. [Closure and bounded current-state assessment](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) supersede the rejected telemetry recovery proposal. Its unnecessary PATCH capability and dedicated tests/guide are removed. Legacy bootstrap, smoke, cleanup and full CLI modes (including implicit live full) are rejected before credentials/network/files. Direct executor mutation methods, alternate execute_live and the Client HTTP/fixture paths also reject mutations. No runtime flag, environment or approved-plan override exists. Historical algorithms and namespace safeguards remain for audit and isolated synthetic fault injection; existing tests explicitly mock only the new retirement guard with in-memory transports, while separate unpatched tests prove the barriers.
+
+Offline planning and independent Python GET-only preflight/diagnose/reconcile remain. Validation failure must not authorize another deployment. Retire the custom REST executor as the normal mutation mechanism; evaluate an exact-version Wrangler GitHub Actions workflow separately only when deployment is actually needed. No replacement workflow/tooling/credentials are introduced. Official dashboard evidence can support a bounded owner-assisted current-state assessment, without asserting unobserved nested telemetry/Agents, complete route review, bootstrap success or runtime/cost/privacy acceptance. Historical operational artifacts remain unchanged.
+
+## Telemetry-only recovery decision within existing Phase 6.4f
+
+Historical decision, superseded above: API evidence resolved versions/deployments/content; the [now rejected settings-only proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) retained unknown observability null and corrected only tail-evidence attribution. Its proposed PATCH is not a current next step. Historical failed-bootstrap evidence, namespace preservation and all runtime/public/provider gates remain.
+
+## Existing Worker readback verification in Phase 6.4f
+
+Owner API evidence now confirms Worker/matching SQLite namespace/v1 despite prior dashboard absence. [Consolidated readback rules](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#existing-worker-api-evidence-and-consolidated-readback-correction--2026-12-09) add endpoint-only versions null compatibility and one conditional authoritative script-settings GET for omitted combined observability, never a disabled default. Logs/tracing and other explicit controls must be observed, references require a validated complete version inventory, and deployment diagnostics separate unavailability from inconsistency. Reconciliation remains GET-only/no authority/no evidence writer. Any future current-state attestation is distinct from the absent bootstrap receipt and requires real source/account/namespace/version/security/route/time evidence; none is generated here. No redeployment or initial migration is justified merely to obtain successful output.
+
+## Phase 6.4f incident: resource-preserving read-only reconciliation
+
+Owner's first failed bootstrap left a newly visible SQLite GlobalAdmission namespace and no visible dashboard Worker/receipt. This is partial remote state, not a pristine target or a confirmed orphan. [Incident controls and contract review](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md) suspend retries, preserve namespace identity and separate bounded GET-only inventory/dependent observations from deployment authority. Bootstrap diagnostics preserve the primary failure before independent recovery errors; cumulative readback events or HTTP acceptance cannot certify the entire disabled deployment. Existing normal orphan/migration/source/flag/completeness checks remain fail-closed. No orphan adoption/reset, receipt synthesis, new provider/Worker implementation or resource-budget change; exact API state and supported namespace-preserving recovery remain pending owner read-only evidence.
+
 ## Phase 6.4f — practical bootstrap and observation stages
 
 [Current REST handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03) separates GET-only preflight, exact disabled bootstrap, fresh-namespace four-attempt smoke and read-only deferred metrics from full RT acceptance and future production. Bootstrap removes the per-fixture EvidenceMonitor dependency without weakening account/source/migration/namespace/flag/readback/cleanup controls. Historical `full` keeps its strict receipt adapter. No agent Cloudflare API/mutation/runtime execution occurred; owner executes local getpass commands.

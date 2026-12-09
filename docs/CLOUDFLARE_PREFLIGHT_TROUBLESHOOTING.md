@@ -1,5 +1,7 @@
 # GET-only preflight troubleshooting
 
+**Current boundary — 2026-12-09:** [deployment phase closure](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) retains GET-only preflight/diagnose/reconcile but disables all legacy mutating modes. Earlier bootstrap/cleanup/smoke advice is historical, not executable recovery guidance. Null telemetry remains unknown; dashboard evidence does not weaken API validators.
+
 ## Consolidated Domains correction — 2026-12-09
 
 Owner completed diagnostic mode on head `26de6ee`: all four GETs returned HTTP 200, inspection complete, exit 0, no mutation and no deployment authority. Account-subdomain returned a valid subdomain string in an object; scripts returned an explicit empty array, both with true success, empty errors/messages and omitted pagination. Namespaces returned true success, null errors/messages, an explicit empty array, first page, positive page size and zero count/total count, with total pages absent and no findings. Domains returned the same empty structure but page size zero, producing exactly `errors-empty+messages-shape+page-size`. These are owner observations, not agent API verification or successful normal preflight.

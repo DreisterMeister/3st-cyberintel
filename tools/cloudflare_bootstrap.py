@@ -99,7 +99,9 @@ class PracticalExecutor(Executor):
         return {"state": state, "owner_prerequisites_ready": ready, "billing": billing}
 
     def bootstrap(self):
+        self.client.reject_mutation()
         self.cleanup_verified = False
+        self.diagnostic_stage("bootstrap-start")
         verify_approval(self.root, self.client.account, self.approval)
         state = self.preflight()["state"]
         try:
@@ -108,6 +110,7 @@ class PracticalExecutor(Executor):
                 self.exposure(False)
             self.upload(initial=not state["exists"], fixture=False)
             final = self.inspect()
+            self.diagnostic_stage("secrets")
             if final["workers_dev"] or final["previews_enabled"] or self.client.api("secrets") != []:
                 raise PlanError("bootstrap_final_state_unverified")
             self.cleanup_verified = True
@@ -116,11 +119,13 @@ class PracticalExecutor(Executor):
                 "source_hash": self.approval["source_hashes"]["release"], "namespace_id": self.namespace,
                 "version_id": version, "created_namespace": not state["exists"],
                 "disabled_verified": True, "observed_at": int(time.time())}, self.client.account, self.root)
-        except BaseException:
+        except BaseException as error:
+            self.capture_failure(error)
             if self.mutated: self.cleanup()
             raise
 
     def smoke(self, bootstrap_receipt, headroom, journal_dir):
+        self.client.reject_mutation()
         self.cleanup_verified = False
         verify_approval(self.root, self.client.account, self.approval)
         proof = receipt(bootstrap_receipt, self.client.account, self.root)

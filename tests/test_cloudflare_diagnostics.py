@@ -18,6 +18,8 @@ from test_cloudflare_executor import ACCOUNT, TOKEN, ROOT, Service, Reply, appro
 PRIVATE = "PRIVATE_RESPONSE_HEADER_BODY_PERSON_CANARY"
 
 
+# The one historical bootstrap setup uses only Service; CLI mutations stay blocked.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestPreflightDiagnostics(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)

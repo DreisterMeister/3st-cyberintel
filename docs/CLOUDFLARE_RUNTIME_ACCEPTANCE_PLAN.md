@@ -1,5 +1,7 @@
 # Cloudflare toolchain and runtime acceptance — Phase 6.4c
 
+**Historical runtime/deployment instructions withdrawn — 2026-12-09.** [Engineering phase closure](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) disables legacy REST mutation, cleanup and smoke entry points. No full managed-runtime/cost/privacy acceptance is claimed and no live fixture or future tooling workflow is authorized. Preserve the acceptance requirements and prior evidence below as history.
+
 ## Phase 6.4f — staged execution and measurement boundary
 
 [Executable owner handoff](CLOUDFLARE_REST_DEPLOYMENT_PLAN.md#phase-64f--executable-owner-handoff-2026-12-03) separates offline plan, GET-only preflight, disabled bootstrap, four-attempt smoke, full acceptance and future production. No Cloudflare operation was executed during implementation. Bootstrap requires source/account/owner prerequisites, not 120-second resource receipts; historical `full` retains its adapter and does not itself complete RT-01–13.

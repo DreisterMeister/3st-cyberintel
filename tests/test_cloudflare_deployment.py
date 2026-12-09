@@ -244,7 +244,7 @@ class TestDeploymentPackage(unittest.TestCase):
                 validate_response(raw, "disabled-exposure")
 
     def test_no_live_executor(self):
-        with self.assertRaisesRegex(PlanError, "separately_approved"):
+        with self.assertRaisesRegex(PlanError, "legacy_cloudflare_mutations_disabled"):
             execute_live("PRIVATE_SENTINEL")
 
     def test_cli_needs_no_credentials_or_network(self):

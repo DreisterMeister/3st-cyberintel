@@ -1,7 +1,7 @@
-"""Explicit, bounded Cloudflare REST executor. Default CLI operation is offline.
+"""Bounded Cloudflare read-only verification; legacy mutations are retired.
 
 No environment/credential-store discovery. A live operator enters a dedicated
-token through getpass in their own terminal. Never log requests/responses/secrets.
+token through getpass for read-only checks. Never log requests/responses/secrets.
 """
 import argparse
 import getpass
@@ -68,6 +68,10 @@ class AmbiguousMutation(PlanError):
 
 
 class Client:
+    def reject_mutation(self):
+        # Permanently retired. No CLI flag, plan, token or environment override.
+        raise PlanError("legacy_cloudflare_mutations_disabled")
+
     def __init__(self, account, token, session=None, clock=time.monotonic, diagnostics=None):
         if not isinstance(account, str) or not HEX.fullmatch(account):
             raise PlanError("invalid_account")
@@ -98,6 +102,7 @@ class Client:
                 "domains": ("workers/domains", {"GET"}),
                 "subscriptions": ("subscriptions", {"GET"}),
                 "upload": (script, {"PUT"}), "settings": (script + "/settings", {"GET"}),
+                "script-settings": (script + "/script-settings", {"GET"}),
                 "content": (script + "/content/v2", {"GET"}),
                 "exposure": (script + "/subdomain", {"GET", "POST"}),
                 "secrets": (script + "/secrets", {"GET", "PUT"}),
@@ -107,12 +112,24 @@ class Client:
                 "tails": (script + "/tails", {"GET"})}
 
     def _request(self, method, url, headers, data, *, mutation=False, cleanup=False, statuses=(200, 404)):
+        # Preserve the existing analytics query transport, never GraphQL mutation
+        # or subscription. It cannot target Workers REST or runtime endpoints.
+        analytics_query = False
+        if method == "POST" and url == "https://api.cloudflare.com/client/v4/graphql":
+            value = strict(data, 16384)
+            document = value.get("query") if isinstance(value, dict) and set(value) == {"query"} else None
+            analytics_query = (isinstance(document, str) and len(document) <= 8192
+                and document.startswith("query{") and not re.search(r"\b(?:mutation|subscription)\b", document))
+        if method != "GET" and not analytics_query or mutation or cleanup:
+            self.reject_mutation()
         # Cleanup has an independent small deadline, not an expired test budget.
         deadline = min(self.deadline, self.clock() + 20) if not cleanup else self.clock() + 20
         if self.clock() >= deadline:
             raise PlanError("deadline_exceeded")
         response = None
         try:
+            if self.diagnostics is not None and hasattr(self.diagnostics, "sending"):
+                self.diagnostics.sending(mutation)
             response = self.session.request(method, url, headers=headers, data=data,
                                             timeout=(5, 5), verify=True,
                                             allow_redirects=False, stream=True)
@@ -140,6 +157,8 @@ class Client:
                 raise PlanError("response_incomplete")
             return response.status_code, body, response.headers.get("Content-Type", "")
         except AmbiguousMutation:
+            if self.diagnostics is not None:
+                self.diagnostics.fail(AmbiguousMutation("mutation_outcome_requires_reconciliation"))
             raise
         except (requests.RequestException, PlanError, OSError) as error:
             if self.diagnostics is not None:
@@ -152,8 +171,10 @@ class Client:
                 response.close()
 
     def api(self, name, method="GET", value=None, body=None, content_type=None, *, missing=False, cleanup=False):
+        if method != "GET" or cleanup:
+            self.reject_mutation()
         if self.diagnostics is not None:
-            self.diagnostics.request(name)
+            self.diagnostics.request(name, method)
         if name not in self.routes() or method not in self.routes()[name][1] or value is not None and body is not None:
             raise PlanError("destination_not_allowlisted")
         path = self.routes()[name][0]
@@ -173,15 +194,24 @@ class Client:
             return raw, mime
         if mime.split(";", 1)[0].strip().lower() != "application/json":
             raise PlanError("api_media_type")
+        if self.diagnostics is not None and hasattr(self.diagnostics, "observe"):
+            self.diagnostics.observe(strict(raw))
         if name == "namespaces":
             from tools.cloudflare_namespace_envelope import namespace_envelope
             return namespace_envelope(strict(raw), self.diagnostics)
         if name == "domains":
             from tools.cloudflare_domains_envelope import domains_envelope
             return domains_envelope(strict(raw))
-        return envelope(raw)
+        if name == "versions":
+            from tools.cloudflare_readback_validation import versions_envelope
+            return versions_envelope(strict(raw))
+        result = envelope(raw)
+        if self.diagnostics is not None and hasattr(self.diagnostics, "acknowledged"):
+            self.diagnostics.acknowledged()
+        return result
 
     def fixture(self, subdomain, secret, fixture_id, *, authorized=True):
+        self.reject_mutation()
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", subdomain) or fixture_id not in IDS:
             raise PlanError("fixture_destination_rejected")
         url = "https://" + WORKER + "." + subdomain + ".workers.dev/_fixtures"
@@ -306,18 +336,35 @@ class Executor:
         self.events, self.attempts = [], 0
         self.cleanup_verified = False
 
+    def diagnostic_stage(self, stage, retain_request=False):
+        if self.client.diagnostics is not None and hasattr(self.client.diagnostics, "capture"):
+            if retain_request:
+                from tools.cloudflare_operation_diagnostics import STAGES
+                from tools.cloudflare_diagnostics import member
+                self.client.diagnostics.stage = member(stage, STAGES, "unknown")
+            else:
+                self.client.diagnostic_stage(stage)
+
+    def capture_failure(self, error):
+        if self.client.diagnostics is not None and hasattr(self.client.diagnostics, "capture"):
+            self.client.diagnostics.capture(error)
+
     def exposure(self, enabled, cleanup=False):
+        self.client.reject_mutation()
+        self.diagnostic_stage("exposure-write")
         try:
             self.client.api("exposure", "POST", {"enabled": enabled, "previews_enabled": False}, cleanup=cleanup)
         except AmbiguousMutation:
             # A readback can reconcile only this exact desired exposure state.
             self.events.append("exposure_mutation_reconciled_by_readback")
+        self.diagnostic_stage("exposure-read")
         result = self.client.api("exposure", cleanup=cleanup)
         if result != {"enabled": enabled, "previews_enabled": False}:
             raise PlanError("exposure_readback_failed")
         self.events.append({"workers_dev": enabled, "previews_enabled": False})
 
     def snapshot(self, cleanup=False):
+        self.diagnostic_stage("snapshot")
         scripts = self.client.api("scripts", cleanup=cleanup)
         namespaces = self.client.api("namespaces", cleanup=cleanup)
         domains = self.client.api("domains", cleanup=cleanup)
@@ -350,9 +397,11 @@ class Executor:
         state = self.snapshot(cleanup)
         if not state["exists"]:
             raise PlanError("worker_absent")
+        self.diagnostic_stage("settings")
         settings = self.client.api("settings", cleanup=cleanup)
         if not isinstance(settings, dict) or settings.get("compatibility_date") != COMPATIBILITY_DATE or settings.get("compatibility_flags", []) != [] or settings.get("observability", {}).get("enabled") is not False or settings.get("logpush") is not False or settings.get("tail_consumers", []) != []:
             raise PlanError("disabled_settings_unverified")
+        self.diagnostic_stage("bindings", retain_request=True)
         bindings = settings.get("bindings")
         if not isinstance(bindings, list):
             raise PlanError("bindings_unverified")
@@ -368,16 +417,20 @@ class Executor:
                 raise PlanError("namespace_binding_mismatch")
             if name == "FIXTURE_AUTH" and binding.get("type") != "secret_text":
                 raise PlanError("fixture_secret_binding_unverified")
+        self.diagnostic_stage("tails")
         if self.client.api("tails", cleanup=cleanup) != []:
             raise PlanError("active_tail_unverified")
+        self.diagnostic_stage("content")
         raw, mime = self.client.api("content", cleanup=cleanup)
         verify_content(raw, mime, modules(self.root, fixture)[0])
+        self.diagnostic_stage("versions")
         versions = self.client.api("versions", cleanup=cleanup)
-        deployments = self.client.api("deployments", cleanup=cleanup)
         items = versions.get("items") if isinstance(versions, dict) else None
         if not isinstance(items, list) or not all(isinstance(v, dict) for v in items):
             raise PlanError("versions_unverified")
         version_ids = {v.get("id") for v in items}
+        self.diagnostic_stage("deployments")
+        deployments = self.client.api("deployments", cleanup=cleanup)
         current = deployments.get("deployments", []) if isinstance(deployments, dict) else []
         if not current or len(current[0].get("versions", [])) != 1:
             raise PlanError("deployment_unverified")
@@ -388,6 +441,7 @@ class Executor:
         return state
 
     def upload(self, initial=False, fixture=False, cleanup=False):
+        self.client.reject_mutation()
         if cleanup:
             # Expiry terminates tests, not emergency restoration of already
             # approved exact disabled bytes. Never bypass source integrity.
@@ -400,6 +454,7 @@ class Executor:
         mode = "initial" if initial else "update-v1"
         if initial and self.approval["allow_inert_first_upload"] is not True:
             raise PlanError("initial_exposure_not_approved")
+        self.diagnostic_stage("package")
         package = prepare(self.root, mode, state, fixture)
         # Compare the actual packaged snapshot, not just a prior filesystem read.
         digest = sha256(canonical({"metadata": package["metadata"],
@@ -409,10 +464,14 @@ class Executor:
         if digest != self.approval["source_hashes"][key]:
             raise PlanError("packaged_source_changed")
         self.mutated = True  # Before sending: even a timeout must enter cleanup.
+        self.diagnostic_stage("upload")
         try:
             self.client.api("upload", "PUT", body=package["multipart"],
                             content_type=package["plan"]["operations"][0]["content_type"], cleanup=cleanup)
-        except (AmbiguousMutation, PlanError):
+        except (AmbiguousMutation, PlanError) as error:
+            self.capture_failure(error)
+            if self.client.diagnostics is not None and hasattr(self.client.diagnostics, "begin_recovery"):
+                self.client.diagnostics.begin_recovery()
             # Inspect/reconcile; never repeat the initial migration automatically.
             self.exposure(False, cleanup=True)
             self.inspect(fixture, cleanup=True)
@@ -421,6 +480,8 @@ class Executor:
         self.inspect(fixture, cleanup)
 
     def remove_secret(self, cleanup=False):
+        self.client.reject_mutation()
+        self.diagnostic_stage("secrets")
         listed = self.client.api("secrets", cleanup=cleanup)
         if not isinstance(listed, list) or any(v.get("name") != "FIXTURE_AUTH" for v in listed):
             raise PlanError("unexpected_secrets")
@@ -434,8 +495,11 @@ class Executor:
         self.events.append({"fixture_secret_present": False})
 
     def cleanup(self):
+        self.client.reject_mutation()
         # A previous bootstrap/run readback cannot certify a later cleanup.
         self.cleanup_verified = False
+        if self.client.diagnostics is not None and hasattr(self.client.diagnostics, "begin_recovery"):
+            self.client.diagnostics.begin_recovery()
         errors = []
         # Independent best-effort steps; a failed hide must not prevent secret
         # revocation or release restoration. Never delete/reset the namespace.
@@ -444,7 +508,8 @@ class Executor:
                        lambda: self.exposure(False, True)):
             try:
                 action()
-            except Exception:
+            except Exception as error:
+                self.capture_failure(error)
                 errors.append("cleanup_step_unverified")
         try:
             final = self.inspect(cleanup=True)
@@ -452,7 +517,8 @@ class Executor:
                 raise PlanError("final_exposure_unverified")
             self.remove_secret(True)
             self.cleanup_verified = True
-        except Exception:
+        except Exception as error:
+            self.capture_failure(error)
             errors.append("final_state_unverified")
         if errors:
             self.events.append({"cleanup_warnings": errors, "final_readback_verified": self.cleanup_verified})
@@ -460,6 +526,7 @@ class Executor:
             raise PlanError("EMERGENCY_OWNER_DISABLE_WORKERS_DEV_AND_PREVIEWS_CHECK_ROUTES_REVOKE_FIXTURE_SECRET")
 
     def run(self):
+        self.client.reject_mutation()
         verify_approval(self.root, self.client.account, self.approval)
         subdomain = self.client.api("account-subdomain")
         if not isinstance(subdomain, dict) or not isinstance(subdomain.get("subdomain"), str):
@@ -556,14 +623,21 @@ def main(argv=None):
     p.add_argument("--live", action="store_true")
     p.add_argument("--approved-plan", type=Path)
     p.add_argument("--resource-evidence", type=Path)
-    p.add_argument("--mode", choices=("plan", "preflight", "diagnose", "bootstrap", "smoke", "cleanup", "full"))
+    p.add_argument("--mode", choices=("plan", "preflight", "diagnose", "reconcile", "bootstrap", "smoke", "cleanup", "full"))
     p.add_argument("--bootstrap-receipt", type=Path)
     p.add_argument("--output", type=Path)
     args = p.parse_args(argv)
+    mode = args.mode or ("full" if args.live else "plan")
+    if mode in ("bootstrap", "smoke", "cleanup", "full"):
+        print("Legacy Cloudflare mutations disabled; no credential prompt, request or file creation.", file=sys.stderr)
+        return 1
     root = Path(__file__).resolve().parents[1] / "backend/cloudflare"
     client = executor = None
     from tools.cloudflare_diagnostics import PreflightDiagnostics
     diagnostics = PreflightDiagnostics()
+    if args.mode == "bootstrap":
+        from tools.cloudflare_operation_diagnostics import OperationDiagnostics
+        diagnostics = OperationDiagnostics()
     try:
         mode = args.mode or ("full" if args.live else "plan")
         if mode != "plan" and not args.live:
@@ -571,15 +645,15 @@ def main(argv=None):
         if not args.live:
             print(json.dumps(approval_template(root, args.account_id), indent=2, sort_keys=True))
             return 0
-        if mode in ("preflight", "diagnose", "bootstrap", "smoke", "cleanup"):
+        if mode in ("preflight", "diagnose", "reconcile", "bootstrap", "smoke", "cleanup"):
             from tools.cloudflare_bootstrap import PracticalExecutor, read_file, source_plan, receipt, save_receipt
-            if mode == "diagnose" and any((args.output, args.resource_evidence, args.bootstrap_receipt)):
+            if mode in ("diagnose", "reconcile") and any((args.output, args.resource_evidence, args.bootstrap_receipt)):
                 raise PlanError("diagnostic_input_scope")
             if not args.approved_plan:
                 raise PlanError("explicit_source_plan_required")
             approval = read_file(args.approved_plan)
             source_plan(root, args.account_id, approval)
-            if mode not in ("preflight", "diagnose", "cleanup"):
+            if mode not in ("preflight", "diagnose", "reconcile", "cleanup"):
                 verify_approval(root, args.account_id, approval)
             if mode == "bootstrap" and (not args.output or args.output.exists()):
                 raise PlanError("new_nonsecret_bootstrap_receipt_path_required")
@@ -590,8 +664,12 @@ def main(argv=None):
             if mode == "smoke" and headroom is None:
                 raise PlanError("one_time_actual_headroom_required")
             class ReadOnlyClient(Client):
+                worker_readbacks_allowed = False
                 def api(self, name, method="GET", *values, **options):
-                    if method != "GET" or mode == "diagnose" and name not in DISCOVERY_ENDPOINTS:
+                    allowed = DISCOVERY_ENDPOINTS
+                    if mode == "reconcile" and self.worker_readbacks_allowed:
+                        allowed += ("settings", "script-settings", "exposure", "secrets", "tails", "content", "versions", "deployments")
+                    if method != "GET" or mode in ("diagnose", "reconcile") and name not in allowed:
                         raise PlanError("read_only_preflight")
                     return super().api(name, method, *values, **options)
                 def fixture(self, *values, **options):
@@ -599,7 +677,10 @@ def main(argv=None):
                 def observation(self, name):
                     # Only diagnostic mode may inspect pre-envelope JSON, and
                     # only these four fixed independent account GETs exist here.
-                    if mode != "diagnose" or name not in DISCOVERY_ENDPOINTS:
+                    allowed = DISCOVERY_ENDPOINTS
+                    if mode == "reconcile" and self.worker_readbacks_allowed:
+                        allowed += ("settings", "script-settings", "exposure", "secrets", "tails", "versions", "deployments")
+                    if mode not in ("diagnose", "reconcile") or name not in allowed:
                         raise PlanError("read_only_preflight")
                     self.diagnostic_stage("preflight-account" if name == "account-subdomain" else "preflight-resources")
                     self.diagnostics.request(name)
@@ -610,10 +691,13 @@ def main(argv=None):
                     if mime.split(";",1)[0].strip().lower() != "application/json":
                         raise PlanError("api_media_type")
                     return strict(raw)
-            kind = ReadOnlyClient if mode in ("preflight", "diagnose") else Client
+            kind = ReadOnlyClient if mode in ("preflight", "diagnose", "reconcile") else Client
             diagnostics.at("credential")
-            token = prompt_token("read-only preflight" if mode in ("preflight", "diagnose") else "deployment")
-            client = kind(args.account_id, token, **({"diagnostics": diagnostics} if mode in ("preflight", "diagnose") else {}))
+            token = prompt_token("read-only preflight" if mode in ("preflight", "diagnose", "reconcile") else "deployment")
+            client = kind(args.account_id, token, **({"diagnostics": diagnostics} if mode in ("preflight", "diagnose", "reconcile", "bootstrap") else {}))
+            if mode == "reconcile":
+                from tools.cloudflare_reconciliation import run_reconciliation
+                return run_reconciliation(client, root)
             if mode == "diagnose":
                 from tools.cloudflare_discovery_diagnostic import run_discovery_diagnostic
                 # Executor/PracticalExecutor is deliberately never constructed.
@@ -626,6 +710,7 @@ def main(argv=None):
                     diagnostics.emit()
             elif mode == "bootstrap":
                 result = executor.bootstrap()
+                executor.diagnostic_stage("receipt")
                 save_receipt(args.output, result, args.account_id, root)
                 print("Disabled bootstrap and nonsecret receipt verified. No fixture or provider request.")
             elif mode == "smoke":
@@ -636,6 +721,9 @@ def main(argv=None):
                 executor.cleanup()
                 print("Emergency disabled-release restoration readbacks verified; namespace preserved.")
             emit_status(executor)
+            if mode == "bootstrap":
+                diagnostics.verified = executor.cleanup_verified is True
+                diagnostics.emit(executor.mutated is True)
             return 0
         if mode != "full":
             raise PlanError("invalid_live_mode")
@@ -657,17 +745,24 @@ def main(argv=None):
         # Do not serialize exception text or a credential-tainted execution/result
         # graph, even when currently inspected fields appear innocuous.
         emit_status(executor)
-        if (args.mode or ("full" if args.live else "plan")) in ("preflight", "diagnose"):
+        if args.mode == "bootstrap":
+            diagnostics.capture(error)
+            diagnostics.verified = executor is not None and executor.cleanup_verified is True
+            diagnostics.emit(executor is not None and executor.mutated is True)
+        if (args.mode or ("full" if args.live else "plan")) in ("preflight", "diagnose", "reconcile"):
             diagnostics.fail(error)
             diagnostics.emit(executor is not None and executor.mutated is True)
         print("Execution stopped. No success claimed; inspect preflight prerequisites. If mutation began and cleanup could not be verified, disable Workers.dev/previews, check routes and remove FIXTURE_AUTH in the dashboard.", file=sys.stderr)
         return 1
     finally:
         if client:
-            if args.mode == "diagnose":
+            if args.mode in ("diagnose", "reconcile", "bootstrap"):
                 try: client.close()
                 except Exception:
-                    print("Discovery diagnostic: session_close=failed mutation_attempted=false deployment_authorized=false", file=sys.stderr)
+                    if args.mode == "bootstrap":
+                        print("Bootstrap diagnostic: session_close=failed deployment_authorized=false", file=sys.stderr)
+                    else:
+                        print("Discovery diagnostic: session_close=failed mutation_attempted=false deployment_authorized=false", file=sys.stderr)
                     return 1
             else:
                 client.close()
