@@ -93,7 +93,7 @@ function renderNmapImport(content, config = null) {
 }
 
 function appendScannerImportMethods(intro,content){
-    const methods=[["Manual Input",()=>renderScanner(content)],["Nmap Import",()=>renderNmapImport(content)]];
+    const methods=[["Manual Input",()=>renderScanner(content)],["General Product Research",()=>renderProductResearch(content)],["Nmap Import",()=>renderNmapImport(content)]];
     if(typeof STRUCTURED_IMPORT!=="undefined")for(const [title,mode] of [["Paste Software Text","text"],["Dependency Import","dependency"],["SBOM Import","sbom"]])methods.push([title,()=>renderSoftwareImport(content,mode)]);
     const nav=el("div","","scanner-actions");nav.setAttribute("aria-label","Scanner input methods");
     for(const [title,render] of methods)nav.append(button(title,()=>{disposeScanner();content.replaceChildren();render();}));intro.append(nav);

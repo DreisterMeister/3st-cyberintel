@@ -231,3 +231,83 @@ function renderScannerResults(container, result) {
     }
 }
 window.addEventListener("pagehide", disposeScanner);
+
+// The optional callback is a fixture-only seam used by offline tests/previews.
+// Production callers never supply it; there is no network client or live enable flag.
+function renderProductResearch(content, fixtureDiscover = null) {
+    SCANNER_NOTICE.mount(content);
+    const intro = panel("Vulnerability Scanner — General Product Research");
+    appendScannerImportMethods(intro,content);
+    intro.append(el("p", "CPE product research is separate from npm, PyPI and Maven package research. Keyword matches are possible identities, not verified software or vulnerability findings.", "muted"));
+    const synthetic = typeof fixtureDiscover === "function";
+    intro.append(el("p", synthetic ? "SYNTHETIC DEVELOPMENT DATA — not live NVD intelligence. Local fixture selection only." : "Discovery unavailable — no supported live product data source is connected. No NVD or Cloudflare request will be sent.", "warning"));
+    const form = el("form", "", "scanner-form"), fields = {};
+    for (const [name,label] of [["product","Software or infrastructure product"],["vendor","Vendor (optional)"],["version","Exact researched version (optional)"]]) {
+        const wrapper = el("label",label), input = el("input");
+        input.type = "text";input.name = `product-${name}`;input.maxLength = 128;input.autocomplete = "off";input.spellcheck = false;
+        if (name === "product") input.required = true;
+        wrapper.append(input);form.append(wrapper);fields[name] = input;
+    }
+    const discovery = el("button", synthetic ? "Discover synthetic candidates" : "Product discovery unavailable", "action-button");
+    discovery.type = "submit";discovery.disabled = !synthetic;
+    const status = el("p", synthetic ? "Ready for local synthetic discovery. Nothing is selected or confirmed." : "Live research unavailable. Coverage and applicability are unknown.", "muted");
+    status.setAttribute("role","status");status.setAttribute("aria-live","polite");status.setAttribute("aria-atomic","true");
+    const choices = el("fieldset", "", "product-candidates"), consentLabel = el("label", "I reviewed this exact CPE identity and version; confirm my local selection only.");
+    const consent = el("input");consent.type = "checkbox";consent.name = "product-confirmed";consent.disabled = true;consentLabel.append(consent);
+    const confirm = button("Confirm selected product locally", () => {
+        try {
+            const selection = PRODUCT_RESEARCH.confirm(page,selected,values(),consent.checked);
+            status.textContent = `SYNTHETIC selection confirmed locally: ${selection.cpe}. Identity and applicability remain unverified. Historical CVE lookup unavailable; no signed selection evidence or backend authorization exists.`;
+            confirm.disabled = true;
+        } catch {status.textContent = "Select one supported, non-deprecated exact identity and explicitly confirm it. No research request was sent.";}
+    });
+    confirm.disabled = true;
+    const clear = button("Clear product research", () => {invalidate();for (const input of Object.values(fields)) input.value = "";status.textContent = "Product research cleared. No input is saved.";});
+    form.append(discovery,clear);intro.append(form,status,choices,consentLabel,confirm,
+        el("p", "Review every candidate independently. CPE versions are identifiers, not universally comparable version numbers. Missing/wildcard versions and unsupported syntax remain unknown. Deprecated entries are never substituted. No vulnerability or safety conclusion follows from selection.", "muted"));
+    content.append(intro);
+    let page = null, selected = null, generation = 0, disposed = false;
+    const values = () => Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+    function invalidate() {generation++;page = null;selected = null;choices.replaceChildren();consent.checked = false;consent.disabled = true;confirm.disabled = true;discovery.disabled = !synthetic;}
+    for (const input of Object.values(fields)) for (const event of ["input","change"]) input.addEventListener(event,() => {invalidate();status.textContent = "Research input changed. Discover and review candidates again; no automatic request occurs.";});
+    consent.addEventListener("change",() => {confirm.disabled = !selected || !consent.checked;});
+    form.addEventListener("submit",async event => {
+        event.preventDefault();invalidate();
+        if (!synthetic || disposed) {status.textContent = "Discovery unavailable. No supported live data source is connected.";return;}
+        const token = generation;
+        let request;
+        try {request = PRODUCT_RESEARCH.request(values());}
+        catch {status.textContent = "Invalid product input. Supply a product name and at most 128 characters per field using the supported Worker ASCII name/version syntax. No request was sent.";return;}
+        try {
+            discovery.disabled = true;status.textContent = "Loading local synthetic candidates…";
+            const response = await fixtureDiscover(request);
+            if (disposed || token !== generation) return;
+            page = PRODUCT_RESEARCH.page(response);
+            choices.append(el("legend", "Synthetic possible product identities — select one explicitly"));
+            for (const r of page.records) {
+                const row = el("div", "", "product-candidate"), label = el("label",r.title), radio = el("input");
+                radio.type = "radio";radio.name = "product-candidate";radio.value = r.id;
+                const mismatch = !!request.version && r.parsed.version !== request.version;
+                radio.disabled = r.deprecated || !r.parsed.concrete || mismatch;
+                radio.addEventListener("change",() => {
+                    if (radio.disabled || !radio.checked) return;
+                    selected = r.id;consent.checked = false;consent.disabled = false;confirm.disabled = true;
+                    status.textContent = "Synthetic candidate selected, not confirmed. Review its identity, provenance and version before confirming.";
+                });
+                label.append(radio);row.append(label);
+                const metadata = el("dl", "", "scanner-comparison-grid");
+                for (const [key,value] of [["Vendor",r.parsed.vendor],["Product identifier",r.parsed.product],["CPE part",{a:"Application",o:"Operating system",h:"Hardware"}[r.parsed.part]],["CPE version",r.parsed.version ?? "Unknown — wildcard or unspecified"],["CPE identifier",r.cpe],["Deprecation",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture"],["Source",`SYNTHETIC fixture using NVD contract · ${r.id}`],["Fixture retrieval time",formatDate(r.retrieved_at)],["Source created / modified",`${formatDate(r.created)} / ${formatDate(r.modified)}`]]) {
+                    const pair = el("div");pair.append(el("dt",key),el("dd",value));metadata.append(pair);
+                }
+                row.append(metadata);
+                if (radio.disabled) row.append(el("p", mismatch ? "Researched version differs or is unknown. Revise the research input; no identity is substituted." : "Deprecated or unresolved identity/version — confirmation unavailable.", "warning"));
+                choices.append(row);
+            }
+            status.textContent = page.records.length ? `SYNTHETIC: ${page.records.length} possible identities. Coverage: ${page.coverage}; never a complete product inventory. None selected.` : "No synthetic candidates returned. This says nothing about real products or vulnerabilities.";
+        } catch {
+            if (disposed || token !== generation) return;
+            page = null;choices.replaceChildren();status.textContent = "Discovery unavailable or candidate data invalid. No unvalidated candidates are displayed; coverage is unknown.";
+        } finally {if (!disposed && token === generation) discovery.disabled = !synthetic;}
+    });
+    scannerDispose = () => {disposed = true;invalidate();for (const input of Object.values(fields)) input.value = "";status.textContent = "Product research cleared.";};
+}

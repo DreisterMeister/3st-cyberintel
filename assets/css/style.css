@@ -346,6 +346,13 @@ details p {
 .scanner-comparison-grid dt { color: var(--muted); font-size: 12px; }
 .scanner-comparison-grid dd { margin: 4px 0 0; }
 .scanner-comparison-range { border-top: 1px solid var(--border); padding-top: 12px; }
+.product-candidates { min-width: 0; margin: 16px 0; border: 1px solid var(--border); }
+.product-candidates:empty { display: none; }
+.product-candidate { padding: 12px 0; overflow-wrap: anywhere; }
+.product-candidate + .product-candidate { border-top: 1px solid var(--border); }
+.product-candidate > label { display: flex; align-items: start; gap: 12px; font-weight: bold; margin-bottom: 12px; }
+.product-candidate input { flex: 0 0 auto; }
+.product-candidates input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 .severity-critical {
     background: #450a0a;
