@@ -1,5 +1,30 @@
 # General historical product lookup contract — draft v1
 
+## Mandatory pre-activation findings — PR #45, 2026-12-09
+
+Independent review approved private adapter head `320801be52fbfc60be6a539cdbc545f28d76906b`, integrated as `3a480d8ee820ba15817fad819ba8cb70dfd5a612`. Approval covers the isolated, production-disconnected component only. The following documentation records open requirements and optional observations; it implements no compatibility exception, session/orchestrator change or activation, and claims no managed-runtime acceptance.
+
+### Managed Durable Object RPC compatibility — mandatory before activation
+
+Verify actual Cloudflare runtime behavior of `stub.fetch` responses: Content-Type, Content-Encoding representation, response URL representation and serialization, RPC deadlines and cancellation. The current mocked/native Node response behavior is not managed-runtime evidence. Preserve strict response schemas and consumed/decoded body, chunk and time bounds. Investigate observed differences with actual bounded evidence before proposing a separately reviewed correction; do not introduce speculative compatibility exceptions or relax validation to make fixtures pass.
+
+### Distributed admission acceptance — mandatory before activation
+
+Verify the fixed singleton identity, distributed atomicity/concurrency, restart and interruption behavior, persistent accounting, actual CPU and SQLite row consumption, and compatibility with existing free-plan resource budgets. Synthetic SQLite scheduling/transactions are not distributed Durable Object acceptance. Preserve GlobalAdmission namespace identity, migration v1, consumed attempts, leases, pacing, breakers and existing limits throughout verification; no reset, recreation, stale-state restoration or quota refund is authorized.
+
+### Complete session ownership — mandatory before production integration
+
+Require one private orchestrator to own the complete lifecycle: open the session, propagate cancellation, reserve and execute the bounded provider operation, complete accounting, and close exactly once according to the session state contract or safely abandon where required. Suppress results when accounting is ambiguous. Preserve no-retry and no-refund semantics, including uncertain begin/reserve/finish/cancel outcomes; no unmetered fallback or alternate identity is permitted. PR #45's test composition does not supply an activated production orchestrator or prove its runtime lifecycle. Do not add such wiring as part of this documentation integration.
+
+### Optional deferred improvements — not implemented
+
+- Review a minimum remaining lease duration before reservation, accounting for the provider transport deadline and a suitable margin; do not introduce a speculative threshold here.
+- Consider a bounded internal distinction between confirmed admission denial and ambiguous RPC outcomes, preserving fail-closed behavior and avoiding raw provider/RPC messages or uncontrolled diagnostics.
+- Document and evaluate availability effects when a lost begin response occupies a lease slot until existing expiry. Do not retry an ambiguous operation or reset persistent state to reclaim the slot.
+- Clarify session lifecycle ownership and naming in a separately scoped change; do not refactor the reviewed adapter during this merge.
+
+All earlier PR #42 trusted-identity and PR #43/44 HTTP/breaker review gates remain open independently. The adapter and NVD transport remain outside production routes and release/fixture upload graphs. No live Cloudflare/NVD operation, provider activation, dependency, schema or accounting change follows from these notes.
+
 ## Private singleton admission adapter — 2026-12-09
 
 `backend/cloudflare/admission_rpc.mjs` supplies the missing private protocol bridge: `openNvdAdmission` resolves the existing `admissionStub` once, generates server-owned action/ticket IDs and acquires a lease. No engine, database, binding configuration or schema is added. Only the existing `ADMISSION` binding and fixed `global-admission-v1` identity are used; the internal Request URL `/v1/admission` is a routing label passed to the DO stub, never a global network destination. Missing/invalid bindings fail closed without alternative identity or fallback.
