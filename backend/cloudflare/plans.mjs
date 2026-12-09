@@ -31,10 +31,10 @@ export function plans(request,offset=0){
     }
 }
 const date=(v,now)=>{text(v,40);if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z?$/.test(v))reject("invalid_upstream",502);const d=new Date(v.endsWith("Z")?v:v+"Z");if(!Number.isFinite(d.getTime())||d.getTime()>now||d.toISOString().slice(0,10)!==v.slice(0,10))reject("invalid_upstream",502);return d.toISOString();};
-// Only mocked raw provider pages can call this helper. No transport exists.
+// Shared strict normalization; the release Worker does not wire provider transport.
 export function normalizeNVD(raw,kind,now=Date.now()){
     const page=strictJSON(raw,262144);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
-    if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||![0,10].includes(page.startIndex)||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
+    if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||![0,10].includes(page.startIndex)||kind==="discover"&&page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
     date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=kind==="discover"?5:10;
     if(!Array.isArray(source)||source.length>cap||page.resultsPerPage>cap||source.length!==page.resultsPerPage||page.totalResults<page.startIndex+source.length)reject("invalid_upstream",502);
     const seen=new Set();const records=source.map(item=>{

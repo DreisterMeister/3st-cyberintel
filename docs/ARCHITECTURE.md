@@ -1,5 +1,9 @@
 # Architecture
 
+## Isolated NVD CPE transport component — 2026-12-09
+
+[Implementation boundary](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#isolated-nvd-cpe-transport--2026-12-09): one injection-only CPE dictionary GET component reuses validated plans, strict discovery normalization and reserve/finish admission operations. It has no default network dependency and is absent from Worker imports and release/fixture upload graphs. Public routes/providers/UI remain unavailable. Synthetic tests do not establish Cloudflare/DO/Free-runtime or live NVD compatibility. All full-CPE qualifiers remain literal possible identities; trusted selection, case-insensitive duplicates, policy, DO RPC orchestration and runtime gates remain open. Earlier absence-of-transport statements below describe the release wiring or their historical stage, not this new unconnected source file.
+
 ## Deployment phase closure: read-only verification retained
 
 The owner closed this engineering phase without further Cloudflare mutation. [Closure and bounded current-state assessment](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) supersede the rejected telemetry recovery proposal. Its unnecessary PATCH capability and dedicated tests/guide are removed. Legacy bootstrap, smoke, cleanup and full CLI modes (including implicit live full) are rejected before credentials/network/files. Direct executor mutation methods, alternate execute_live and the Client HTTP/fixture paths also reject mutations. No runtime flag, environment or approved-plan override exists. Historical algorithms and namespace safeguards remain for audit and isolated synthetic fault injection; existing tests explicitly mock only the new retirement guard with in-memory transports, while separate unpatched tests prove the barriers.
