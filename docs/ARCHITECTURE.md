@@ -1,5 +1,9 @@
 # Architecture
 
+## Existing Worker readback verification in Phase 6.4f
+
+Owner API evidence now confirms Worker/matching SQLite namespace/v1 despite prior dashboard absence. [Consolidated readback rules](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#existing-worker-api-evidence-and-consolidated-readback-correction--2026-12-09) add endpoint-only versions null compatibility and one conditional authoritative script-settings GET for omitted combined observability, never a disabled default. Logs/tracing and other explicit controls must be observed, references require a validated complete version inventory, and deployment diagnostics separate unavailability from inconsistency. Reconciliation remains GET-only/no authority/no evidence writer. Any future current-state attestation is distinct from the absent bootstrap receipt and requires real source/account/namespace/version/security/route/time evidence; none is generated here. No redeployment or initial migration is justified merely to obtain successful output.
+
 ## Phase 6.4f incident: resource-preserving read-only reconciliation
 
 Owner's first failed bootstrap left a newly visible SQLite GlobalAdmission namespace and no visible dashboard Worker/receipt. This is partial remote state, not a pristine target or a confirmed orphan. [Incident controls and contract review](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md) suspend retries, preserve namespace identity and separate bounded GET-only inventory/dependent observations from deployment authority. Bootstrap diagnostics preserve the primary failure before independent recovery errors; cumulative readback events or HTTP acceptance cannot certify the entire disabled deployment. Existing normal orphan/migration/source/flag/completeness checks remain fail-closed. No orphan adoption/reset, receipt synthesis, new provider/Worker implementation or resource-budget change; exact API state and supported namespace-preserving recovery remain pending owner read-only evidence.

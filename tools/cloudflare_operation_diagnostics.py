@@ -22,7 +22,7 @@ def structure(value, endpoint="none"):
     if not isinstance(value, dict): rules.append("root-object")
     else:
         if root.get("success") is not True: rules.append("success-true")
-        nullable = endpoint in ("namespaces", "domains")
+        nullable = endpoint in ("namespaces", "domains", "versions")
         if not ("errors" in root and (root["errors"] == [] or nullable and root["errors"] is None)): rules.append("errors-empty")
         if "result" not in root: rules.append("result-present")
         if "messages" in root and not (isinstance(root["messages"], list) or nullable and root["messages"] is None): rules.append("messages-shape")

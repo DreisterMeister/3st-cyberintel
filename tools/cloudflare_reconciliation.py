@@ -7,37 +7,27 @@ from tools.cloudflare_domains_envelope import domains_envelope
 from tools.cloudflare_diagnostics import member, CATEGORIES, NAMESPACE_ACTUAL
 from tools.cloudflare_discovery_diagnostic import ENDPOINTS, STOP, BoundedOutput, inspect_structure, emit_report
 from tools.cloudflare_operation_diagnostics import structure, FIELDS, RULES
+from tools.cloudflare_readback_validation import (complete_info, versions_envelope, versions_findings,
+    deployment_findings, list_shapes, observability_findings, VERSION_RULES, DEPLOYMENT_RULES, OBS_RULES)
 
 READBACKS = ("settings", "exposure", "secrets", "tails", "versions", "deployments", "content")
 STATES = ("present", "not-listed", "unknown", "matching", "conflicting", "none-listed",
           "v1", "other-or-missing", "sqlite", "validated", "unverified", "failed", "skipped")
 DETAILS = ("compatibility_date", "compatibility_flags", "bindings", "observability", "logpush",
            "tail_consumers", "enabled", "previews_enabled", "items", "deployments")
-CHECKS = ("settings-compatibility", "settings-observability", "settings-logpush", "settings-tails",
+CHECKS = VERSION_RULES + DEPLOYMENT_RULES + OBS_RULES + ("settings-compatibility", "settings-observability", "settings-logpush", "settings-tails",
     "bindings-shape", "bindings-identity", "bindings-flags", "bindings-namespace", "fixture-binding-present",
     "exposure-not-disabled", "secret-list-not-empty", "tails-not-empty", "versions-invalid",
     "deployment-invalid", "content-not-reviewed", "pagination-incomplete", "unvalidated-inventory")
-UUID = re.compile(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
 
 
-def complete_info(value, count):
-    info = value.get("result_info", {})
-    if not isinstance(info, dict): return False
-    for key in ("page", "per_page", "count", "total_count", "total_pages"):
-        if key in info and (type(info[key]) is not int or info[key] < 0): return False
-    return (info.get("page", 1) == 1 and info.get("total_pages", 1) == 1
-            and info.get("count", count) == count and info.get("total_count", count) == count
-            and ("per_page" not in info or count <= info["per_page"] <= 100 and info["per_page"] > 0))
-
-
-def settings_findings(value, namespace):
+def settings_findings(value, namespace, authoritative=_MISSING):
     findings = []
     if not isinstance(value, dict): return ["bindings-shape"]
     if value.get("compatibility_date") != COMPATIBILITY_DATE or value.get("compatibility_flags", []) != []:
         findings.append("settings-compatibility")
-    observability = value.get("observability")
-    if not isinstance(observability, dict) or observability.get("enabled") is not False:
-        findings.append("settings-observability")
+    source = authoritative if "observability" not in value and isinstance(authoritative,dict) else value
+    findings += observability_findings(source)
     if value.get("logpush") is not False: findings.append("settings-logpush")
     if value.get("tail_consumers", []) != []: findings.append("settings-tails")
     bindings = value.get("bindings")
@@ -62,8 +52,8 @@ def settings_findings(value, namespace):
 def run_reconciliation(client, root):
     from tools.cloudflare_executor import envelope, verify_content
     writer = BoundedOutput()
-    client.deadline = min(client.deadline, client.clock() + 220)
-    writer.write("Reconciliation GET-only: max_requests=11 max_inspected_items=100 max_depth=3 mutation_attempted=false bootstrap_retry_authorized=false deployment_authorized=false")
+    client.deadline = min(client.deadline, client.clock() + 240)
+    writer.write("Reconciliation GET-only: max_requests=12 max_inspected_items=100 max_depth=3 mutation_attempted=false bootstrap_retry_authorized=false deployment_authorized=false")
     values, stopped = {}, False
     for endpoint in ENDPOINTS:
         if stopped:
@@ -139,12 +129,43 @@ def run_reconciliation(client, root):
             writer.write("Reconciliation readback: endpoint="+endpoint+" http_status=200 "+
                 " ".join(key+"="+member(state,NAMESPACE_ACTUAL,"unknown") for key,state in zip(("root",)+FIELDS,types))+
                 " envelope_findings="+("+".join(member(rule,RULES,"validation-failed") for rule in rules) or "none"))
-            result = envelope(canonical(value))
+            if endpoint in ("versions","deployments"):
+                writer.write("Reconciliation list structure: endpoint="+endpoint+" "+list_shapes(value,endpoint))
+            result = value.get("result") if endpoint in ("versions","deployments") and isinstance(value,dict) else envelope(canonical(value))
             if isinstance(result,dict):
                 writer.write("Reconciliation types: "+" ".join(key+"="+shape(result.get(key,_MISSING)) for key in DETAILS))
             findings = []
             if endpoint == "settings":
-                findings += settings_findings(result,namespace)
+                authoritative=_MISSING
+                if isinstance(result,dict) and "observability" not in result:
+                    try:
+                        alternate=client.observation("script-settings")
+                        alt_types,alt_rules=structure(alternate,"script-settings")
+                        writer.write("Reconciliation authoritative: endpoint=script-settings http_status=200 "+" ".join(key+"="+member(state,NAMESPACE_ACTUAL,"unknown") for key,state in zip(("root",)+FIELDS,alt_types)))
+                        if alt_rules: raise PlanError("api_rejected")
+                        messages=alternate.get("messages",[])
+                        if not isinstance(messages,list) or len(messages)>100 or any(not isinstance(item,dict) for item in messages):
+                            raise PlanError("api_rejected")
+                        authoritative=envelope(canonical(alternate))
+                        if not isinstance(authoritative,dict): raise PlanError("disabled_settings_unverified")
+                        if authoritative.get("logpush") is not False: findings.append("settings-logpush")
+                        if authoritative.get("tail_consumers",_MISSING)!=[]: findings.append("settings-tails")
+                    except Exception as error:
+                        client.diagnostics.fail(error)
+                        category=member(client.diagnostics.category,CATEGORIES,"unknown")
+                        status=client.diagnostics.status
+                        status=str(int(status)) if type(status) is int and 100<=status<=599 else "none"
+                        writer.write("Reconciliation authoritative: endpoint=script-settings http_status="+status+" validation=failed category="+category)
+                        stopped=category in STOP
+                source=authoritative if isinstance(result,dict) and "observability" not in result and isinstance(authoritative,dict) else result
+                obs=source.get("observability") if isinstance(source,dict) else None
+                writer.write("Reconciliation observability: source="+("script-settings" if source is authoritative else "settings")+" root="+shape(obs))
+                if isinstance(obs,dict):
+                    writer.write("Reconciliation observability types: enabled="+shape(obs.get("enabled",_MISSING))+" "+" ".join(key+"="+shape(obs.get(key,_MISSING)) for key in ("logs","traces","agents","issues")))
+                    for component in ("logs","traces"):
+                        part=obs.get(component)
+                        if isinstance(part,dict):writer.write("Reconciliation observability component="+component+" "+" ".join(key+"="+shape(part.get(key,_MISSING)) for key in ("enabled","invocation_logs","destinations")))
+                findings += settings_findings(result,namespace,authoritative)
                 bindings = result.get("bindings") if isinstance(result,dict) else None
                 if isinstance(bindings,list):
                     for role in tuple(FLAGS) + ("ADMISSION", "FIXTURE_AUTH"):
@@ -156,24 +177,13 @@ def run_reconciliation(client, root):
             elif endpoint == "secrets" and result != []: findings.append("secret-list-not-empty")
             elif endpoint == "tails" and result != []: findings.append("tails-not-empty")
             elif endpoint == "versions":
-                items = result.get("items") if isinstance(result,dict) else None
-                if (not isinstance(items,list) or not 0 < len(items) < 100 or not all(isinstance(item,dict)
-                        and isinstance(item.get("id"),str) and UUID.fullmatch(item["id"]) for item in items[:100])
-                        or len({item["id"] for item in items}) != len(items)):
-                    findings.append("versions-invalid")
-                elif not complete_info(value,len(items)): findings.append("pagination-incomplete")
+                findings += versions_findings(value)
+                if findings: findings.append("versions-invalid")
+                else: result=versions_envelope(value)
             elif endpoint == "deployments":
-                items = result.get("deployments") if isinstance(result,dict) else None
-                if not isinstance(items,list) or not 0 < len(items) < 100: findings.append("deployment-invalid")
-                elif not complete_info(value,len(items)): findings.append("pagination-incomplete")
-                else:
-                    active = items[0].get("versions") if isinstance(items[0],dict) else None
-                    known = readbacks.get("versions",{}).get("items",[])
-                    if (not isinstance(active,list) or len(active) != 1 or not isinstance(active[0],dict)
-                            or type(active[0].get("percentage")) not in (int,float) or active[0]["percentage"] != 100
-                            or not isinstance(active[0].get("version_id"),str)
-                            or active[0]["version_id"] not in {item["id"] for item in known}):
-                        findings.append("deployment-invalid")
+                envelope(canonical(value))
+                findings += deployment_findings(value,readbacks.get("versions",{}).get("items"))
+                if any(rule!="deployment-versions-unavailable" for rule in findings): findings.append("deployment-invalid")
             writer.write("Reconciliation validation: endpoint="+endpoint+" findings="+
                 ("+".join(member(rule,CHECKS,"unvalidated-inventory") for rule in dict.fromkeys(findings)) or "none"))
             if findings: issue_count += 1

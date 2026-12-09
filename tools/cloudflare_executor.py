@@ -98,6 +98,7 @@ class Client:
                 "domains": ("workers/domains", {"GET"}),
                 "subscriptions": ("subscriptions", {"GET"}),
                 "upload": (script, {"PUT"}), "settings": (script + "/settings", {"GET"}),
+                "script-settings": (script + "/script-settings", {"GET"}),
                 "content": (script + "/content/v2", {"GET"}),
                 "exposure": (script + "/subdomain", {"GET", "POST"}),
                 "secrets": (script + "/secrets", {"GET", "PUT"}),
@@ -185,6 +186,9 @@ class Client:
         if name == "domains":
             from tools.cloudflare_domains_envelope import domains_envelope
             return domains_envelope(strict(raw))
+        if name == "versions":
+            from tools.cloudflare_readback_validation import versions_envelope
+            return versions_envelope(strict(raw))
         result = envelope(raw)
         if self.diagnostics is not None and hasattr(self.diagnostics, "acknowledged"):
             self.diagnostics.acknowledged()
@@ -638,7 +642,7 @@ def main(argv=None):
                 def api(self, name, method="GET", *values, **options):
                     allowed = DISCOVERY_ENDPOINTS
                     if mode == "reconcile" and self.worker_readbacks_allowed:
-                        allowed += ("settings", "exposure", "secrets", "tails", "content", "versions", "deployments")
+                        allowed += ("settings", "script-settings", "exposure", "secrets", "tails", "content", "versions", "deployments")
                     if method != "GET" or mode in ("diagnose", "reconcile") and name not in allowed:
                         raise PlanError("read_only_preflight")
                     return super().api(name, method, *values, **options)
@@ -649,7 +653,7 @@ def main(argv=None):
                     # only these four fixed independent account GETs exist here.
                     allowed = DISCOVERY_ENDPOINTS
                     if mode == "reconcile" and self.worker_readbacks_allowed:
-                        allowed += ("settings", "exposure", "secrets", "tails", "versions", "deployments")
+                        allowed += ("settings", "script-settings", "exposure", "secrets", "tails", "versions", "deployments")
                     if mode not in ("diagnose", "reconcile") or name not in allowed:
                         raise PlanError("read_only_preflight")
                     self.diagnostic_stage("preflight-account" if name == "account-subdomain" else "preflight-resources")

@@ -28,7 +28,20 @@ class PartialService(Service):
         if not self.exists and method == "GET" and ("workers/scripts/"+WORKER+"/") in url:
             self.calls.append((method,url.split(ACCOUNT+"/",1)[1]))
             return Reply(status=404)
+        # Complete synthetic readbacks, including separately scoped telemetry.
+        if url.endswith("/script-settings"):
+            return Reply({"observability":{"enabled":False,"logs":{"enabled":False,"invocation_logs":False},"traces":{"enabled":False}},"logpush":False,"tail_consumers":[]})
         result = super().request(method,url,**kwargs)
+        if url.endswith("/settings"):
+            from tools.cloudflare_executor import strict
+            value=strict(result.raw)
+            value["result"]["observability"].update(logs={"enabled":False,"invocation_logs":False},traces={"enabled":False})
+            return Reply(raw=canonical(value))
+        if url.endswith("/deployments"):
+            from tools.cloudflare_executor import strict
+            value=strict(result.raw)
+            value["result"]["deployments"][0].update(id="00000000-0000-4000-8000-000000000001",created_on="2026-12-09T00:00:00Z",strategy="percentage")
+            return Reply(raw=canonical(value))
         if url.endswith("workers/durable_objects/namespaces?per_page=100") and self.namespace_visible:
             return Reply([{"id":self.namespace,"script":WORKER,"class":"GlobalAdmission","use_sqlite":True}])
         return result
@@ -276,7 +289,7 @@ class TestReconciliation(unittest.TestCase):
 
     def test_malformed_binding_and_deployment_values_do_not_prevent_other_readbacks(self):
         def malformed(method,url,kwargs):
-            if url.endswith("/settings"):return Reply({"bindings":[{"name":{TOKEN:TOKEN}}]})
+            if url.endswith("/settings"):return Reply({"bindings":[{"name":{TOKEN:TOKEN}}],"observability":{"enabled":False,"logs":{"enabled":False,"invocation_logs":False},"traces":{"enabled":False}}})
             if url.endswith("/deployments"):return Reply({"deployments":[{"versions":[{"percentage":100,"version_id":{TOKEN:TOKEN}}]}]})
         code,output=self.run_cli(PartialService(worker=True,namespace=True),response=malformed)
         self.assertEqual(code,0); self.assertIn("bindings-identity",output); self.assertIn("deployment-invalid",output)
