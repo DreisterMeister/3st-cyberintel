@@ -1,5 +1,26 @@
 # General historical product lookup contract — draft v1
 
+## Product discovery interface foundation — 2026-12-09
+
+The scanner now has a separate General Product Research view with product name, optional vendor/exact version, and an honest unavailable state. Production discovery is disabled: no transport, endpoint, provider flag, runtime switch, embedded candidate dataset or typing-triggered request exists. Package/CVE research and imports retain their existing paths and limits.
+
+An explicit fixture-only callback in `renderProductResearch` supports offline development; it is not wired by any production caller. Its closed `synthetic-development` envelope wraps the existing `normalizeNVD` discovery output. Tests generate bounded synthetic raw NVD pages and run the actual Worker normalizer before frontend validation/rendering. Unsupported live-mode envelopes fail closed. The frontend reuses `SOFTWARE_CANDIDATES.cpe` plus the narrower Worker CPE 2.3 subset and request field bounds; parity tests exercise Worker validation and candidate selection. All metadata is rendered as text. No fixture data enters published assets.
+
+Native labelled radios keep up to five candidates separate with no automatic selection. Candidate title, parsed vendor/product/part/version, literal CPE, source ID, deprecation and source/retrieval times retain explicit synthetic provenance. Deprecated, unresolved or exact-version-mismatched identities cannot be confirmed. Input changes, clear and navigation invalidate candidates/consent and suppress late fixture completion. Missing/wildcard versions remain unknown; no version comparator or applicability conclusion is added. Explicit confirmation produces only a transient local candidate using the existing review model, with `authorization: none`; it cannot satisfy the Worker confirmed-CPE schema or invoke the package lookup path. No selection token is fabricated.
+
+Remaining connection work is deliberately bounded:
+
+| Connection | Remaining implementation |
+| --- | --- |
+| NVD discovery | Fixed-destination bounded provider transport feeding existing strict raw-page normalization; provider-policy and later activation gates remain. |
+| GlobalAdmission | Reserve/finish/cancel orchestration around actual transport, preserving singleton counters, leases and no-refund semantics. No admission code changes here. |
+| Selection evidence | Backend-issued, verified, expiring evidence binding exact normalized candidate/query/source; a client confirmation is never authorization. |
+| Historical CVEs | Execute the existing confirmed-CPE plan only after trusted selection verification; retain unknown metrics and configuration evidence. |
+| Pagination | Signed context-bound cursor verification and bounded page/total budgets; current discovery view has no next-page action and never claims exhaustive coverage. |
+| Applicability | Preserve conservative existing literal-CPE logic and unknown complex/vendor-specific versions; no generic range ordering. |
+
+Smallest next development task: implement the bounded NVD CPE discovery transport against mocked HTTP responses using existing plans, validation and admission primitives, with production/provider flags still disabled. Actual NVD access and managed-runtime acceptance remain separate authorized integration gates, not another deployment-tooling phase. Real-browser keyboard/mobile/assistive-technology acceptance is still pending; native semantics and offline fixtures are not visual acceptance.
+
 **Phase 6.4b implementation status, 2026-12-03:** [isolated Worker preparation](CLOUDFLARE_WORKER_IMPLEMENTATION_PLAN.md) now implements request schemas/strict parsing/CORS/errors, fixed NVD/FIRST symbolic plans, mocked raw-page normalization/explicit candidate selection and SQLite-compatible transactional quota/lease/breaker logic. Every live lookup remains unavailable: no provider transport, signed selection/cursor issuance/verification, public evidence cache, package adapter or end-to-end live budget orchestration is activated. Opaque token fields alone grant no lookup. The Python model and wider draft below retain future requirements; they are not a deployed API. Current policy/Free runtime/CPU/privacy/tooling/resource/production approvals remain gates. NVD docs now return HTTP-200 application shells, not readable current policy clearance.
 
 Verified/reviewed **2026-12-03**. This is a proposed service contract plus an isolated deterministic model, not a deployed endpoint, provider adapter or promise of complete historical coverage. [Platform/security/approval decision](SERVERLESS_BACKEND_ARCHITECTURE.md). Existing production remains GitHub Pages with reviewed GitHub package/CVE research and optional FIRST EPSS; no new frontend origin, quota or provider is activated.
