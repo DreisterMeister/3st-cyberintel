@@ -326,6 +326,27 @@ details p {
     font-weight: bold;
 }
 
+.scanner-comparison {
+    margin-block: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.scanner-comparison h4 { margin: 0 0 12px; }
+.scanner-comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px 16px;
+    margin: 0 0 12px;
+}
+.scanner-comparison-grid > div { min-width: 0; }
+.scanner-comparison-grid dt { color: var(--muted); font-size: 12px; }
+.scanner-comparison-grid dd { margin: 4px 0 0; }
+.scanner-comparison-range { border-top: 1px solid var(--border); padding-top: 12px; }
+
 .severity-critical {
     background: #450a0a;
     color: var(--critical);

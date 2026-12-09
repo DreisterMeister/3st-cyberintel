@@ -174,6 +174,32 @@ function renderScanner(content) {
     scannerDispose = () => {disposed = true; generation++; scannerClient.cancel(); manualCandidate = null; for (const input of inputs) {input.value = ""; input.checked = false;} results.replaceChildren();};
 }
 
+function renderVersionComparison(record) {
+    const software = record.researched_package;
+    if (!software) return null; // CVE-only research has no confirmed package/version.
+    const section = el("section", "", "scanner-comparison");
+    section.setAttribute("aria-label", "Package version comparison");
+    section.append(el("h4", "Package version comparison"));
+    const summary = el("dl", "", "scanner-comparison-grid");
+    function field(list, label, value) {const pair = el("div"); pair.append(el("dt", label), el("dd", value)); list.append(pair);}
+    field(summary, "Confirmed researched package", `${software.ecosystem}: ${software.package_name}`);
+    field(summary, "Researched version", software.version);
+    section.append(summary);
+    const states = {affected_version:["Affected version match", "severity-high"], outside_range:["Outside reported ranges", "severity-unknown"], potential:["Unknown — identity unresolved", "severity-unknown"], unknown:["Unknown applicability", "severity-unknown"]};
+    const [label, style] = states[record.applicability.status] ?? states.unknown;
+    section.append(el("p", label, `severity ${style}`), el("p", record.applicability.rationale));
+    for (const p of record.packages.filter(p => SCANNER.samePackage(p, software))) {
+        const range = el("dl", "", "scanner-comparison-grid scanner-comparison-range");
+        field(range, "Advisory package", `${p.ecosystem}: ${p.name}`);
+        field(range, "Reported affected range", p.affected_range ?? "Unknown — not provided");
+        field(range, "First patched version for this range", p.fixed_version ?? "Unknown — not provided");
+        section.append(range);
+    }
+    section.append(el("p", `Source: ${record.provenance.provider} · ${record.provider_id} · Retrieved: ${formatDate(record.provenance.retrieved_at)}`, "muted"),
+        el("p", "This assessment covers only this advisory's matching package ranges. A reported patched version is source metadata, not a universal upgrade recommendation. Unsupported or missing ranges remain unknown; coverage may be incomplete. Installation, backports and configuration are unverified.", "muted"));
+    return section;
+}
+
 function renderScannerResults(container, result) {
     const context = panel("Lookup coverage and provenance");
     context.append(el("p", result.coverage, "muted"), el("p", `Lookup completed: ${formatDate(result.retrieved_at)}. Optional enrichment is independent of the advisory snapshot.`, "muted"),
@@ -190,12 +216,14 @@ function renderScannerResults(container, result) {
         card.append(link(r.provider_id,r.provenance.url));
         if (r.cve_id) card.append(sourcePicker({id:r.cve_id}));
         else card.append(el("p", "CVE identifier: unavailable", "muted"));
+        const comparison = renderVersionComparison(r);
+        if (comparison) card.append(comparison);
         card.append(el("p", r.description, "briefing-text"));
         if (r.description_truncated) card.append(el("p", "Description truncated to 4,000 characters; consult the original advisory.", "muted"));
         card.append(el("p", `Published: ${formatDate(r.published)} | Modified: ${formatDate(r.modified)} | Retrieved: ${formatDate(r.provenance.retrieved_at)}`, "muted"),
             el("p", `GitHub CVSS${r.cvss_version ? " " + r.cvss_version : ""}: ${r.cvss ?? "Unknown"} | FIRST EPSS: ${r.epss === null ? "Unknown" : formatEPSS(r.epss)} | EPSS percentile: ${r.percentile === null ? "Unknown" : formatEPSS(r.percentile)} | KEV: Unknown`, "muted"),
-            el("h4", labels[r.applicability.status]), el("p", r.applicability.rationale),
             el("p", "Provider package association and version matches do not confirm an installed asset is vulnerable. Verify vendor patches, distribution backports, platform configuration and mitigations.", "warning"));
+        if (!comparison) card.append(el("h4", labels[r.applicability.status]), el("p", r.applicability.rationale));
         if (r.epss_provenance) card.append(el("p", `FIRST daily score date: ${r.epss_provenance.date}; retrieved ${formatDate(r.epss_provenance.retrieved_at)}. This is independent of GitHub publication/modification time.`, "muted"));
         const details = el("details"); details.open = false; details.append(el("summary", `Affected package metadata (${r.packages.length})`));
         for (const p of r.packages) details.append(el("p", `${p.ecosystem}: ${p.name} | Source range: ${p.affected_range ?? "Unknown"} | First patched version: ${p.fixed_version ?? "Unknown"}`));
