@@ -30,8 +30,10 @@ def namespace_envelope(value, diagnostics=None):
     if value.get("success", _MISSING) is not True:
         reject("ns-success-true", "success", "boolean-true", value.get("success", _MISSING))
     errors = value.get("errors", _MISSING)
-    if not isinstance(errors, list) or errors:
-        reject("ns-errors-empty", "errors", "array-empty", errors)
+    # Owner-observed namespace compatibility only: explicit JSON null is an
+    # alternative to [], never evidence of an empty resource listing.
+    if errors is not None and not (isinstance(errors, list) and len(errors) == 0):
+        reject("ns-errors-empty", "errors", "array-empty-or-null", errors)
     # Informational messages never establish success or resource absence.
     if "messages" in value and (not isinstance(value["messages"], list) or
                                 any(not isinstance(item, dict) for item in value["messages"])):

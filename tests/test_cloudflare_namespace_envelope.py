@@ -58,8 +58,8 @@ class TestNamespaceEnvelope(unittest.TestCase):
             self.reject(self.empty(success=success), "ns-success-true")
         self.reject({"errors":[],"result":[]}, "ns-success-true")
 
-    def test_errors_require_explicit_empty_array(self):
-        for errors in (None, {}, "", [{"message":TOKEN}]):
+    def test_errors_require_explicit_empty_array_or_null(self):
+        for errors in ({}, "", True, False, 0, 1, [{"message":TOKEN}]):
             self.reject(self.empty(errors=errors), "ns-errors-empty")
         self.reject({"success":True,"result":[]}, "ns-errors-empty")
 
@@ -167,7 +167,7 @@ class TestNamespaceStructuralDiagnostic(unittest.TestCase):
         code,output=self.run_cli({"success":True,"result":[],"server_message":TOKEN})
         self.assertEqual(code,1)
         self.assertIn("endpoint=namespaces http_status=200 category=api-envelope",output)
-        self.assertIn("rule=ns-errors-empty field=errors expected=array-empty actual=missing relation=none",output)
+        self.assertIn("rule=ns-errors-empty field=errors expected=array-empty-or-null actual=missing relation=none",output)
         self.assertNotIn(TOKEN,output)
 
     def test_structural_diagnostic_does_not_copy_failed_result_or_count(self):
@@ -186,3 +186,99 @@ class TestNamespaceStructuralDiagnostic(unittest.TestCase):
         diag.namespace_failure=(TOKEN,)*5
         with patch("sys.stdout",new_callable=io.StringIO) as out:diag.emit()
         self.assertNotIn(TOKEN,out.getvalue());self.assertIn("rule=unknown field=unknown",out.getvalue())
+
+
+class TestNamespaceNullCompatibility(unittest.TestCase):
+    def value(self, **extra):
+        return {"success":True,"errors":None,"result":[],**extra}
+
+    def test_explicit_null_and_empty_errors_accept_valid_empty_listing(self):
+        for errors in (None, []):
+            value=self.value(errors=errors,result_info={"count":0,"total_count":0,"total_pages":0})
+            self.assertEqual(namespace_envelope(strict(canonical(value))),[])
+            self.assertIn("errors",value);self.assertIs(value["errors"],errors)
+
+    def test_null_errors_accept_valid_populated_listing(self):
+        item=TestNamespaceEnvelope().item(use_sqlite=True)
+        self.assertEqual(namespace_envelope(self.value(result=[item],result_info={"total_count":1})),[item])
+
+    def test_null_errors_never_override_explicit_success(self):
+        for success in (False,None,0,1,"true"):
+            with self.subTest(success=success),self.assertRaises(PlanError):
+                namespace_envelope(self.value(success=success))
+        value=self.value();del value["success"]
+        with self.assertRaises(PlanError):namespace_envelope(value)
+
+    def test_null_errors_do_not_prove_empty_or_complete_discovery(self):
+        for value in ({"success":True,"errors":None},self.value(result=None),
+                      self.value(result_info={"total_count":1}),self.value(result_info={"total_pages":2})):
+            with self.subTest(value=value),self.assertRaises(PlanError):namespace_envelope(value)
+
+    def test_null_errors_do_not_override_contradictory_pagination(self):
+        for info in ({"count":1,"total_count":0},{"total_count":0,"page":2},{"count":0,"total_pages":2}):
+            with self.subTest(info=info),self.assertRaises(PlanError):namespace_envelope(self.value(result_info=info))
+
+    def test_null_errors_do_not_override_resource_or_message_validation(self):
+        fixture=TestNamespaceEnvelope()
+        for value in (self.value(result=[{"id":NAMESPACE}]),self.value(result=[fixture.item(),fixture.item()]),
+                      self.value(result=[fixture.item(use_sqlite="true")]),self.value(messages=TOKEN)):
+            with self.subTest(value=value),self.assertRaises(PlanError):namespace_envelope(value)
+
+    def test_null_compatibility_does_not_accept_missing_or_other_errors_types(self):
+        value=self.value();del value["errors"]
+        with self.assertRaises(PlanError):namespace_envelope(value)
+        for errors in (False,True,0,1,0.0,"",TOKEN,{},[{}],[{"message":TOKEN}]):
+            with self.subTest(errors=errors),self.assertRaises(PlanError):namespace_envelope(self.value(errors=errors))
+
+    def test_global_and_other_endpoint_null_errors_remain_rejected(self):
+        with self.assertRaises(PlanError):envelope(canonical(self.value()))
+        service=Service();client=Client(ACCOUNT,TOKEN,service)
+        try:
+            for endpoint in ("scripts","domains","subscriptions"):
+                with self.subTest(endpoint=endpoint),patch.object(service,"request",return_value=Reply(raw=canonical(self.value()))),self.assertRaises(PlanError):
+                    client.api(endpoint)
+        finally:client.close()
+
+    def test_null_errors_keep_duplicate_json_rejection(self):
+        raw=b'{"success":true,"errors":null,"errors":[],"result":[]}'
+        with self.assertRaises(PlanError):namespace_envelope(strict(raw))
+
+    def test_null_unknown_discovery_blocks_initial_migration(self):
+        for value in ({"success":True,"errors":None},self.value(result=None),
+                      self.value(result=[{"id":NAMESPACE}]),self.value(result_info={"total_count":1})):
+            service=Service();client=Client(ACCOUNT,TOKEN,service);original=service.request
+            def request(method,url,**kwargs):
+                return Reply(raw=canonical(value)) if "/durable_objects/namespaces?" in url else original(method,url,**kwargs)
+            try:
+                with patch.object(service,"request",side_effect=request),self.assertRaises(PlanError):
+                    PracticalExecutor(client,ROOT,approved()).bootstrap()
+                self.assertEqual(service.uploads,[])
+            finally:client.close()
+
+    def test_null_namespaces_work_through_preflight_bootstrap_readback_and_cleanup(self):
+        service=Service();client=Client(ACCOUNT,TOKEN,service);original=service.request;observed=[]
+        def request(method,url,**kwargs):
+            reply=original(method,url,**kwargs)
+            if "/durable_objects/namespaces?" in url:
+                value=strict(reply.raw);value["errors"]=None;observed.append(bool(value["result"]))
+                return Reply(raw=canonical(value))
+            return reply
+        try:
+            with patch.object(service,"request",side_effect=request):
+                executor=PracticalExecutor(client,ROOT,approved())
+                self.assertFalse(executor.preflight()["state"]["exists"])
+                first=executor.bootstrap();self.assertTrue(first["created_namespace"])
+                self.assertEqual(executor.inspect()["namespace_id"],NAMESPACE)
+                second=executor.bootstrap();self.assertFalse(second["created_namespace"])
+                executor.cleanup();self.assertTrue(executor.cleanup_verified)
+            self.assertIn(False,observed);self.assertIn(True,observed)
+            self.assertEqual(sum("migrations" in value for value in service.uploads),1)
+            self.assertTrue(all("migrations" not in value for value in service.uploads[1:]))
+        finally:client.close()
+
+    def test_owner_cli_null_acceptance_and_later_rules_remain_sanitised(self):
+        fixture=TestNamespaceStructuralDiagnostic()
+        code,output=fixture.run_cli(self.value(messages=[{"message":TOKEN}]),expired=True)
+        self.assertEqual(code,0);self.assertIn("category=plan-expired",output);self.assertNotIn(TOKEN,output)
+        code,output=fixture.run_cli({"success":True,"errors":None,"server_message":TOKEN})
+        self.assertEqual(code,1);self.assertIn("rule=ns-result-zero-proof",output);self.assertNotIn(TOKEN,output)

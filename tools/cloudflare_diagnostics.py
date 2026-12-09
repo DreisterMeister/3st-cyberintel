@@ -45,7 +45,7 @@ NAMESPACE_FIELDS = ("root", "success", "errors", "messages", "result_info", "res
     "result_info.page", "result_info.per_page", "result_info.count", "result_info.total_count",
     "result_info.total_pages", "result.item", "result.item.id", "result.item.script",
     "result.item.class", "result.item.use_sqlite", "result.item.name")
-NAMESPACE_EXPECTED = ("object", "boolean-true", "array-empty", "array-of-objects",
+NAMESPACE_EXPECTED = ("object", "boolean-true", "array-empty", "array-empty-or-null", "array-of-objects",
     "nonnegative-integer", "array-or-proven-zero", "array", "below-page-cap", "first-page",
     "requested-page-bound", "covers-result", "equals-result-length", "complete-single-page",
     "resource-identity", "unique-identity", "boolean", "bounded-string")
