@@ -1,5 +1,7 @@
 # Minimal telemetry-only recovery proposal — not authorized for execution
 
+The owner subsequently approved [bounded implementation and synthetic testing](CLOUDFLARE_TELEMETRY_RECOVERY.md) only. That implementation supports this exact body through a single-use, separately time-bounded owner operation. The historical proposal text below predates implementation; **live execution remains unauthorized**, and no settings were changed by the agent.
+
 Review date: 2026-12-09. Continue Draft PR #40; no new deployment workflow, remote operation, settings mutation or operational evidence writer is implemented here.
 
 ## Current evidence and narrow local correction

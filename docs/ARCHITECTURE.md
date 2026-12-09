@@ -1,5 +1,9 @@
 # Architecture
 
+## Bounded implementation of the telemetry-only operation
+
+Owner approved only implementation/synthetic testing of the [existing fixed telemetry proposal](CLOUDFLARE_TELEMETRY_RECOVERY.md). A dedicated prepare/recover procedure reuses secure transport and pure validators: GET-only unapproved fingerprint draft, separate one-hour owner/route approval, immutable per-operation claim, fresh baseline comparison, at most one fixed PATCH, independent unchanged-state/disabled-telemetry readbacks. No generic endpoint/body input, bootstrap/rollback/upload/namespace path, receipt/attestation or runtime authorization. Old operational evidence remains read-only; local claim preservation and non-atomic/cross-machine limitations are explicit. Live execution still requires separate owner authorization.
+
 ## Telemetry-only recovery decision within existing Phase 6.4f
 
 Owner API evidence now resolves versions/deployments/content; only effective telemetry remains unverified. [Small settings-only proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) stops GET expansion, retains unknown observability null and corrects only tail-evidence attribution. It describes one supported script-settings PATCH without code upload, migration or new execution capability, gated by separate exact owner authorization and independent state/identity readbacks. No attestation/receipt is generated. Updated Wrangler metadata is an optional future tooling candidate, not a new workflow or prerequisite for this targeted recovery. Historical failed-bootstrap evidence, namespace preservation and all runtime/public/provider gates remain.
