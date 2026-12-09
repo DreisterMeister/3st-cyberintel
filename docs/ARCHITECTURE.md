@@ -1,5 +1,9 @@
 # Architecture
 
+## Private GlobalAdmission protocol bridge — 2026-12-09
+
+[Adapter contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#private-singleton-admission-adapter--2026-12-09) connects existing singleton `begin`/`reserve`/`finish`/`cancel` operations to the existing injected CPE transport only in offline integration tests. Fixed server identity, generated IDs, strict bounded RPC acknowledgments and one-shot attempt guards add no admission engine, schema, migration, reset or budget change. Worker and upload graphs remain disconnected. Native in-memory SQLite concurrency tests are not managed-runtime/production acceptance; all HTTP compatibility, breaker recovery and trusted-selection gates remain open.
+
 ## Isolated NVD CPE transport component — 2026-12-09
 
 [Implementation boundary](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#isolated-nvd-cpe-transport--2026-12-09): one injection-only CPE dictionary GET component reuses validated plans, strict discovery normalization and reserve/finish admission operations. It has no default network dependency and is absent from Worker imports and release/fixture upload graphs. Public routes/providers/UI remain unavailable. Synthetic tests do not establish Cloudflare/DO/Free-runtime or live NVD compatibility. All full-CPE qualifiers remain literal possible identities; trusted selection, case-insensitive duplicates, policy, DO RPC orchestration and runtime gates remain open. Earlier absence-of-transport statements below describe the release wiring or their historical stage, not this new unconnected source file.
