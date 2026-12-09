@@ -125,6 +125,7 @@ const SCANNER = (() => {
         }
         return {cve_id: raw.cve_id, provider_id: raw.ghsa_id, title: raw.summary, description: raw.description.slice(0, 4000),
             description_truncated: raw.description.length > 4000, published, modified, cvss, cvss_version, epss: null, percentile: null, kev: null,
+            researched_package: q.software ? {ecosystem:q.software.ecosystem, package_name:q.software.package_name, version:q.software.version} : null,
             packages, applicability: assess(q.software, packages), provenance: {provider: "GitHub Advisory Database", url: raw.html_url,
                 license: "CC-BY-4.0", normalized: true, retrieved_at: new Date(now).toISOString()}, epss_provenance: null};
     }
@@ -321,5 +322,5 @@ const SCANNER = (() => {
             } finally {clearTimeout(timer); if (serial === this.serial) this.controller = null; controller.abort();}
         }
     }
-    return {softwareInput, query, rangeMatch, assess, advisory, nextCursor, epssData, parseJSON, urlFor, Client, LookupError};
+    return {softwareInput, query, rangeMatch, assess, samePackage, advisory, nextCursor, epssData, parseJSON, urlFor, Client, LookupError};
 })();
