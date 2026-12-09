@@ -1,5 +1,9 @@
 # Failed disabled bootstrap: preserve resources and reconcile read-only
 
+## Current decision: telemetry-only uncertainty — 2026-12-09
+
+Owner's next session on 76eb0f1 validates two versions, two deployments and content with no findings; Worker/namespace/SQLite/v1 and disabled exposure/API/providers remain confirmed. Do not reopen those resolved checks or reupload code. Observability is missing in combined settings and null in script-settings; combined tails are explicitly empty. The previous duplicate-field predicate conflated missing/null/populated/invalid separate tail data. [Final telemetry analysis and minimal settings-only recovery proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) supersede further GET expansion. Null observability stays unverified; no live PATCH, retry, bootstrap, new receipt or runtime test is authorized by this documentation.
+
 ## Existing Worker API evidence and consolidated readback correction — 2026-12-09
 
 Owner's live reconciliation on `3f98ab5` completed with four HTTP 200/no-finding inventory responses: one API-visible Worker, one matching SQLite namespace, migration v1. Dashboard absence did not represent API absence; a confirmed orphan is no longer the current explanation. Owner also reported emergency stop true, API and all providers false, one admission binding, no fixture binding/secrets/tails/domains, disabled Workers.dev/previews/logpush/tail consumers, and reviewed content validated. Custom routes still require owner review. Exit 0 meant collection complete with state unverified, no mutation/retry/deployment authority. The three remaining findings were missing combined-settings observability, null versions errors/messages, and deployment-invalid after versions rejection. This is owner evidence, not agent Cloudflare verification or proof of full runtime/cost acceptance. No new upload is needed merely to produce a success message.

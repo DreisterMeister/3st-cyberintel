@@ -1,7 +1,7 @@
 """Confirmed envelope compatibility and explicit read-only security evidence."""
 import unittest
 from tools.cloudflare_readback_validation import (versions_envelope, versions_findings,
-    deployment_findings, observability_findings, list_shapes)
+    deployment_findings, observability_findings, list_shapes, tail_findings)
 from tools.cloudflare_deployment import PlanError, canonical
 from tools.cloudflare_executor import Client, envelope
 from test_cloudflare_executor import ACCOUNT, TOKEN, Reply
@@ -117,6 +117,29 @@ class TestReadbackConditions(unittest.TestCase):
         self.assertIn("deployment-pagination",deployment_findings(value,[{"id":VERSION}]))
 
 
+class TestTailEvidence(unittest.TestCase):
+    def test_explicit_combined_empty_does_not_require_duplicate_optional_field(self):
+        self.assertEqual(tail_findings({"tail_consumers":[]},{"observability":None}),[])
+
+    def test_missing_everywhere_is_not_absence(self):
+        self.assertEqual(tail_findings({},{}),["settings-tails-unverified"])
+
+    def test_null_is_unknown_even_when_other_source_is_empty(self):
+        for combined,alternate in (({"tail_consumers":[]},{"tail_consumers":None}),({"tail_consumers":None},{"tail_consumers":[]})):
+            self.assertEqual(tail_findings(combined,alternate),["settings-tails-unverified"])
+
+    def test_populated_configuration_conflicts_with_empty_snapshot(self):
+        for combined,alternate in (({"tail_consumers":[]},{"tail_consumers":[{"service":TOKEN}]}),({"tail_consumers":[{"service":TOKEN}]},{"tail_consumers":[]})):
+            self.assertEqual(tail_findings(combined,alternate),["settings-tails-conflict"])
+
+    def test_malformed_fields_cannot_be_overridden(self):
+        for value in (False,0,"",{},TOKEN):
+            self.assertEqual(tail_findings({"tail_consumers":[]},{"tail_consumers":value}),["settings-tails-invalid"])
+
+    def test_explicit_authoritative_empty_is_independent_evidence(self):
+        self.assertEqual(tail_findings({},{"tail_consumers":[]}),[])
+
+
 class TestConsolidatedExistingWorker(unittest.TestCase):
     def harness(self):
         harness=existing.TestReconciliation();harness.setUp();self.addCleanup(harness.doCleanups)
@@ -167,3 +190,17 @@ class TestConsolidatedExistingWorker(unittest.TestCase):
             value=security_settings(); del value["observability"][part]
             _,code,output=self.run_session(authoritative=value)
             self.assertEqual(code,0);self.assertIn("state=unverified",output)
+
+    def test_null_observability_and_omitted_tail_keep_only_real_uncertainty(self):
+        harness,code,output=self.run_session(authoritative={"observability":None,"logpush":False})
+        self.assertEqual(code,0);self.assertIn("settings-observability",output)
+        self.assertNotIn("settings-tails",output)
+        self.assertIn("combined=array-empty script-settings=missing findings=none",output)
+        self.assertIn("state=unverified",output);self.assertEqual(len(harness.calls),12)
+        self.assertFalse(harness.receipt.exists())
+
+    def test_null_tail_is_reported_separately_from_conflicting_configuration(self):
+        _,code,output=self.run_session(authoritative={"observability":None,"logpush":False,"tail_consumers":None})
+        self.assertEqual(code,0);self.assertIn("settings-tails-unverified",output)
+        self.assertNotIn("settings-tails-conflict",output)
+        self.assertIn("state=unverified",output)

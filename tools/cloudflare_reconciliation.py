@@ -8,14 +8,14 @@ from tools.cloudflare_diagnostics import member, CATEGORIES, NAMESPACE_ACTUAL
 from tools.cloudflare_discovery_diagnostic import ENDPOINTS, STOP, BoundedOutput, inspect_structure, emit_report
 from tools.cloudflare_operation_diagnostics import structure, FIELDS, RULES
 from tools.cloudflare_readback_validation import (complete_info, versions_envelope, versions_findings,
-    deployment_findings, list_shapes, observability_findings, VERSION_RULES, DEPLOYMENT_RULES, OBS_RULES)
+    deployment_findings, list_shapes, observability_findings, tail_findings, VERSION_RULES, DEPLOYMENT_RULES, OBS_RULES, TAIL_RULES)
 
 READBACKS = ("settings", "exposure", "secrets", "tails", "versions", "deployments", "content")
 STATES = ("present", "not-listed", "unknown", "matching", "conflicting", "none-listed",
           "v1", "other-or-missing", "sqlite", "validated", "unverified", "failed", "skipped")
 DETAILS = ("compatibility_date", "compatibility_flags", "bindings", "observability", "logpush",
            "tail_consumers", "enabled", "previews_enabled", "items", "deployments")
-CHECKS = VERSION_RULES + DEPLOYMENT_RULES + OBS_RULES + ("settings-compatibility", "settings-observability", "settings-logpush", "settings-tails",
+CHECKS = VERSION_RULES + DEPLOYMENT_RULES + OBS_RULES + TAIL_RULES + ("settings-compatibility", "settings-observability", "settings-logpush", "settings-tails",
     "bindings-shape", "bindings-identity", "bindings-flags", "bindings-namespace", "fixture-binding-present",
     "exposure-not-disabled", "secret-list-not-empty", "tails-not-empty", "versions-invalid",
     "deployment-invalid", "content-not-reviewed", "pagination-incomplete", "unvalidated-inventory")
@@ -29,7 +29,7 @@ def settings_findings(value, namespace, authoritative=_MISSING):
     source = authoritative if "observability" not in value and isinstance(authoritative,dict) else value
     findings += observability_findings(source)
     if value.get("logpush") is not False: findings.append("settings-logpush")
-    if value.get("tail_consumers", []) != []: findings.append("settings-tails")
+    findings += tail_findings(value,authoritative)
     bindings = value.get("bindings")
     if not isinstance(bindings, list) or len(bindings) > 100 or not all(isinstance(item,dict) for item in bindings[:100]):
         return findings + ["bindings-shape"]
@@ -149,7 +149,6 @@ def run_reconciliation(client, root):
                         authoritative=envelope(canonical(alternate))
                         if not isinstance(authoritative,dict): raise PlanError("disabled_settings_unverified")
                         if authoritative.get("logpush") is not False: findings.append("settings-logpush")
-                        if authoritative.get("tail_consumers",_MISSING)!=[]: findings.append("settings-tails")
                     except Exception as error:
                         client.diagnostics.fail(error)
                         category=member(client.diagnostics.category,CATEGORIES,"unknown")
@@ -158,6 +157,9 @@ def run_reconciliation(client, root):
                         writer.write("Reconciliation authoritative: endpoint=script-settings http_status="+status+" validation=failed category="+category)
                         stopped=category in STOP
                 source=authoritative if isinstance(result,dict) and "observability" not in result and isinstance(authoritative,dict) else result
+                writer.write("Reconciliation tail-consumers: combined="+shape(result.get("tail_consumers",_MISSING) if isinstance(result,dict) else _MISSING)+
+                    " script-settings="+shape(authoritative.get("tail_consumers",_MISSING) if isinstance(authoritative,dict) else _MISSING)+
+                    " findings="+("+".join(tail_findings(result,authoritative)) or "none"))
                 obs=source.get("observability") if isinstance(source,dict) else None
                 writer.write("Reconciliation observability: source="+("script-settings" if source is authoritative else "settings")+" root="+shape(obs))
                 if isinstance(obs,dict):

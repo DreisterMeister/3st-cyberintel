@@ -1,5 +1,9 @@
 # Architecture
 
+## Telemetry-only recovery decision within existing Phase 6.4f
+
+Owner API evidence now resolves versions/deployments/content; only effective telemetry remains unverified. [Small settings-only proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) stops GET expansion, retains unknown observability null and corrects only tail-evidence attribution. It describes one supported script-settings PATCH without code upload, migration or new execution capability, gated by separate exact owner authorization and independent state/identity readbacks. No attestation/receipt is generated. Updated Wrangler metadata is an optional future tooling candidate, not a new workflow or prerequisite for this targeted recovery. Historical failed-bootstrap evidence, namespace preservation and all runtime/public/provider gates remain.
+
 ## Existing Worker readback verification in Phase 6.4f
 
 Owner API evidence now confirms Worker/matching SQLite namespace/v1 despite prior dashboard absence. [Consolidated readback rules](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#existing-worker-api-evidence-and-consolidated-readback-correction--2026-12-09) add endpoint-only versions null compatibility and one conditional authoritative script-settings GET for omitted combined observability, never a disabled default. Logs/tracing and other explicit controls must be observed, references require a validated complete version inventory, and deployment diagnostics separate unavailability from inconsistency. Reconciliation remains GET-only/no authority/no evidence writer. Any future current-state attestation is distinct from the absent bootstrap receipt and requires real source/account/namespace/version/security/route/time evidence; none is generated here. No redeployment or initial migration is justified merely to obtain successful output.

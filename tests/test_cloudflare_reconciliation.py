@@ -36,6 +36,7 @@ class PartialService(Service):
             from tools.cloudflare_executor import strict
             value=strict(result.raw)
             value["result"]["observability"].update(logs={"enabled":False,"invocation_logs":False},traces={"enabled":False})
+            value["result"].setdefault("tail_consumers",[])
             return Reply(raw=canonical(value))
         if url.endswith("/deployments"):
             from tools.cloudflare_executor import strict

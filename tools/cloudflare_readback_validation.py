@@ -14,6 +14,21 @@ DEPLOYMENT_RULES = ("deployment-result", "deployment-list", "deployment-record",
     "deployment-identity", "deployment-strategy")
 OBS_RULES = ("settings-observability", "observability-logs", "observability-invocations",
     "observability-traces", "observability-destinations", "observability-agents", "observability-issues")
+TAIL_RULES = ("settings-tails", "settings-tails-conflict", "settings-tails-unverified", "settings-tails-invalid")
+
+
+def tail_findings(combined, authoritative=_MISSING):
+    """An explicit empty array is evidence; omitted fields are not conflicts."""
+    left=combined.get("tail_consumers",_MISSING) if isinstance(combined,dict) else _MISSING
+    right=authoritative.get("tail_consumers",_MISSING) if isinstance(authoritative,dict) else _MISSING
+    values=(left,right)
+    empty=any(isinstance(value,list) and not value for value in values)
+    populated=any(isinstance(value,list) and value for value in values)
+    if populated:return ["settings-tails-conflict" if empty else "settings-tails"]
+    if any(value is not _MISSING and value is not None and not isinstance(value,list) for value in values):
+        return ["settings-tails-invalid"]
+    if any(value is None for value in values) or not empty:return ["settings-tails-unverified"]
+    return []
 
 
 def complete_info(value, count):
