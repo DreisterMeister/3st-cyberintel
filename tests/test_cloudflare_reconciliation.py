@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import requests
 from tools.cloudflare_deployment import WORKER, PlanError, canonical, metadata, modules
-from tools.cloudflare_executor import Client, main
+from tools.cloudflare_executor import Client, main, emit_status
 from tools.cloudflare_bootstrap import PracticalExecutor
 from tools.cloudflare_operation_diagnostics import OperationDiagnostics
 from tools.cloudflare_reconciliation import settings_findings
@@ -48,6 +48,8 @@ class PartialService(Service):
         return result
 
 
+# Archived mutation failures remain synthetic; real CLI mutations are retired.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestReconciliation(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
@@ -69,7 +71,24 @@ class TestReconciliation(unittest.TestCase):
                 if reply is not None: return reply
             return original(method,url,**kwargs)
         with patch("requests.Session",return_value=service),patch.object(service,"request",side_effect=request),patch("tools.cloudflare_executor.prompt_token",return_value=TOKEN),patch("sys.stdout",new_callable=io.StringIO) as out,patch("sys.stderr",new_callable=io.StringIO) as err:
-            code = main(["--account-id",ACCOUNT,"--live","--mode",mode,"--approved-plan",str(self.path),*extra])
+            if mode == "bootstrap":
+                # Preserve original fault-injection assertions below without
+                # re-enabling a retired CLI. No receipt is written on failure.
+                diagnostics = OperationDiagnostics()
+                client = Client(ACCOUNT,TOKEN,service,diagnostics=diagnostics)
+                executor = PracticalExecutor(client,ROOT,self.plan)
+                try:
+                    executor.bootstrap()
+                except Exception as error:
+                    emit_status(executor)
+                    diagnostics.capture(error)
+                    diagnostics.verified = executor.cleanup_verified is True
+                    diagnostics.emit(executor.mutated is True)
+                    code = 1
+                else:
+                    self.fail("Historical fault injection must fail")
+            else:
+                code = main(["--account-id",ACCOUNT,"--live","--mode",mode,"--approved-plan",str(self.path),*extra])
         output = out.getvalue()+err.getvalue()
         for private in (TOKEN,ACCOUNT,NAMESPACE,str(self.path),"fixture-owner","Authorization"):
             self.assertNotIn(private,output)

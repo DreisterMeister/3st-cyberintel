@@ -1,7 +1,7 @@
-"""Explicit, bounded Cloudflare REST executor. Default CLI operation is offline.
+"""Bounded Cloudflare read-only verification; legacy mutations are retired.
 
 No environment/credential-store discovery. A live operator enters a dedicated
-token through getpass in their own terminal. Never log requests/responses/secrets.
+token through getpass for read-only checks. Never log requests/responses/secrets.
 """
 import argparse
 import getpass
@@ -68,6 +68,10 @@ class AmbiguousMutation(PlanError):
 
 
 class Client:
+    def reject_mutation(self):
+        # Permanently retired. No CLI flag, plan, token or environment override.
+        raise PlanError("legacy_cloudflare_mutations_disabled")
+
     def __init__(self, account, token, session=None, clock=time.monotonic, diagnostics=None):
         if not isinstance(account, str) or not HEX.fullmatch(account):
             raise PlanError("invalid_account")
@@ -108,6 +112,16 @@ class Client:
                 "tails": (script + "/tails", {"GET"})}
 
     def _request(self, method, url, headers, data, *, mutation=False, cleanup=False, statuses=(200, 404)):
+        # Preserve the existing analytics query transport, never GraphQL mutation
+        # or subscription. It cannot target Workers REST or runtime endpoints.
+        analytics_query = False
+        if method == "POST" and url == "https://api.cloudflare.com/client/v4/graphql":
+            value = strict(data, 16384)
+            document = value.get("query") if isinstance(value, dict) and set(value) == {"query"} else None
+            analytics_query = (isinstance(document, str) and len(document) <= 8192
+                and document.startswith("query{") and not re.search(r"\b(?:mutation|subscription)\b", document))
+        if method != "GET" and not analytics_query or mutation or cleanup:
+            self.reject_mutation()
         # Cleanup has an independent small deadline, not an expired test budget.
         deadline = min(self.deadline, self.clock() + 20) if not cleanup else self.clock() + 20
         if self.clock() >= deadline:
@@ -157,6 +171,8 @@ class Client:
                 response.close()
 
     def api(self, name, method="GET", value=None, body=None, content_type=None, *, missing=False, cleanup=False):
+        if method != "GET" or cleanup:
+            self.reject_mutation()
         if self.diagnostics is not None:
             self.diagnostics.request(name, method)
         if name not in self.routes() or method not in self.routes()[name][1] or value is not None and body is not None:
@@ -195,6 +211,7 @@ class Client:
         return result
 
     def fixture(self, subdomain, secret, fixture_id, *, authorized=True):
+        self.reject_mutation()
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", subdomain) or fixture_id not in IDS:
             raise PlanError("fixture_destination_rejected")
         url = "https://" + WORKER + "." + subdomain + ".workers.dev/_fixtures"
@@ -333,6 +350,7 @@ class Executor:
             self.client.diagnostics.capture(error)
 
     def exposure(self, enabled, cleanup=False):
+        self.client.reject_mutation()
         self.diagnostic_stage("exposure-write")
         try:
             self.client.api("exposure", "POST", {"enabled": enabled, "previews_enabled": False}, cleanup=cleanup)
@@ -423,6 +441,7 @@ class Executor:
         return state
 
     def upload(self, initial=False, fixture=False, cleanup=False):
+        self.client.reject_mutation()
         if cleanup:
             # Expiry terminates tests, not emergency restoration of already
             # approved exact disabled bytes. Never bypass source integrity.
@@ -461,6 +480,7 @@ class Executor:
         self.inspect(fixture, cleanup)
 
     def remove_secret(self, cleanup=False):
+        self.client.reject_mutation()
         self.diagnostic_stage("secrets")
         listed = self.client.api("secrets", cleanup=cleanup)
         if not isinstance(listed, list) or any(v.get("name") != "FIXTURE_AUTH" for v in listed):
@@ -475,6 +495,7 @@ class Executor:
         self.events.append({"fixture_secret_present": False})
 
     def cleanup(self):
+        self.client.reject_mutation()
         # A previous bootstrap/run readback cannot certify a later cleanup.
         self.cleanup_verified = False
         if self.client.diagnostics is not None and hasattr(self.client.diagnostics, "begin_recovery"):
@@ -505,6 +526,7 @@ class Executor:
             raise PlanError("EMERGENCY_OWNER_DISABLE_WORKERS_DEV_AND_PREVIEWS_CHECK_ROUTES_REVOKE_FIXTURE_SECRET")
 
     def run(self):
+        self.client.reject_mutation()
         verify_approval(self.root, self.client.account, self.approval)
         subdomain = self.client.api("account-subdomain")
         if not isinstance(subdomain, dict) or not isinstance(subdomain.get("subdomain"), str):
@@ -605,6 +627,10 @@ def main(argv=None):
     p.add_argument("--bootstrap-receipt", type=Path)
     p.add_argument("--output", type=Path)
     args = p.parse_args(argv)
+    mode = args.mode or ("full" if args.live else "plan")
+    if mode in ("bootstrap", "smoke", "cleanup", "full"):
+        print("Legacy Cloudflare mutations disabled; no credential prompt, request or file creation.", file=sys.stderr)
+        return 1
     root = Path(__file__).resolve().parents[1] / "backend/cloudflare"
     client = executor = None
     from tools.cloudflare_diagnostics import PreflightDiagnostics

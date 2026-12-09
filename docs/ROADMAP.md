@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase 6.4f — engineering closure, no further mutation
+
+Owner closes this deployment engineering phase through Draft PR #40 simplification; merge approval and full managed-runtime/cost/privacy acceptance are separate and not granted. Retire the custom REST executor for normal mutation/deployment; retain Python independent read-only verification/reconciliation. Unnecessary telemetry PATCH recovery is removed and all legacy mutating entry points are disabled. [Closure evidence and limitations](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) retain the failed-bootstrap history, existing namespace and unknown nested telemetry/Agents plus pending account-wide zone/routes and actual observation time. Evaluate exact-version Wrangler in GitHub Actions separately when a real deployment need arises; no installation/workflow/credential or replacement architecture is part of this PR. The operational handoff and older bootstrap/smoke instructions below are historical and must not be executed.
+
 ## Phase 6.4f — implemented tooling, owner-local runtime pending
 
 Final local after strict nonsecret journal serialization: **788 Python tests**, one original expected failure; initial 786-test Python 3.12 CI passed, but CodeQL identified a potential whole-object storage path. Corrected-head CI/CodeQL re-verification remains a delivery gate. Historical local counts below precede this correction.

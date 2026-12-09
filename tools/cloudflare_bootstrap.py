@@ -99,6 +99,7 @@ class PracticalExecutor(Executor):
         return {"state": state, "owner_prerequisites_ready": ready, "billing": billing}
 
     def bootstrap(self):
+        self.client.reject_mutation()
         self.cleanup_verified = False
         self.diagnostic_stage("bootstrap-start")
         verify_approval(self.root, self.client.account, self.approval)
@@ -124,6 +125,7 @@ class PracticalExecutor(Executor):
             raise
 
     def smoke(self, bootstrap_receipt, headroom, journal_dir):
+        self.client.reject_mutation()
         self.cleanup_verified = False
         verify_approval(self.root, self.client.account, self.approval)
         proof = receipt(bootstrap_receipt, self.client.account, self.root)

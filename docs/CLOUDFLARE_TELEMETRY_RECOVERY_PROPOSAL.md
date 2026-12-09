@@ -1,6 +1,6 @@
-# Minimal telemetry-only recovery proposal — not authorized for execution
+# Rejected telemetry-only recovery proposal — historical and superseded
 
-The owner subsequently approved [bounded implementation and synthetic testing](CLOUDFLARE_TELEMETRY_RECOVERY.md) only. That implementation supports this exact body through a single-use, separately time-bounded owner operation. The historical proposal text below predates implementation; **live execution remains unauthorized**, and no settings were changed by the agent.
+**Rejected and superseded by the [deployment phase closure](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09).** No actual telemetry configuration defect was established. The owner observed disabled Production Logs, Traces and Issues and no export destinations in the official dashboard. The unnecessary recovery module, dedicated tests and execution guide have been removed. Preserve the existing unapproved operation draft and all historical evidence unchanged; do not approve or execute it. This document retains the original proposed JSON and reasoning as history, not execution instructions or authority. Null API telemetry is still not globally interpreted as disabled.
 
 Review date: 2026-12-09. Continue Draft PR #40; no new deployment workflow, remote operation, settings mutation or operational evidence writer is implemented here.
 

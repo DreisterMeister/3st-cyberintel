@@ -1,5 +1,7 @@
 # Direct REST deployment and isolated runtime fixtures — Phase 6.4d
 
+**Historical deployment instructions withdrawn — 2026-12-09.** [Phase closure](CLOUDFLARE_BOOTSTRAP_RECONCILIATION.md#deployment-phase-closure-without-further-mutations--2026-12-09) retires all custom REST mutation modes in code. Do not execute bootstrap, cleanup, smoke, full or older handoff mutation commands below. Offline planning and GET-only verification remain; preserved operational evidence is not refreshed or deleted. Future deployment tooling requires separate review.
+
 GET-only failure diagnosis: [closed diagnostic fields, endpoint permission matrix and exact owner command](CLOUDFLARE_PREFLIGHT_TROUBLESHOOTING.md). Required GETs accept Workers Scripts/Edit; optional subscriptions needs billing permission and stays nonfatal without it. Never broaden token scope. Confirmed owner-side valid plan/local checks do not establish remote authentication/schema success; expiry alone yields readiness false rather than the reported generic abort. Existing operational plans/receipts/journals and hidden-token procedure remain unchanged.
 
 ## Phase 6.4f — executable owner handoff (2026-12-03)

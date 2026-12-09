@@ -156,6 +156,9 @@ class Monitor:
         return {"test_mock_only": True, "cpu_max_ms": None}
 
 
+# Historical algorithm coverage only; all I/O uses the in-memory Service.
+# Production entry points and the unpatched guard are tested separately.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestExecutor(unittest.TestCase):
     def setUp(self):
         self.service = Service()

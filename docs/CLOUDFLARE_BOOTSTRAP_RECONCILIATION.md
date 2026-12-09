@@ -1,6 +1,34 @@
 # Failed disabled bootstrap: preserve resources and reconcile read-only
 
+## Deployment phase closure without further mutations — 2026-12-09
+
+Owner decision: close this deployment engineering phase without further Cloudflare mutations. GET-only telemetry preparation succeeded with exit 0 and no PATCH. The unapproved draft and all failed-bootstrap plans, journals, evidence and receipts (including the absence of a successful bootstrap receipt) remain unchanged. No actual telemetry defect is established. The [telemetry PATCH proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) is rejected/superseded; its implementation, 28 dedicated tests and execution guide are removed. This section documents supplied observations and an engineering assessment, **not a generated current-state attestation**, historical success or permission to invoke the Worker.
+
+### Strongly supported reconstruction, not proven historical root cause
+
+The independent review reconstructed this probable sequence from the original implementation: (1) initial upload succeeded, creating a Worker version and SQLite namespace; (2) exposure was disabled; (3) inspect rejected combined settings without observability; (4) the exception path entered cleanup, which attempted another disabled Worker upload; (5) that created a second version/deployment; (6) readbacks failed again for the same missing field. This closely matches the reported four exposure events, two secret events and two observed versions/deployments. It is strongly supported by control flow and observed resource counts, but the original primary failure was not retained, so the exact historical HTTP/validation failure and ordering are not definitively proven. Do not represent later diagnostics as recovered original error evidence.
+
+**Design flaw:** a validation failure must not automatically justify another deployment. Retiring legacy mutation entry points prevents that path from running again. Keep the historical cleanup/emergency logic and namespace safeguards for audit and synthetic regression coverage; it is not an operational recovery command. No initial migration retry, namespace mutation or replacement upload is permitted.
+
+### Bounded current-state evidence and missing observations
+
+- Validated owner-operated API evidence: existing Worker, matching GlobalAdmission namespace/SQLite/migration v1, reviewed content/bindings, two valid versions and deployment records, validated active allocation; disabled Workers.dev/previews/API/providers, emergency stop true, no secrets/fixture binding/active tails/custom domains. Existing explicit logpush false and combined empty tail-consumer evidence remain field-specific; nullable separate data is not globally treated as absence.
+- Owner-observed official **Production** dashboard: Worker visible; Logs, Traces and Issues disabled; no visible export destinations or triggers, Workers.dev disabled, no active routes/custom domains; emergency stop true/API/providers false and ADMISSION present; two Ready deployments. Ready labels do not independently establish allocation or override API identity checks.
+- Unverified: exact nested invocation/persistence/export settings not individually displayed, Agents-Observability, and any nullable/conflicting separate tail field. No global observability:null-to-disabled inference or validator change is made. The dashboard can support a scoped owner-assisted assessment of visible effective controls, not exact equality with the rejected PATCH body.
+- Still pending: actual observation timestamp/timezone and explicit binding to designated account/Worker/Production active deployment; account-wide zone/route review, beyond the observed Worker-level route view. Record genuine observations only, never infer or refresh their time. Do not add endpoints to fill these gaps.
+- Dashboard zero invocations/CPU/errors apply only to the displayed 24-hour window. They do not prove zero consumption, no retained historical data, runtime correctness or complete privacy/cost acceptance.
+
+No further mutation is warranted merely to make nullable API fields explicit. The next evidence step, if needed, is the smallest actual owner dashboard/zone-route review with genuine observation time and explicit unknowns; no attestation is generated here. No smoke/public/provider activity is authorized.
+
+### Retired mutation mechanism and retained read-only path
+
+CLI bootstrap/smoke/cleanup/full and implicit --live full fail before credentials, network or operational files. Direct Executor mutation methods, PracticalExecutor bootstrap/smoke, execute_live and Client mutation/fixture transport reject as well, with no runtime override. Offline planning, GET-only preflight/diagnose/reconcile and independent validation remain available. Existing workflow integrations were inspected; none dispatch the Cloudflare executor or provide an alternative mutation path. The offline cloudflare_deployment CLI requires --dry-run and stays offline; cloudflare_measurements is separately read-only. Historical owner handoff files are preserved, but their mutation instructions are withdrawn.
+
+Retire custom REST deployment as the normal mechanism. Evaluate a pinned exact-version Wrangler GitHub Actions workflow separately only when deployment is needed, retaining independent Python readbacks. No Wrangler install/integration, credential, workflow, provider or architecture phase is introduced by this closure.
+
 ## Current decision: telemetry-only uncertainty — 2026-12-09
+
+Historical assessment, superseded by closure above; its proposed mutation is withdrawn.
 
 Owner's next session on 76eb0f1 validates two versions, two deployments and content with no findings; Worker/namespace/SQLite/v1 and disabled exposure/API/providers remain confirmed. Do not reopen those resolved checks or reupload code. Observability is missing in combined settings and null in script-settings; combined tails are explicitly empty. The previous duplicate-field predicate conflated missing/null/populated/invalid separate tail data. [Final telemetry analysis and minimal settings-only recovery proposal](CLOUDFLARE_TELEMETRY_RECOVERY_PROPOSAL.md) supersede further GET expansion. Null observability stays unverified; no live PATCH, retry, bootstrap, new receipt or runtime test is authorized by this documentation.
 

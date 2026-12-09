@@ -130,6 +130,8 @@ class TestDomainsEnvelope(unittest.TestCase):
             self.assertTrue(reply.closed)
 
 
+# Preserve historical synthetic envelope/migration safeguards, never live I/O.
+@patch.object(Client, "reject_mutation", lambda self: None)
 class TestObservedSession(unittest.TestCase):
     def test_normal_preflight_accepts_complete_observed_four_endpoint_session(self):
         service = ObservedDiscovery()
