@@ -4,6 +4,7 @@ import re
 from tools.cloudflare_deployment import WORKER
 from tools.cloudflare_diagnostics import member, CATEGORIES, NAMESPACE_ACTUAL, NAMESPACE_RULES
 from tools.cloudflare_namespace_envelope import shape, _MISSING
+from tools.cloudflare_domains_envelope import empty_zero_page
 
 ENDPOINTS = ("account-subdomain", "scripts", "namespaces", "domains")
 ENVELOPE = ("success", "errors", "messages", "result", "result_info")
@@ -55,13 +56,14 @@ def inspect_structure(endpoint, value=_MISSING):
         report["root"]="unavailable";issue("json-unavailable");return report
     if not isinstance(value,dict):issue("root-object");return report
     ns=endpoint=="namespaces"
+    domains=endpoint=="domains"
     if root.get("success") is not True:issue("ns-success-true" if ns else "success-true")
     errors=root.get("errors",_MISSING)
-    if not (errors is None and ns or isinstance(errors,list) and len(errors)==0):
+    if not (errors is None and (ns or domains) or isinstance(errors,list) and len(errors)==0):
         issue("ns-errors-empty" if ns else "errors-empty")
     messages=root.get("messages",_MISSING)
     if messages is not _MISSING:
-        if messages is None and ns:pass
+        if messages is None and (ns or domains):pass
         elif not isinstance(messages,list):issue("ns-messages-array" if ns else "messages-shape")
         else:
             if len(messages)>MAX_INSPECT:trunc()
@@ -90,7 +92,7 @@ def inspect_structure(endpoint, value=_MISSING):
             if type(number) is not int or number<0:report["relations"][field]="invalid";continue
             valid=True
             if field=="page":valid=number==1
-            elif field=="per_page":valid=1<=number<=100
+            elif field=="per_page":valid=1<=number<=100 or domains and empty_zero_page(root)
             elif field=="total_pages":valid=number in ((0,1) if effective_count==0 else (1,))
             elif effective_count is not None:
                 report["relations"][field]="equal" if number==effective_count else "greater" if number>effective_count else "less"
@@ -127,7 +129,7 @@ def inspect_structure(endpoint, value=_MISSING):
             if not isinstance(item.get("id"),str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",item["id"]):issue("identity-format")
             if item.get("id")==WORKER and item.get("migration_tag")!="v1":issue("migration-state")
         elif endpoint=="domains":
-            if not isinstance(item.get("service"),str) or not item["service"]:issue("identity-missing")
+            if not isinstance(item.get("service"),str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",item["service"]):issue("identity-missing")
             if item.get("service")==WORKER:issue("custom-domain-present")
     for field in states:report["identities"][field]=tuple(sorted(states[field]))
     report["rules"]=tuple(report["rules"])

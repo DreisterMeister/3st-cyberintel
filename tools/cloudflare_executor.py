@@ -176,6 +176,9 @@ class Client:
         if name == "namespaces":
             from tools.cloudflare_namespace_envelope import namespace_envelope
             return namespace_envelope(strict(raw), self.diagnostics)
+        if name == "domains":
+            from tools.cloudflare_domains_envelope import domains_envelope
+            return domains_envelope(strict(raw))
         return envelope(raw)
 
     def fixture(self, subdomain, secret, fixture_id, *, authorized=True):

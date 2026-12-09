@@ -1,5 +1,21 @@
 # GET-only preflight troubleshooting
 
+## Consolidated Domains correction — 2026-12-09
+
+Owner completed diagnostic mode on head `26de6ee`: all four GETs returned HTTP 200, inspection complete, exit 0, no mutation and no deployment authority. Account-subdomain returned a valid subdomain string in an object; scripts returned an explicit empty array, both with true success, empty errors/messages and omitted pagination. Namespaces returned true success, null errors/messages, an explicit empty array, first page, positive page size and zero count/total count, with total pages absent and no findings. Domains returned the same empty structure but page size zero, producing exactly `errors-empty+messages-shape+page-size`. These are owner observations, not agent API verification or successful normal preflight.
+
+The Domains-only validator now accepts explicitly present null or empty errors, independently requires exact true success, and accepts informational null/omitted/object-array messages. Nonempty errors and malformed non-null messages remain rejected. An explicit empty result array is mandatory for absence; missing/null results never become empty. The shared pure `empty_zero_page` predicate permits page size zero only with exact integer page 1, count 0 and total count 0, explicit empty result and a successful explicit errors envelope. Total pages must be absent or exact integer 0/1. Boolean/numeric coercions, missing counts, contradictory totals, nonempty/unknown results, partial listings and invalid identities fail closed. Other page sizes remain bounded to 1–100; returned resource counts stay below 100. Every listed domain needs a valid bounded service identity before it can be excluded from the reviewed Worker. Diagnostic collection uses the same zero-page predicate and endpoint-specific envelope policy, so the observed structure has no findings.
+
+[Official Domains documentation](https://developers.cloudflare.com/api/resources/workers/subresources/domains/methods/list/) was checked on 2026-12-09. It describes the account-scoped GET, service identity and paginated list; the observed null fields/zero page size are narrowly documented compatibility exceptions, not additional assumed observations or a global envelope change. Existing Client dispatch applies the validator to preflight, bootstrap prerequisites, repeated/post-deployment snapshot and cleanup verification. Namespace/migration protections and unrelated endpoint validators remain unchanged. No Worker, transport, resource-budget or runtime-acceptance changes.
+
+Next owner execution on the updated reviewed PR #34 checkout is **normal GET-only preflight**, using the existing variables and unchanged plan:
+
+```powershell
+& $pythonExe -m tools.cloudflare_executor --account-id $ownerPlan.account_id --live --mode preflight --approved-plan $planPath
+```
+
+Enter the valid owner-held token only through hidden getpass, never in argv/files/chat. Return the sanitized status/diagnostic output and exit code. Expired evidence still permits read-only discovery but reports owner prerequisites missing; neither remote discovery success nor exit 0 with missing prerequisites authorizes bootstrap. Before bootstrap, actual current owner evidence, expiry, token validity and reviewed source/account/state must independently hold. Nothing refreshes evidence/timestamps or overwrites plans/receipts/journals. Full live compatibility remains pending a successful normal owner preflight; managed-runtime acceptance is not claimed.
+
 ## Consolidated diagnostic-only session — 2026-12-09
 
 Owner's next actual observation is `ns-messages-array / messages / actual=null`, after the confirmed namespace HTTP 200 and explicit null errors. No mutation was reported. These are the only newly confirmed response observations; result, pagination and resource identity shapes remain unverified. Messages are informational in the namespace validator and do not establish success/absence. Explicit namespace `messages:null`, omitted messages and valid object arrays are now accepted; malformed non-null messages still fail. No other speculative representation (including `result_info:null`) is accepted by normal validation.

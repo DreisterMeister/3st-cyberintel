@@ -235,9 +235,12 @@ class TestNamespaceNullCompatibility(unittest.TestCase):
         with self.assertRaises(PlanError):envelope(canonical(self.value()))
         service=Service();client=Client(ACCOUNT,TOKEN,service)
         try:
-            for endpoint in ("scripts","domains","subscriptions"):
+            # Domains now has its separately reviewed endpoint-only exception.
+            for endpoint in ("scripts","subscriptions"):
                 with self.subTest(endpoint=endpoint),patch.object(service,"request",return_value=Reply(raw=canonical(self.value()))),self.assertRaises(PlanError):
                     client.api(endpoint)
+            with patch.object(service,"request",return_value=Reply(raw=canonical(self.value()))):
+                self.assertEqual(client.api("domains"), [])
         finally:client.close()
 
     def test_null_errors_keep_duplicate_json_rejection(self):
