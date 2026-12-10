@@ -14,6 +14,8 @@ Compact cards show candidate versus user version and grouped qualifiers; full ty
 
 Review backlog: retain the current case-sensitive version-input comparison; observe actual NVD duplicate-page behavior only during separately authorized controlled runtime acceptance; optionally clarify consent wording. No extra matching semantics or live acceptance is introduced by this correction.
 
+Final PR #47 review observation (optional): the disabled-candidate explanation for version NA could explicitly identify the stricter exact-version project policy instead of implying that the CPE Dictionary specification universally prohibits version NA. This is a future wording improvement only; no UI or confirmation behavior is changed by this note.
+
 Deterministic parity, duplicate/conflict, qualifier, logical-value, acknowledgement, invalid-binding, safe-rendering and production-disabled tests use no live providers. Next: separately reviewed signed selection bound to complete validated identity/provenance, expiry/replay rules and private lifecycle ownership. Existing admission and managed-runtime/resource/privacy prerequisites remain mandatory. Identity equality does not extend applicability matching or authorize live research.
 
 ## Mandatory pre-activation findings — PR #45, 2026-12-09
