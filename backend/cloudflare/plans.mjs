@@ -43,9 +43,10 @@ export function plans(request,offset=0){
 }
 const date=(v,now)=>{text(v,40);if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z?$/.test(v))reject("invalid_upstream",502);const d=new Date(v.endsWith("Z")?v:v+"Z");if(!Number.isFinite(d.getTime())||d.getTime()>now||d.toISOString().slice(0,10)!==v.slice(0,10))reject("invalid_upstream",502);return d.toISOString();};
 // Shared strict normalization; the release Worker does not wire provider transport.
-export function normalizeNVD(raw,kind,now=Date.now()){
-    const page=strictJSON(raw,262144);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
+export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
+    const page=strictJSON(raw,262144,kind==="cve"?10:8);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
     if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||![0,10].includes(page.startIndex)||kind==="discover"&&page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
+    if(expectedStartIndex!==null&&(![0,10].includes(expectedStartIndex)||page.startIndex!==expectedStartIndex))reject("invalid_upstream",502);
     date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=kind==="discover"?5:10;
     if(!Array.isArray(source)||source.length>cap||page.resultsPerPage>cap||source.length!==page.resultsPerPage||page.totalResults<page.startIndex+source.length)reject("invalid_upstream",502);
     const seen=new Set(),identities=new Set();const records=source.map(item=>{
@@ -56,17 +57,30 @@ export function normalizeNVD(raw,kind,now=Date.now()){
             const title=p.titles.find(t=>t&&t.lang==="en");if(!title)reject("invalid_upstream",502);text(title.title,300);
             return{provider:"nvd",id:p.cpeNameId,cpe:p.cpeName,title:title.title,deprecated:p.deprecated,created:date(p.created,now),modified:date(p.lastModified,now),retrieved_at:new Date(now).toISOString(),identity:"possible_identity"};
         }
-        keys(item,["cve"]);const c=item.cve;keys(c,["id","published","lastModified","vulnStatus","descriptions"],["sourceIdentifier","metrics","configurations","references","weaknesses","cveTags","evaluatorComment","evaluatorImpact","evaluatorSolution","vendorComments"]);
-        if(!CVE.test(text(c.id,32))||seen.has(c.id)||!Array.isArray(c.descriptions))reject("invalid_upstream",502);seen.add(c.id);const description=c.descriptions.find(d=>d&&d.lang==="en");if(!description)reject("invalid_upstream",502);text(description.value,4000);text(c.vulnStatus,64);
-        return{provider:"nvd",id:c.id,description:description.value,status:c.vulnStatus,published:date(c.published,now),modified:date(c.lastModified,now),retrieved_at:new Date(now).toISOString(),source_url:`https://nvd.nist.gov/vuln/detail/${c.id}`,cvss:null,epss:null,kev:null,metrics_evidence:c.metrics??{},configurations:c.configurations??[],applicability:"unknown"};
+        keys(item,["cve"]);const c=item.cve;keys(c,["id","published","lastModified"],["vulnStatus","descriptions","sourceIdentifier","metrics","configurations","references","weaknesses","cveTags","evaluatorComment","evaluatorImpact","evaluatorSolution","vendorComments","cisaExploitAdd","cisaActionDue","cisaRequiredAction","cisaVulnerabilityName"]);
+        if(!CVE.test(text(c.id,32))||seen.has(c.id)||c.descriptions!==undefined&&!Array.isArray(c.descriptions)||c.metrics!==undefined&&(!c.metrics||typeof c.metrics!=="object"||Array.isArray(c.metrics))||c.configurations!==undefined&&!Array.isArray(c.configurations)||c.references!==undefined&&!Array.isArray(c.references))reject("invalid_upstream",502);
+        seen.add(c.id);const description=(c.descriptions??[]).find(d=>d&&d.lang==="en");if(description)text(description.value,4000);if(c.vulnStatus!==undefined)text(c.vulnStatus,64);
+        const published=date(c.published,now),modified=date(c.lastModified,now);if(published>modified)reject("invalid_upstream",502);
+        // Source evidence is untrusted data, not a validated score or executable link.
+        const references=[];for(const ref of c.references??[]){try{const value=text(ref.url,2048),u=new URL(value);if(["https:","http:"].includes(u.protocol)&&!u.username&&!u.password)references.push({url:value});}catch{/* Unsupported reference retained as inert source evidence below. */}}
+        return{provider:"nvd",id:c.id,description:description?.value??null,status:c.vulnStatus??null,published,modified,retrieved_at:new Date(now).toISOString(),source_url:`https://nvd.nist.gov/vuln/detail/${c.id}`,cvss:null,epss:null,kev:null,metrics_evidence:c.metrics??{},configurations:c.configurations??[],references,references_evidence:c.references??[],applicability:"unknown"};
     });
     const result={records,coverage:page.startIndex+source.length<page.totalResults?"partial":"bounded_provider_page",enrichment:{epss:null,kev:null}};
+    if(kind==="cve")result.pagination={start_index:page.startIndex,returned:source.length,total_provider_results:page.totalResults};
     if(new TextEncoder().encode(JSON.stringify(result)).length>524288)reject("response_limit",502);return result;
 }
 export function applicability(node,target){
     cpe(target,true);if(!node||node.negate===true||node.operator!=="OR"||!Array.isArray(node.cpeMatch)||node.cpeMatch.length>20||node.nodes||node.children)return"unknown";
     // No generic version comparator, AND/environment inference or negative verdict.
     return node.cpeMatch.some(m=>m&&m.vulnerable===true&&m.criteria===target&&!Object.keys(m).some(k=>k.startsWith("version")))?"source_criterion_match":"unknown";
+}
+export function assessNvdCve(record,target){
+    const result={association:"provider_cpe_association",applicability:"unknown",applicability_limitations:["configuration_context_unresolved"]};
+    if(typeof record.status!=="string"||/reject|withdraw/i.test(record.status)||record.configurations.length!==1)return result;
+    const config=record.configurations[0];if(!config||Object.keys(config).some(k=>!["nodes","operator","negate"].includes(k))||config.operator!==undefined&&config.operator!=="OR"||config.negate!==undefined&&config.negate!==false||!Array.isArray(config.nodes)||config.nodes.length!==1)return result;
+    const node=config.nodes[0];if(!node||Object.keys(node).some(k=>!["operator","negate","cpeMatch"].includes(k))||node.negate!==undefined&&node.negate!==false||!Array.isArray(node.cpeMatch)||node.cpeMatch.some(m=>!m||typeof m!=="object"||Object.keys(m).some(k=>!["criteria","vulnerable","matchCriteriaId","versionStartIncluding","versionStartExcluding","versionEndIncluding","versionEndExcluding"].includes(k))))return result;
+    if(applicability(node,target)==="source_criterion_match")return{...result,applicability:"source_criterion_match",applicability_limitations:["source_criterion_only_not_asset_exploitability"]};
+    return result;
 }
 export function selectCandidate(candidates,id,acknowledgedCpe){
     text(id,36);if(!Array.isArray(candidates)||candidates.length>5)reject();
