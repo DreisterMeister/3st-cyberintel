@@ -1,5 +1,19 @@
 # General historical product lookup contract — draft v1
 
+## Restricted CPE identity hardening — 2026-12-10
+
+`plans.cpeIdentity` and `PRODUCT_RESEARCH.identity` project all eleven attributes from the validated, unchanged restricted CPE 2.3 formatted-string grammar. Original CPE strings, provider UUIDs, titles and timestamps survive normalization and local confirmation. Literal values, ANY (`*`, unspecified) and NA (`-`, not applicable) remain distinct. Neither logical value is an observed installed value.
+
+Sources: [NISTIR 7695 naming, formatted-string binding §6.2](https://nvlpubs.nist.gov/nistpubs/legacy/ir/nistir7695.pdf) and [NISTIR 7696 name matching §6.1](https://nvlpubs.nist.gov/nistpubs/legacy/ir/nistir7696.pdf). Only after parsing the supported ASCII literal subset, an internal key folds literal attribute case and retains all eleven typed positions. This is duplicate identity equality within that subset, not general CPE matching, wildcard set relations, version equivalence or vulnerability applicability. Escapes, embedded wildcards, URI binding and other unsupported encodings remain rejected here; legacy import grammar is unchanged. No complete CPE standards conformance is claimed.
+
+Discovery rejects a complete page containing duplicate identity keys or case-insensitive duplicate UUIDs, including conflicting metadata. It never merges or overwrites them. Distinct updates, editions, languages and platform/other qualifiers stay separate within the existing five-candidate bound. Original provider representations are not rewritten to the comparison key.
+
+Local confirmation requires a non-deprecated identity with literal vendor/product/version, no ANY attribute, explicit acknowledgement of the complete selected CPE name and separate consent. NA in additional qualifiers remains an explicit not-applicable assertion to review, never a concrete installed value. ANY anywhere or NA in a core identity attribute remains unresolved and cannot be confirmed. A user-entered base version alone is insufficient. An entered version must still match the candidate version exactly under the existing lexical check; no version comparator was added. The result records `version_origin: cpe_candidate`, the separate optional researched version, all typed attributes and source provenance. Candidate version and identity remain uncertain; local confirmation grants no backend authorization or signed evidence.
+
+Compact cards show candidate versus user version and grouped qualifiers; full typed attributes and provenance remain in native expandable details. Disabled radios reference their explanation using `aria-describedby`. All metadata remains text. Development fixtures/static previews stay outside published application data; production discovery remains unavailable with no new request path.
+
+Deterministic parity, duplicate/conflict, qualifier, logical-value, acknowledgement, invalid-binding, safe-rendering and production-disabled tests use no live providers. Next: separately reviewed signed selection bound to complete validated identity/provenance, expiry/replay rules and private lifecycle ownership. Existing admission and managed-runtime/resource/privacy prerequisites remain mandatory. Identity equality does not extend applicability matching or authorize live research.
+
 ## Mandatory pre-activation findings — PR #45, 2026-12-09
 
 Independent review approved private adapter head `320801be52fbfc60be6a539cdbc545f28d76906b`, integrated as `3a480d8ee820ba15817fad819ba8cb70dfd5a612`. Approval covers the isolated, production-disconnected component only. The following documentation records open requirements and optional observations; it implements no compatibility exception, session/orchestrator change or activation, and claims no managed-runtime acceptance.
