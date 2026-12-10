@@ -1,5 +1,30 @@
 # General historical product lookup contract — draft v1
 
+## Mandatory pre-activation findings — PR #49, 2026-12-10
+
+Independent review approved isolated evidence head `8bd91116d58af2e38b103da0d2656cf7f093b310`, integrated as `73598327fad62708c25db3db1e8fde3aba3201ce`. This approval is not production integration or managed-runtime acceptance. The following findings qualify the implementation description below; no executable change, token-format/key-ID change, secret provisioning or activation is made here.
+
+### Trusted dependency composition — mandatory before production integration
+
+The isolated test seam currently accepts transport and Admission dependencies on each discovery invocation. An independent synthetic probe demonstrated that fabricated dependencies can produce valid evidence for a fabricated CPE. This is not an externally reachable vulnerability in the current disconnected module, but private object identity and successful mock execution alone do not prove genuine NVD provenance. The opaque context prevents direct client-object promotion only within the correctly composed server boundary.
+
+Before production integration, bind transport and the trusted Admission factory at server-side component construction; remove per-discovery dependency selection from the future production invocation path. No request-controlled data may influence dependency composition. Preserve isolated synthetic testing and verify the actual production composition boundary separately.
+
+### Complete session ownership — mandatory before production integration
+
+One private orchestrator must own successful session acquisition, successful reservation, validated provider response, successful accounting completion and required session closure according to the existing contract. Suppress evidence whenever required closure or accounting has an ambiguous outcome. Preserve no-retry and no-refund semantics. The current isolated evidence module does not enforce the whole lifecycle; the successful synthetic close-before-issue example does not prove that every future caller will do so.
+
+### Managed-runtime and key-management acceptance — mandatory before activation
+
+Verify native Web Crypto behavior, secure server-side key provisioning, key rotation and compromise invalidation, runtime clock behavior, RPC and HTTP compatibility, distributed Admission and resource ceilings, circuit breaker recovery and all previously documented runtime acceptance requirements. No production keys or provisioning are part of this integration. Existing GlobalAdmission state, namespace/migration v1, accounting, ceilings and breaker implementation remain unchanged; no reset or compatibility exception is authorized.
+
+### Additional review backlog — not implemented by this integration
+
+- The accepted 512-character CPE boundary is not fully compatible with the current 1,480-byte payload ceiling because the derived identity key is also included. Some otherwise valid CPEs can therefore fail issuance. Preserve strict token/payload bounds and fail-closed behavior.
+- Consider removing the redundant authenticated identity key and deriving it from the authenticated CPE, or explicitly documenting and testing the narrower issuance boundary. Any change requires separate review; the approved token format is unchanged.
+- Align older candidate/query/source contract wording with the documented exact-identity binding decision in a future clarification.
+- Optional: consider future key identification for controlled rotation. No key ID or key-management framework is introduced here.
+
 ## Isolated signed selection evidence — 2026-12-10
 
 `backend/cloudflare/selection_evidence.mjs` adds only a private server component, absent from the production Worker and upload graph. `createSelectionEvidence({secret, clock?})` accepts a dedicated 32-byte injected key, copies it into a non-extractable native Web Crypto HMAC-SHA-256 key and exposes `discover`, `issue` and `verify`. No algorithm/key source is read from requests, no secret is looked up and no default HTTP transport exists. Tests use synthetic keys and native `crypto.subtle.sign/verify` only; see the [Web Crypto HMAC contract](https://www.w3.org/TR/2017/REC-WebCryptoAPI-20170126/#hmac).
