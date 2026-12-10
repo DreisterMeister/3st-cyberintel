@@ -1,5 +1,7 @@
 # Architecture
 
+[Isolated selection evidence](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#isolated-signed-selection-evidence--2026-12-10) binds the complete validated server-discovered dictionary identity/provenance using native HMAC-SHA-256. Opaque private discovery contexts prevent client candidate promotion; bounded reusable evidence grants no admission bypass or installed-product/applicability claim. No production import, upload-graph entry, public endpoint, secret provisioning or schema change is introduced.
+
 Restricted CPE identity handling is documented in the [identity hardening contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#restricted-cpe-identity-hardening--2026-12-10): existing backend/frontend projections retain all eleven typed qualifiers and provider representation; duplicate equality is case-insensitive only after restricted-grammar validation. Local full-name acknowledgement is neither trusted authorization nor applicability matching. Production discovery, private RPC/transport upload isolation and managed-runtime gates are unchanged.
 
 ## Private GlobalAdmission protocol bridge — 2026-12-09
