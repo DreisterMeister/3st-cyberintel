@@ -1,5 +1,33 @@
 # General historical product lookup contract — draft v1
 
+## Pre-activation review findings — PR #51, 2026-12-10
+
+Independent review approved isolated head `cb0a62e79c7fd3a923d8fcaf8286844cbfb677ac`, integrated as `0c7d1a2f6b395c8c422d33677ab471e2818fd339`. These findings are documentation only; no approved code, node limit, page size, breaker policy or token format is changed. No live evidence collection or managed-runtime acceptance is claimed.
+
+### CVE parser complexity — mandatory before activation
+
+Independent synthetic NVD schema-shaped ten-CVE page measurements:
+
+| Approximate JSON nodes | Approximate body size | Outcome |
+| --- | --- | --- |
+| 1,628 | 35 KB | Accepted |
+| 2,228 | 51 KB | Rejected |
+| 3,728 | 87 KB | Rejected |
+
+The existing 2,048-node ceiling can reject otherwise legitimate complex CVE pages far below the 256 KiB body cap. These are independent synthetic measurements, not genuine provider samples or runtime resource measurements. Such normalization failures consume the reserved request budget and currently trigger the existing 60-second failure breaker.
+
+Before activation, analyze representative genuine public NVD structures through a separately approved evidence collection process. Evaluate a narrowly scoped CVE-specific node budget or reduced page size; measure CPU, memory and resource implications, and review whether local complexity-limit rejection should be classified identically to upstream provider failure. Preserve strict parser/body/deadline/Admission protections. Obtain explicit owner approval before changing resource ceilings or breaker policy, and add realistic regression fixtures and boundary tests. The previously approved depth-10 exception remains exclusive to CVE provider responses; other parser defaults remain depth 8.
+
+### Remaining integration gates — mandatory
+
+Preserve trusted Discovery dependency composition, full private Discovery session ownership and evidence issuance only after successful required accounting and closure. Managed HTTP compression/Content-Length and RPC compatibility, circuit breaker recovery, production key provisioning/rotation and distributed Admission/free-plan resource acceptance remain mandatory. Existing PR #49/#50 and earlier runtime findings below remain open. No private research orchestrator, resource/accounting reset, production secret or activation is implemented here.
+
+### Optional follow-up — not implemented
+
+- Consider future handling of charged reservations where evidence expiry prevented HTTP dispatch; retain current no-refund/no-retry semantics until separately reviewed.
+- Clarify construction-time enablement flag snapshot semantics in future integration; this note does not change flag behavior.
+- Frontend rendering must use only validated HTTP/HTTPS reference links. Raw `references_evidence` is untrusted source evidence and must never be rendered directly as clickable links; no frontend renderer is added or changed here.
+
 ## Isolated historical NVD CVE transport — 2026-12-10
 
 `createHistoricalNvdCve({secret, env, transport, clock?})` in `backend/cloudflare/nvd_cve_transport.mjs` binds injected server HTTP, the existing native selection-evidence verifier, the real `openNvdAdmission` factory and fixed singleton binding at construction. `lookup({selection_token, cpe, candidate_id}, {signal?})` accepts no dependency, claims object, URL, offset, parameter, verification method or activation override. Missing/invalid configuration fails closed. Execution requires explicit construction-time server settings `EMERGENCY_STOP: false` and `NVD_ENABLED: true` in isolated tests; actual production flags/routes remain unchanged and unavailable. No default fetch, production key or public endpoint exists. This one-lookup lifecycle helper is not complete production discovery/issuance/research orchestration.
