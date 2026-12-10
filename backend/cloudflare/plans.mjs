@@ -2,6 +2,17 @@ import {keys,text,reject,strictJSON} from "./validation.mjs";
 export const PATHS=Object.freeze({"/v1/products/discover":"discover","/v1/vulnerabilities/cpe":"cpe","/v1/vulnerabilities/cve":"cve","/v1/enrichment":"enrich"});
 const CVE=/^CVE-[0-9]{4}-[0-9]{4,19}$/;
 export function cpe(value,concrete=false){text(value,512);const p=value.split(":");if(p.length!==13||p[0]!=="cpe"||p[1]!=="2.3"||!['a','o','h'].includes(p[2])||p.slice(3).some(v=>!/^(?:[A-Za-z0-9._-]+|\*)$/.test(v)))reject("unsupported_cpe",422);if(concrete&&p.slice(3,6).some(v=>['*','-'].includes(v)))reject("unresolved_identity",422);return value;}
+// NISTIR 7695 §6.2 / 7696 §6.1: identity equality for this validated,
+// escape-free subset only. This is neither wildcard matching nor applicability.
+export function cpeIdentity(value){
+    cpe(value);const values=value.split(":").slice(2),names=["part","vendor","product","version","update","edition","language","sw_edition","target_sw","target_hw","other"];
+    const attributes=Object.fromEntries(names.map((name,i)=>[name,{kind:values[i]==="*"?"any":values[i]==="-"?"na":"value",value:values[i]}]));
+    const key=JSON.stringify(names.map(name=>{const a=attributes[name];return[a.kind,a.kind==="value"?a.value.toLowerCase():null];}));
+    // NISTIR 7697 §6.1: qualifier ANY/NA is allowed; specified is descriptive only.
+    // Exact-version research additionally excludes version NA. No asset verification.
+    const concrete=["part","vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
+    return{attributes,key,concrete,specified,confirmable:concrete};
+}
 export function validateRequest(value,action){
     if(!value||value.schema_version!==1||value.action!==action)reject();
     const base=["schema_version","action"];
@@ -37,10 +48,11 @@ export function normalizeNVD(raw,kind,now=Date.now()){
     if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||![0,10].includes(page.startIndex)||kind==="discover"&&page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
     date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=kind==="discover"?5:10;
     if(!Array.isArray(source)||source.length>cap||page.resultsPerPage>cap||source.length!==page.resultsPerPage||page.totalResults<page.startIndex+source.length)reject("invalid_upstream",502);
-    const seen=new Set();const records=source.map(item=>{
+    const seen=new Set(),identities=new Set();const records=source.map(item=>{
         if(kind==="discover"){
             keys(item,["cpe"]);const p=item.cpe;keys(p,["cpeName","cpeNameId","deprecated","created","lastModified","titles"],["refs","deprecatedBy","deprecates"]);cpe(p.cpeName);
-            if(typeof p.deprecated!=="boolean"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(text(p.cpeNameId,36))||seen.has(p.cpeNameId)||!Array.isArray(p.titles)||p.titles.length>20)reject("invalid_upstream",502);seen.add(p.cpeNameId);
+            const identity=cpeIdentity(p.cpeName);
+            if(typeof p.deprecated!=="boolean"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(text(p.cpeNameId,36))||seen.has(p.cpeNameId.toLowerCase())||identities.has(identity.key)||!Array.isArray(p.titles)||p.titles.length>20)reject("invalid_upstream",502);seen.add(p.cpeNameId.toLowerCase());identities.add(identity.key);
             const title=p.titles.find(t=>t&&t.lang==="en");if(!title)reject("invalid_upstream",502);text(title.title,300);
             return{provider:"nvd",id:p.cpeNameId,cpe:p.cpeName,title:title.title,deprecated:p.deprecated,created:date(p.created,now),modified:date(p.lastModified,now),retrieved_at:new Date(now).toISOString(),identity:"possible_identity"};
         }
@@ -56,10 +68,18 @@ export function applicability(node,target){
     // No generic version comparator, AND/environment inference or negative verdict.
     return node.cpeMatch.some(m=>m&&m.vulnerable===true&&m.criteria===target&&!Object.keys(m).some(k=>k.startsWith("version")))?"source_criterion_match":"unknown";
 }
-export function selectCandidate(candidates,id){
+export function selectCandidate(candidates,id,acknowledgedCpe){
     text(id,36);if(!Array.isArray(candidates)||candidates.length>5)reject();
+    const identities=new Set(),ids=new Set();
+    for(const candidate of candidates){
+        if(!candidate||candidate.provider!=="nvd"||typeof candidate.deprecated!=="boolean"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(text(candidate.id,36)))reject("unresolved_identity",422);
+        const identity=cpeIdentity(candidate.cpe),uuid=candidate.id.toLowerCase();
+        if(identities.has(identity.key)||ids.has(uuid))reject("unresolved_identity",422);identities.add(identity.key);ids.add(uuid);
+    }
     const matches=candidates.filter(c=>c&&c.id===id);if(matches.length!==1||matches[0].provider!=="nvd"||matches[0].deprecated!==false)reject("unresolved_identity",422);
-    cpe(matches[0].cpe,true);return structuredClone(matches[0]); // No signing or asset verification claim.
+    const identity=cpeIdentity(matches[0].cpe);
+    if(!identity.confirmable||typeof acknowledgedCpe!=="string"||cpeIdentity(acknowledgedCpe).key!==identity.key)reject("unresolved_identity",422);
+    return structuredClone(matches[0]); // Explicit dictionary-name review, never asset verification or authorization.
 }
 export function normalizeEnrichment(raw,ids,asOf=null,now=Date.now()){
     validateRequest({schema_version:1,action:"enrich",cve_ids:ids,confirmed:true,...(asOf!==null?{as_of:asOf}:{})},"enrich");

@@ -112,7 +112,15 @@ const PRODUCT_RESEARCH = (() => {
         // Match the Worker's deliberately restricted formatted-string subset.
         const parts = text(value,512).split(":");
         if (parts.length !== 13 || parts[0] !== "cpe" || parts[1] !== "2.3" || !["a","o","h"].includes(parts[2]) || parts.slice(3).some(p => !/^(?:[A-Za-z0-9._-]+|\*)$/.test(p))) fail();
-        return {part:parts[2],vendor:parts[3],product:parts[4],version:["*","-"].includes(parts[5]) ? null : parts[5],concrete:parts.slice(3,6).every(p => !["*","-"].includes(p))};
+        // Same NIST restricted-subset identity projection as plans.cpeIdentity;
+        // parity fixtures cover every attribute. Do not fold arbitrary CPE encodings.
+        const names=["part","vendor","product","version","update","edition","language","sw_edition","target_sw","target_hw","other"],values=parts.slice(2);
+        const attributes=Object.fromEntries(names.map((name,i)=>[name,{kind:values[i]==="*"?"any":values[i]==="-"?"na":"value",value:values[i]}]));
+        const key=JSON.stringify(names.map(name=>{const a=attributes[name];return[a.kind,a.kind==="value"?a.value.toLowerCase():null];}));
+        // Dictionary selection permits qualifier ANY/NA (NISTIR 7697 §6.1).
+        // specified describes information completeness, not selection eligibility.
+        const concrete=["part","vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
+        return {part:parts[2],vendor:parts[3],product:parts[4],version:["*","-"].includes(parts[5]) ? null : parts[5],attributes,key,concrete,specified,confirmable:concrete};
     }
     function page(envelope, now = Date.now()) {
         keys(envelope,["mode","page"]);
@@ -126,26 +134,28 @@ const PRODUCT_RESEARCH = (() => {
         const date = value => {text(value,40);if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value || Date.parse(value) > now) fail();return value;};
         return {mode:envelope.mode,coverage:p.coverage,records:p.records.map(r => {
             keys(r,["provider","id","cpe","title","deprecated","created","modified","retrieved_at","identity"]);
-            if (r.provider !== "nvd" || r.identity !== "possible_identity" || typeof r.deprecated !== "boolean" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(text(r.id,36)) || ids.has(r.id.toLowerCase()) || cpes.has(r.cpe)) fail();
+            if (r.provider !== "nvd" || r.identity !== "possible_identity" || typeof r.deprecated !== "boolean" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(text(r.id,36)) || ids.has(r.id.toLowerCase())) fail();
             text(r.title,300);const parsed = identity(r.cpe);
+            if(cpes.has(parsed.key))fail();
             date(r.created);date(r.modified);date(r.retrieved_at);
             if (r.created > r.modified || r.modified > r.retrieved_at) fail();
-            ids.add(r.id.toLowerCase());cpes.add(r.cpe);
+            ids.add(r.id.toLowerCase());cpes.add(parsed.key);
             return {...r,parsed};
         })};
     }
-    function confirm(discovery, id, researched, accepted) {
+    function confirm(discovery, id, researched, accepted, acknowledgedCpe) {
         const query = request(researched);
         // Revalidate the closed envelope; no caller-provided parsed identity is trusted.
         const validated = page({mode:discovery.mode,page:{records:discovery.records.map(({parsed,...r})=>r),coverage:discovery.coverage,enrichment:{epss:null,kev:null}}});
         const matches = validated.records.filter(r => r.id === id);
         if (accepted !== true || matches.length !== 1) fail();
         const r = matches[0];
-        if (r.deprecated || !r.parsed.concrete || query.version && query.version !== r.parsed.version) fail();
+        if (r.deprecated || !r.parsed.confirmable || query.version && query.version !== r.parsed.version || typeof acknowledgedCpe!=="string" || identity(acknowledgedCpe).key!==r.parsed.key) fail();
         const candidate = SOFTWARE_CANDIDATES.create({vendor:r.parsed.vendor,product:r.parsed.product,version:r.parsed.version,cpes:[r.cpe]},"manual");
-        candidate.selected = true;candidate.user_confirmed = true;
+        candidate.selected = true;candidate.user_confirmed = true;candidate.version_uncertain = true;
         // Confirmation records user intent only; identity/applicability stay unverified.
-        return {mode:"synthetic-development",candidate,cpe:r.cpe,source_id:r.id,authorization:"none"};
+        const {parsed,...source}=r;
+        return {mode:"synthetic-development",candidate,cpe:r.cpe,source_id:r.id,source,identity_attributes:identity(r.cpe).attributes,version_origin:"cpe_candidate",researched_version:query.version||null,authorization:"none"};
     }
     return {request,identity,page,confirm};
 })();

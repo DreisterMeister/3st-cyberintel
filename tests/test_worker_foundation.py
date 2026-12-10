@@ -6,6 +6,16 @@ from pathlib import Path
 
 
 class TestWorkerFoundation(unittest.TestCase):
+    def test_offline_cpe_identity(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Existing Node is required; do not install automatically")
+        result = subprocess.run(
+            [node, "--test", "--test-reporter=tap", "tests/backend_cpe_identity.test.mjs"],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-16000:])
+        self.assertIn("# fail 0", result.stdout)
+
     def test_offline_private_admission_rpc(self):
         node = shutil.which("node")
         self.assertIsNotNone(node, "Existing Node is required; do not install automatically")

@@ -1,5 +1,7 @@
 # Architecture
 
+Restricted CPE identity handling is documented in the [identity hardening contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#restricted-cpe-identity-hardening--2026-12-10): existing backend/frontend projections retain all eleven typed qualifiers and provider representation; duplicate equality is case-insensitive only after restricted-grammar validation. Local full-name acknowledgement is neither trusted authorization nor applicability matching. Production discovery, private RPC/transport upload isolation and managed-runtime gates are unchanged.
+
 ## Private GlobalAdmission protocol bridge — 2026-12-09
 
 [Adapter contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#private-singleton-admission-adapter--2026-12-09) connects existing singleton `begin`/`reserve`/`finish`/`cancel` operations to the existing injected CPE transport only in offline integration tests. Fixed server identity, generated IDs, strict bounded RPC acknowledgments and one-shot attempt guards add no admission engine, schema, migration, reset or budget change. Worker and upload graphs remain disconnected. Native in-memory SQLite concurrency tests are not managed-runtime/production acceptance; all HTTP compatibility, breaker recovery and trusted-selection gates remain open.

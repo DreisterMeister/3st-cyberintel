@@ -254,9 +254,11 @@ function renderProductResearch(content, fixtureDiscover = null) {
     status.setAttribute("role","status");status.setAttribute("aria-live","polite");status.setAttribute("aria-atomic","true");
     const choices = el("fieldset", "", "product-candidates"), consentLabel = el("label", "I reviewed this exact CPE identity and version; confirm my local selection only.");
     const consent = el("input");consent.type = "checkbox";consent.name = "product-confirmed";consent.disabled = true;consentLabel.append(consent);
+    const identityLabel = el("label","I reviewed all eleven CPE attributes, including update, edition, language and target platforms. NA means not applicable; it is not an installed value."), identityAck = el("input");
+    identityAck.type = "checkbox";identityAck.name = "product-identity-ack";identityAck.disabled = true;identityLabel.append(identityAck);
     const confirm = button("Confirm selected product locally", () => {
         try {
-            const selection = PRODUCT_RESEARCH.confirm(page,selected,values(),consent.checked);
+            const selection = PRODUCT_RESEARCH.confirm(page,selected,values(),consent.checked,identityAck.checked?selectedCpe:null);
             status.textContent = `SYNTHETIC selection confirmed locally: ${selection.cpe}. Identity and applicability remain unverified. Historical CVE lookup unavailable; no signed selection evidence or backend authorization exists.`;
             confirm.disabled = true;
         } catch {status.textContent = "Select one supported, non-deprecated exact identity and explicitly confirm it. No research request was sent.";}
@@ -265,16 +267,19 @@ function renderProductResearch(content, fixtureDiscover = null) {
     const clear = button("Clear product research", () => {invalidate();for (const input of Object.values(fields)) input.value = "";status.textContent = "Product research cleared. No input is saved.";});
     const confirmation = el("section", "", "product-confirmation");
     confirmation.setAttribute("aria-label","Explicit product confirmation");
-    confirmation.append(el("h4","Confirm reviewed identity"),consentLabel,confirm);
+    confirmation.append(el("h4","Confirm reviewed identity"),identityLabel,consentLabel,confirm);
     const actions = el("div", "", "scanner-actions");actions.append(discovery,clear);
     form.append(actions);intro.append(form,status,choices,confirmation,
         el("p", "Review every candidate independently. CPE versions are identifiers, not universally comparable version numbers. Missing/wildcard versions and unsupported syntax remain unknown. Deprecated entries are never substituted. No vulnerability or safety conclusion follows from selection.", "muted"));
     content.append(intro);
-    let page = null, selected = null, generation = 0, disposed = false;
+    let page = null, selected = null, selectedCpe = null, generation = 0, disposed = false;
+    const attributeNames={part:"Part",vendor:"Vendor",product:"Product",version:"Candidate version",update:"Update",edition:"Edition",language:"Language",sw_edition:"Software edition",target_sw:"Target software",target_hw:"Target hardware",other:"Other"};
+    const attributeText=a=>a.kind==="any"?"Insufficient information at dictionary name creation (ANY)":a.kind==="na"?"Not applicable (NA)":a.value;
     const values = () => Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
-    function invalidate() {generation++;page = null;selected = null;choices.replaceChildren();consent.checked = false;consent.disabled = true;confirm.disabled = true;discovery.disabled = !synthetic;}
+    function invalidate() {generation++;page = null;selected = null;selectedCpe = null;choices.replaceChildren();consent.checked = false;consent.disabled = true;identityAck.checked = false;identityAck.disabled = true;confirm.disabled = true;discovery.disabled = !synthetic;}
     for (const input of Object.values(fields)) for (const event of ["input","change"]) input.addEventListener(event,() => {invalidate();status.textContent = "Research input changed. Discover and review candidates again; no automatic request occurs.";});
-    consent.addEventListener("change",() => {confirm.disabled = !selected || !consent.checked;});
+    const updateConfirmation=()=>{confirm.disabled = !selected || !consent.checked || !identityAck.checked;};
+    consent.addEventListener("change",updateConfirmation);identityAck.addEventListener("change",updateConfirmation);
     form.addEventListener("submit",async event => {
         event.preventDefault();invalidate();
         if (!synthetic || disposed) {status.textContent = "Discovery unavailable. No supported live data source is connected.";return;}
@@ -288,30 +293,42 @@ function renderProductResearch(content, fixtureDiscover = null) {
             if (disposed || token !== generation) return;
             page = PRODUCT_RESEARCH.page(response);
             choices.append(el("legend", "Synthetic possible product identities — select one explicitly"));
-            for (const r of page.records) {
+            for (const [index,r] of page.records.entries()) {
                 const row = el("div", "", "product-candidate"), label = el("label", "", "product-candidate-select"), radio = el("input");
                 radio.type = "radio";radio.name = "product-candidate";radio.value = r.id;
                 const mismatch = !!request.version && r.parsed.version !== request.version;
-                radio.disabled = r.deprecated || !r.parsed.concrete || mismatch;
+                radio.disabled = r.deprecated || !r.parsed.confirmable || mismatch;
                 radio.addEventListener("change",() => {
                     if (radio.disabled || !radio.checked) return;
-                    selected = r.id;consent.checked = false;consent.disabled = false;confirm.disabled = true;
+                    selected = r.id;selectedCpe = r.cpe;consent.checked = false;consent.disabled = false;identityAck.checked = false;identityAck.disabled = false;confirm.disabled = true;
                     status.textContent = "Synthetic candidate selected, not confirmed. Review its identity, provenance and version before confirming.";
                 });
                 const identity = el("span", "", "product-candidate-identity"), heading = el("span", "", "product-candidate-heading");
                 heading.append(el("strong",r.title),el("span",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture", "severity severity-unknown"));
-                identity.append(heading,el("span",`Vendor: ${r.parsed.vendor} · Product: ${r.parsed.product} · Version: ${r.parsed.version ?? "Unknown — wildcard or unspecified"}`, "product-candidate-summary"));
+                identity.append(heading,el("span",`Vendor: ${attributeText(r.parsed.attributes.vendor)} · Product: ${attributeText(r.parsed.attributes.product)} · Candidate version: ${attributeText(r.parsed.attributes.version)}`, "product-candidate-summary"));
                 label.append(radio,identity);row.append(label);
+                row.append(el("p",`Researched version (user input): ${request.version||"Not supplied"}. Candidate version is provider-derived, not an installed-version observation.`,"muted"));
+                const qualifiers=Object.entries(r.parsed.attributes).slice(4);
+                const concreteQualifiers=qualifiers.filter(([,a])=>a.kind==="value").map(([k,a])=>`${attributeNames[k]}: ${a.value}`);
+                const anyQualifiers=qualifiers.filter(([,a])=>a.kind==="any").map(([k])=>attributeNames[k]);
+                const naQualifiers=qualifiers.filter(([,a])=>a.kind==="na").map(([k])=>attributeNames[k]);
+                for(const text of [concreteQualifiers.join(" · "),anyQualifiers.length?`Insufficient information at dictionary name creation (ANY): ${anyQualifiers.join(", ")}`:"",naQualifiers.length?`Not applicable (NA): ${naQualifiers.join(", ")}`:""])if(text)row.append(el("p",text,"product-candidate-summary"));
                 const cpe = el("p", "", "product-candidate-cpe");
                 cpe.append(el("span","CPE"),el("code",r.cpe));row.append(cpe);
                 const details = el("details", "", "product-candidate-details");
                 details.open = false;details.append(el("summary","Source and identity details"));
                 const metadata = el("dl", "", "scanner-comparison-grid");
-                for (const [key,value] of [["Vendor",r.parsed.vendor],["Product identifier",r.parsed.product],["CPE part",{a:"Application",o:"Operating system",h:"Hardware"}[r.parsed.part]],["CPE version",r.parsed.version ?? "Unknown — wildcard or unspecified"],["CPE identifier",r.cpe],["Deprecation",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture"],["Source",`SYNTHETIC fixture using NVD contract · ${r.id}`],["Fixture retrieval time",formatDate(r.retrieved_at)],["Source created / modified",`${formatDate(r.created)} / ${formatDate(r.modified)}`]]) {
+                for (const [key,value] of [["CPE identifier",r.cpe],["Deprecation",r.deprecated ? "Deprecated — cannot confirm" : "Not deprecated in fixture"],["Source",`SYNTHETIC fixture using NVD contract · ${r.id}`],["Fixture retrieval time",formatDate(r.retrieved_at)],["Source created / modified",`${formatDate(r.created)} / ${formatDate(r.modified)}`]]) {
                     const pair = el("div");pair.append(el("dt",key),el("dd",value));metadata.append(pair);
                 }
+                for(const [key,attribute] of Object.entries(r.parsed.attributes)){
+                    const pair=el("div");pair.append(el("dt",attributeNames[key]),el("dd",attributeText(attribute)));metadata.append(pair);
+                }
                 details.append(metadata);row.append(details);
-                if (radio.disabled) row.append(el("p", mismatch ? "Researched version differs or is unknown. Revise the research input; no identity is substituted." : "Deprecated or unresolved identity/version — confirmation unavailable.", "warning"));
+                if (radio.disabled) {
+                    const explanation=el("p", r.deprecated?"Deprecated identity — confirmation unavailable.":mismatch?"Researched version differs or is unknown. Revise the research input; no identity is substituted.":"Unresolved core identity: part, vendor, product and version require concrete values. ANY and NA in these fields cannot be confirmed.","warning");
+                    explanation.id=`product-candidate-reason-${index}`;radio.setAttribute("aria-describedby",explanation.id);row.append(explanation);
+                }
                 choices.append(row);
             }
             status.textContent = page.records.length ? `SYNTHETIC: ${page.records.length} possible identities. Coverage: ${page.coverage}; never a complete product inventory. None selected.` : "No synthetic candidates returned. This says nothing about real products or vulnerabilities.";
