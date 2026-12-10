@@ -274,7 +274,7 @@ function renderProductResearch(content, fixtureDiscover = null) {
     content.append(intro);
     let page = null, selected = null, selectedCpe = null, generation = 0, disposed = false;
     const attributeNames={part:"Part",vendor:"Vendor",product:"Product",version:"Candidate version",update:"Update",edition:"Edition",language:"Language",sw_edition:"Software edition",target_sw:"Target software",target_hw:"Target hardware",other:"Other"};
-    const attributeText=a=>a.kind==="any"?"Unspecified (ANY) — unresolved":a.kind==="na"?"Not applicable (NA)":a.value;
+    const attributeText=a=>a.kind==="any"?"Insufficient information at dictionary name creation (ANY)":a.kind==="na"?"Not applicable (NA)":a.value;
     const values = () => Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
     function invalidate() {generation++;page = null;selected = null;selectedCpe = null;choices.replaceChildren();consent.checked = false;consent.disabled = true;identityAck.checked = false;identityAck.disabled = true;confirm.disabled = true;discovery.disabled = !synthetic;}
     for (const input of Object.values(fields)) for (const event of ["input","change"]) input.addEventListener(event,() => {invalidate();status.textContent = "Research input changed. Discover and review candidates again; no automatic request occurs.";});
@@ -312,7 +312,7 @@ function renderProductResearch(content, fixtureDiscover = null) {
                 const concreteQualifiers=qualifiers.filter(([,a])=>a.kind==="value").map(([k,a])=>`${attributeNames[k]}: ${a.value}`);
                 const anyQualifiers=qualifiers.filter(([,a])=>a.kind==="any").map(([k])=>attributeNames[k]);
                 const naQualifiers=qualifiers.filter(([,a])=>a.kind==="na").map(([k])=>attributeNames[k]);
-                for(const text of [concreteQualifiers.join(" · "),anyQualifiers.length?`Unspecified (ANY): ${anyQualifiers.join(", ")}`:"",naQualifiers.length?`Not applicable (NA): ${naQualifiers.join(", ")}`:""])if(text)row.append(el("p",text,"product-candidate-summary"));
+                for(const text of [concreteQualifiers.join(" · "),anyQualifiers.length?`Insufficient information at dictionary name creation (ANY): ${anyQualifiers.join(", ")}`:"",naQualifiers.length?`Not applicable (NA): ${naQualifiers.join(", ")}`:""])if(text)row.append(el("p",text,"product-candidate-summary"));
                 const cpe = el("p", "", "product-candidate-cpe");
                 cpe.append(el("span","CPE"),el("code",r.cpe));row.append(cpe);
                 const details = el("details", "", "product-candidate-details");
@@ -326,7 +326,7 @@ function renderProductResearch(content, fixtureDiscover = null) {
                 }
                 details.append(metadata);row.append(details);
                 if (radio.disabled) {
-                    const explanation=el("p", r.deprecated?"Deprecated identity — confirmation unavailable.":mismatch?"Researched version differs or is unknown. Revise the research input; no identity is substituted.":"Unresolved identity: ANY is unspecified; NA does not provide a concrete vendor, product or version. Confirmation unavailable.","warning");
+                    const explanation=el("p", r.deprecated?"Deprecated identity — confirmation unavailable.":mismatch?"Researched version differs or is unknown. Revise the research input; no identity is substituted.":"Unresolved core identity: part, vendor, product and version require concrete values. ANY and NA in these fields cannot be confirmed.","warning");
                     explanation.id=`product-candidate-reason-${index}`;radio.setAttribute("aria-describedby",explanation.id);row.append(explanation);
                 }
                 choices.append(row);

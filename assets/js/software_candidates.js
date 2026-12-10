@@ -117,8 +117,10 @@ const PRODUCT_RESEARCH = (() => {
         const names=["part","vendor","product","version","update","edition","language","sw_edition","target_sw","target_hw","other"],values=parts.slice(2);
         const attributes=Object.fromEntries(names.map((name,i)=>[name,{kind:values[i]==="*"?"any":values[i]==="-"?"na":"value",value:values[i]}]));
         const key=JSON.stringify(names.map(name=>{const a=attributes[name];return[a.kind,a.kind==="value"?a.value.toLowerCase():null];}));
-        const concrete=["vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
-        return {part:parts[2],vendor:parts[3],product:parts[4],version:["*","-"].includes(parts[5]) ? null : parts[5],attributes,key,concrete,specified,confirmable:concrete&&specified};
+        // Dictionary selection permits qualifier ANY/NA (NISTIR 7697 §6.1).
+        // specified describes information completeness, not selection eligibility.
+        const concrete=["part","vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
+        return {part:parts[2],vendor:parts[3],product:parts[4],version:["*","-"].includes(parts[5]) ? null : parts[5],attributes,key,concrete,specified,confirmable:concrete};
     }
     function page(envelope, now = Date.now()) {
         keys(envelope,["mode","page"]);

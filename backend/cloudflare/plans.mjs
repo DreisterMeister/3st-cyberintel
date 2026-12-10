@@ -8,8 +8,10 @@ export function cpeIdentity(value){
     cpe(value);const values=value.split(":").slice(2),names=["part","vendor","product","version","update","edition","language","sw_edition","target_sw","target_hw","other"];
     const attributes=Object.fromEntries(names.map((name,i)=>[name,{kind:values[i]==="*"?"any":values[i]==="-"?"na":"value",value:values[i]}]));
     const key=JSON.stringify(names.map(name=>{const a=attributes[name];return[a.kind,a.kind==="value"?a.value.toLowerCase():null];}));
-    const concrete=["vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
-    return{attributes,key,concrete,specified,confirmable:concrete&&specified};
+    // NISTIR 7697 §6.1: qualifier ANY/NA is allowed; specified is descriptive only.
+    // Exact-version research additionally excludes version NA. No asset verification.
+    const concrete=["part","vendor","product","version"].every(name=>attributes[name].kind==="value"),specified=names.every(name=>attributes[name].kind!=="any");
+    return{attributes,key,concrete,specified,confirmable:concrete};
 }
 export function validateRequest(value,action){
     if(!value||value.schema_version!==1||value.action!==action)reject();
