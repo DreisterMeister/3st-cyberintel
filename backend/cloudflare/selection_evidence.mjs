@@ -1,7 +1,8 @@
 // Isolated server-side component. No Worker import, default HTTP or secret lookup.
 import {Failure,keys,strictJSON} from "./validation.mjs";
-import {cpeIdentity,selectCandidate} from "./plans.mjs";
+import {cpeIdentity,selectCandidate,validateRequest} from "./plans.mjs";
 import {discoverNvdCpe} from "./nvd_cpe_transport.mjs";
+import {openNvdAdmission} from "./admission_rpc.mjs";
 
 const ISSUER="3st-cyberintel",PURPOSE="historical-nvd-cpe-research";
 const PREFIX="spe1",DOMAIN="3st-cyberintel/selection-evidence/v1\0";
@@ -34,13 +35,16 @@ function validate(payload,now){
 const serialize=p=>JSON.stringify(Object.fromEntries(FIELDS.map(k=>[k,p[k]])));
 const authenticated=bytes=>{const domain=encoder.encode(DOMAIN),result=new Uint8Array(domain.length+bytes.length);result.set(domain);result.set(bytes,domain.length);return result;};
 
-// Configuration and discovery dependencies are private server wiring, never request
-// fields. Injected transport/admission must be the trusted provider path. A public
-// candidate, normalized-looking page or boolean cannot manufacture a context.
+// Optional discovery wiring is bound once at construction, never per invocation.
+// Without it this instance can verify evidence, but cannot discover/issue contexts.
 export async function createSelectionEvidence(options){
-    let key,clock;
+    let key,clock,env,transport;
     try{
-        keys(options,["secret"],["clock"]);
+        keys(options,["secret"],["clock","env","transport"]);
+        if(Object.hasOwn(options,"env")||Object.hasOwn(options,"transport")){
+            if(typeof options.transport!=="function"||typeof options.env?.ADMISSION?.idFromName!=="function"||typeof options.env?.ADMISSION?.get!=="function")fail("selection_config_unavailable");
+            env=Object.freeze({ADMISSION:options.env.ADMISSION,EMERGENCY_STOP:options.env.EMERGENCY_STOP,NVD_ENABLED:options.env.NVD_ENABLED});transport=options.transport;
+        }
         if(!(options.secret instanceof Uint8Array)||options.secret.length!==32||options.clock!==undefined&&typeof options.clock!=="function")fail("selection_config_unavailable");
         clock=options.clock??(()=>Date.now());
         key=await crypto.subtle.importKey("raw",options.secret.slice(),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
@@ -48,17 +52,31 @@ export async function createSelectionEvidence(options){
     const now=()=>{const value=clock();if(!Number.isSafeInteger(value)||value<0)fail("selection_config_unavailable");return value;};
     const contexts=new WeakMap();
     return Object.freeze({
-        async discover(request,dependencies){
+        async discover(request,options={}){
+            let query,signal;
+            try{keys(options,[],["signal"]);signal=options.signal;if(signal!==undefined&&!(signal instanceof AbortSignal))throw Error();validateRequest(request,"discover");query=structuredClone(request);}
+            catch{fail("invalid_request");}
+            if(!env)fail("discovery_unavailable");
+            if(env.EMERGENCY_STOP!==false||env.NVD_ENABLED!==true)fail("provider_disabled");
+            if(signal?.aborted)fail("cancelled");
+            let session;
+            try{session=await openNvdAdmission(env,{signal});}catch{fail("admission_unavailable");}
+            let result,records,retrieved;
             try{
-                const result=await discoverNvdCpe(request,dependencies);
-                if(!["available","partial","empty"].includes(result.status)||result.error!==null)fail("discovery_unavailable");
-                const records=structuredClone(result.records),retrieved=now();
-                // Normalization is performed inside the real bounded transport,
-                // before successful admission completion. Check source chronology.
-                for(const r of records){if(timestamp(r.created)>timestamp(r.modified)||timestamp(r.modified)>timestamp(r.retrieved_at)||timestamp(r.retrieved_at)>retrieved)fail("discovery_unavailable");}
-                const context=Object.freeze({});contexts.set(context,{records,expires:retrieved+MAX_AGE*1000});
-                return Object.freeze({context,records:structuredClone(records),coverage:result.coverage});
-            }catch{fail("discovery_unavailable");}
+                result=await discoverNvdCpe(query,{transport,admission:session.admission,action:session.action,ticket:session.ticket,signal:session.signal});
+                if(result.accounting==="ambiguous")result={status:"unavailable",error:"accounting_unavailable"};
+                if(["available","partial","empty"].includes(result.status)&&result.error===null){
+                    records=structuredClone(result.records);retrieved=now();
+                    for(const r of records){if(timestamp(r.created)>timestamp(r.modified)||timestamp(r.modified)>timestamp(r.retrieved_at)||timestamp(r.retrieved_at)>retrieved)throw Error();}
+                }
+            }catch{result={status:"unavailable",error:"discovery_unavailable"};}
+            finally{try{await session.cancel();}catch{result={status:"unavailable",error:"session_unavailable"};}}
+            if(signal?.aborted)fail("cancelled");
+            const allowed=["admission_unavailable","accounting_unavailable","invalid_response","provider_throttled","provider_forbidden","provider_unavailable","redirect_rejected","provider_timeout","cancelled","response_too_large","discovery_unavailable","session_unavailable"];
+            if(!records||result.status==="unavailable")fail(allowed.includes(result.error)?result.error:"discovery_unavailable");
+            // Only a successfully accounted AND closed session creates a context.
+            const context=Object.freeze({});contexts.set(context,{records,expires:retrieved+MAX_AGE*1000});
+            return Object.freeze({context,records:structuredClone(records),coverage:result.coverage,status:result.status});
         },
         async issue(context,selection){
             try{

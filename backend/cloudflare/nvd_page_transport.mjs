@@ -96,9 +96,9 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         // Timeout/cancellation cannot prove upstream completion: retain the active
         // ticket until matching completion or lease expiry. Never refund attempts.
         if(reserved&&dispatched&&!finished&&!finishAttempted&&!stopError&&code!=="admission_unavailable"&&code!=="accounting_unavailable"){
-            try{await finish("failure");}catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),...(kind==="cpe"?{accounting:"ambiguous"}:{})};}
+            try{await finish("failure");}catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),accounting:"ambiguous"};}
         }
-        return {...empty(code),...(kind==="cpe"?{accounting:finished?"completed":finishAttempted?"ambiguous":reserved?"reservation_retained":"not_confirmed"}:{})};
+        return {...empty(code),accounting:finished?"completed":finishAttempted?"ambiguous":reserved?"reservation_retained":"not_confirmed"};
     }finally{
         clearTimeout(timer);signal?.removeEventListener("abort",abort);controller.abort();
         if(reader){try{void reader.cancel().catch(()=>{});}catch{}try{reader.releaseLock();}catch{}}
