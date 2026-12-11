@@ -1,5 +1,21 @@
 # Project status
 
+## PR #55 — targeted provider-string correction, 2026-12-11
+
+Against reviewed `650cb8b`, the private source-string helper restores the previous category-C prohibition; only CVE descriptions permit LF/CR/HT and preserve surrounding whitespace. Affected structured strings do not inherit multiline permissions; no Unicode-format exception is added. Shared input/parser validation, URI syntax policy, affected semantics, completed long-CPE handling, token/session/accounting/resource/breaker contracts and production isolation remain unchanged.
+
+[Policy, Unicode evidence and review backlog](NVD_SCHEMA_COMPATIBILITY.md#targeted-provider-string-security-correction--pr-55) record the offline full-feed/sample investigation and exact repeat: all 1,946 page outcomes and 1,553 successful outputs unchanged; **941/1,000** normalized and **942/1,000** parsed. No prohibited-string rejection occurs in this fixed sample. Optional packageURL version, affectedData uniqueness and empty-source observations remain backlog, not changes.
+
+Actual local Python **3.13.14**: **955 total / 954 regular passes / one unchanged expected failure**, no unexpected failures/errors, **34.010s**. **151 schema/string**, **672 backend**, **1,093 frontend** cases and **45 syntax checks** pass. Exact corrective-head Python 3.12/CodeQL are delivery checks. No live requests/data acquisition, Cloudflare, deployment, activation, dependency or frontend change; existing `docs.zip`, briefing data, historical evidence, GlobalAdmission/migration v1 and Draft PR #19 are preserved. Draft PR #55 remains unmerged pending independent delta review and separate owner authorization.
+
+## NVD schema and candidate availability hardening — 2026-12-11
+
+Based on main `d606c5fe1e66d715e416a75aa25a2d02194ecd78`. The existing CVE normalizer now explicitly validates documented `affected` source/product/version evidence and preserves it without applicability/patch/asset claims. Official schema-permitted multiline descriptions retain the existing 4,000-unit field cap. Only deterministic pre-HMAC payload overflow becomes candidate-specific: the validated identity remains visible with a null token and an explicit evidence limitation; systemic errors still suppress the whole result. No generic schema or version engine was added.
+
+[Schema sources, bounded acquisition, genuine-data comparison and limitations](NVD_SCHEMA_COMPATIBILITY.md) distinguish unchanged genuine records, reconstructed pages, synthetic service tests and isolated budget copies. At unchanged limits the same 1,000-record sample normalizes **48 → 941**, with parser acceptance unchanged at **942**. Remaining first failures: 56 depth, one node, one container and one URI validation. No new 512-KiB output rejection was observed. The existing depth-10 exception is not expanded; depth-12 status-change structures still reject.
+
+Actual local Python **3.13.14**: **955 tests in 38.555s**, one unchanged expected failure; **562 backend cases**, **1,093 frontend cases** and **45 JavaScript syntax checks** pass. Exact-head Python 3.12 CI/CodeQL are separate PR delivery checks. No merge, live REST/Cloudflare call, extra feed download, deployment, production key, dependency, frontend change or activation. Live discovery remains unavailable. The production upload graph, GlobalAdmission/migration/accounting/limits/breakers, historical evidence, briefing data, `docs.zip`, mutation restrictions and Draft PR #19 are preserved. All managed-runtime gates remain open.
+
 ## Private product research composition — 2026-12-10
 
 Based on main `c918f27`, `private_research.mjs` composes existing Discovery, unchanged HMAC evidence and historical lookup behind construction-bound HTTP/key/namespace/flag wiring. Selection evidence Discovery no longer accepts per-call dependencies and creates contexts only after provider completion and required session closure. The service exposes only `discover` and explicitly confirmed `research`; returned dictionary tokens are not user selection/authentication. No context handle or open lease crosses the user-interaction boundary, and a new service instance can perform the second phase using only the bound identity/token. Historical session ownership is reused, not duplicated.

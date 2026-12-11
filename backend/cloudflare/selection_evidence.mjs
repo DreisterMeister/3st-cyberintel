@@ -79,6 +79,7 @@ export async function createSelectionEvidence(options){
             return Object.freeze({context,records:structuredClone(records),coverage:result.coverage,status:result.status});
         },
         async issue(context,selection){
+            let sizeFailure;
             try{
                 keys(selection,["candidate_id","acknowledgedCpe"],["ttl_seconds"]);
                 const discovery=contexts.get(context),time=now(),ttl=Object.hasOwn(selection,"ttl_seconds")?selection.ttl_seconds:300;
@@ -87,10 +88,13 @@ export async function createSelectionEvidence(options){
                 const iat=Math.floor(time/1000); // Claims use epoch seconds, provenance retains milliseconds.
                 const p={v:1,issuer:ISSUER,purpose:PURPOSE,provider:r.provider,cpe:r.cpe,identity_key:cpeIdentity(r.cpe).key,candidate_id:r.id,created:r.created,modified:r.modified,retrieved_at:r.retrieved_at,deprecated:r.deprecated,iat,exp:iat+ttl};
                 validate(p,time);
-                const bytes=encoder.encode(serialize(p));if(bytes.length>MAX_PAYLOAD)fail("invalid_selection");
+                const bytes=encoder.encode(serialize(p));
+                // Deterministic candidate capacity only; all identity/provenance
+                // validation precedes this classification and no HMAC ran yet.
+                if(bytes.length>MAX_PAYLOAD){sizeFailure=new Failure("selection_evidence_size_unavailable",422);throw sizeFailure;}
                 const mac=new Uint8Array(await crypto.subtle.sign("HMAC",key,authenticated(bytes)));
                 const token=PREFIX+"."+encode(bytes)+"."+encode(mac);if(token.length>MAX_TOKEN)fail("invalid_selection");return token;
-            }catch{fail("invalid_selection");}
+            }catch(error){if(sizeFailure&&error===sizeFailure)throw error;fail("invalid_selection");}
         },
         async verify(token,expected){
             try{
