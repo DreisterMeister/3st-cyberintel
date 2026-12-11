@@ -1,5 +1,13 @@
 # Project status
 
+## NVD schema and candidate availability hardening — 2026-12-11
+
+Based on main `d606c5fe1e66d715e416a75aa25a2d02194ecd78`. The existing CVE normalizer now explicitly validates documented `affected` source/product/version evidence and preserves it without applicability/patch/asset claims. Official schema-permitted multiline descriptions retain the existing 4,000-unit field cap. Only deterministic pre-HMAC payload overflow becomes candidate-specific: the validated identity remains visible with a null token and an explicit evidence limitation; systemic errors still suppress the whole result. No generic schema or version engine was added.
+
+[Schema sources, bounded acquisition, genuine-data comparison and limitations](NVD_SCHEMA_COMPATIBILITY.md) distinguish unchanged genuine records, reconstructed pages, synthetic service tests and isolated budget copies. At unchanged limits the same 1,000-record sample normalizes **48 → 941**, with parser acceptance unchanged at **942**. Remaining first failures: 56 depth, one node, one container and one URI validation. No new 512-KiB output rejection was observed. The existing depth-10 exception is not expanded; depth-12 status-change structures still reject.
+
+Actual local Python **3.13.14**: **955 tests in 38.555s**, one unchanged expected failure; **562 backend cases**, **1,093 frontend cases** and **45 JavaScript syntax checks** pass. Exact-head Python 3.12 CI/CodeQL are separate PR delivery checks. No merge, live REST/Cloudflare call, extra feed download, deployment, production key, dependency, frontend change or activation. Live discovery remains unavailable. The production upload graph, GlobalAdmission/migration/accounting/limits/breakers, historical evidence, briefing data, `docs.zip`, mutation restrictions and Draft PR #19 are preserved. All managed-runtime gates remain open.
+
 ## Private product research composition — 2026-12-10
 
 Based on main `c918f27`, `private_research.mjs` composes existing Discovery, unchanged HMAC evidence and historical lookup behind construction-bound HTTP/key/namespace/flag wiring. Selection evidence Discovery no longer accepts per-call dependencies and creates contexts only after provider completion and required session closure. The service exposes only `discover` and explicitly confirmed `research`; returned dictionary tokens are not user selection/authentication. No context handle or open lease crosses the user-interaction boundary, and a new service instance can perform the second phase using only the bound identity/token. Historical session ownership is reused, not duplicated.

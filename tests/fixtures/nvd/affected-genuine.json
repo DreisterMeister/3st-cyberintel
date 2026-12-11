@@ -1,0 +1,541 @@
+{
+  "provenance": {
+    "retrieved_utc": "2026-12-11T12:11:35Z/2026-12-11T12:11:38Z",
+    "sources": [
+      {
+        "url": "https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-2010.json.gz",
+        "uncompressed_sha256": "38da76d8e031e1585e3b6370a39333930b4d817872fd7e452a405eba54723142"
+      },
+      {
+        "url": "https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-2025.json.gz",
+        "uncompressed_sha256": "9c44422852237716174b022066866a5ccc0a01031747d29df3354cd0c158f0c4"
+      }
+    ],
+    "transformation": "Whole original CVE members extracted from hash-verified feeds; JSON whitespace/escaping only changed. No live REST claim. Numeric values remain identical; JS reserialization may spell 8.0 as 8. Original member hashes use Python compact ASCII serialization, fixture member hashes use JSON.stringify UTF-8.",
+    "original_member_sha256": {
+      "CVE-2010-0037": "98537df9d0c1bb64f303c5355afa1658a8068d7896ed2fda82fdde7813c14697",
+      "CVE-2025-0412": "cf90824bca8e6fe1a9f365f4a7541ec86c3de41407c319e0d9b967828fce8ff8",
+      "CVE-2025-48088": "c0ee28279b2d380095abd492f24735a45aeea7315be99630908d2aa50e3cc10d",
+      "CVE-2010-0251": "70b4ffd841191cd3d50143bb331a706b468a7636948f42f264f44beaa1885e9f"
+    },
+    "fixture_member_sha256": {
+      "CVE-2010-0037": "5b09644b6e1ae39c5165052baca9067a1485a0a69f5ff7ee9dcc474154b70893",
+      "CVE-2025-0412": "ed8d76b8d2b9e225092ff93c5e26402d35b60e755ce3fed80f12f81346e7700b",
+      "CVE-2025-48088": "7222247163ad3cbe486f07360e342407eecd0a4bb7df02301382109f1a50cad9",
+      "CVE-2010-0251": "70b4ffd841191cd3d50143bb331a706b468a7636948f42f264f44beaa1885e9f"
+    }
+  },
+  "records": [
+    {
+      "cve": {
+        "id": "CVE-2010-0037",
+        "sourceIdentifier": "product-security@apple.com",
+        "published": "2010-01-20T16:30:00.413",
+        "lastModified": "2026-06-16T23:15:17.140",
+        "vulnStatus": "Modified",
+        "cveTags": [],
+        "descriptions": [
+          {
+            "lang": "en",
+            "value": "Buffer overflow in Image RAW in Apple Mac OS X 10.5.8 and 10.6.2 allows remote attackers to execute arbitrary code or cause a denial of service (application crash) via a crafted DNG image."
+          },
+          {
+            "lang": "es",
+            "value": "Desbordamiento de búfer en Image RAW en Apple Mac OS X v10.5.8 y v10.6.2 permite a atacantes remotos ejecutar código arbitrario o producir una denegación de servicio (caída de aplicación) a través de una imagen DNG manipulada."
+          }
+        ],
+        "affected": [
+          {
+            "source": "product-security@apple.com",
+            "affectedData": [
+              {
+                "vendor": "n/a",
+                "product": "n/a",
+                "versions": [
+                  {
+                    "version": "n/a",
+                    "status": "affected"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+            "affectedData": [
+              {
+                "vendor": "apple",
+                "product": "mac_os_x_server",
+                "defaultStatus": "unknown",
+                "cpes": [
+                  "cpe:2.3:o:apple:mac_os_x:10.5.8:*:*:*:*:*:*:*",
+                  "cpe:2.3:o:apple:mac_os_x_server:10.5.8:*:*:*:*:*:*:*"
+                ],
+                "versions": [
+                  {
+                    "version": "10.5.8",
+                    "status": "affected"
+                  }
+                ]
+              },
+              {
+                "vendor": "apple",
+                "product": "mac_os_x_server",
+                "defaultStatus": "unknown",
+                "cpes": [
+                  "cpe:2.3:o:apple:mac_os_x:10.6.2:*:*:*:*:*:*:*",
+                  "cpe:2.3:o:apple:mac_os_x_server:10.6.2:*:*:*:*:*:*:*"
+                ],
+                "versions": [
+                  {
+                    "version": "10.6.2",
+                    "status": "affected"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "metrics": {
+          "cvssMetricV31": [
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "type": "Secondary",
+              "cvssData": {
+                "version": "3.1",
+                "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+                "baseScore": 8.8,
+                "baseSeverity": "HIGH",
+                "attackVector": "NETWORK",
+                "attackComplexity": "LOW",
+                "privilegesRequired": "NONE",
+                "userInteraction": "REQUIRED",
+                "scope": "UNCHANGED",
+                "confidentialityImpact": "HIGH",
+                "integrityImpact": "HIGH",
+                "availabilityImpact": "HIGH"
+              },
+              "exploitabilityScore": 2.8,
+              "impactScore": 5.9
+            }
+          ],
+          "cvssMetricV2": [
+            {
+              "source": "nvd@nist.gov",
+              "type": "Primary",
+              "cvssData": {
+                "version": "2.0",
+                "vectorString": "AV:N/AC:M/Au:N/C:C/I:C/A:C",
+                "baseScore": 9.3,
+                "accessVector": "NETWORK",
+                "accessComplexity": "MEDIUM",
+                "authentication": "NONE",
+                "confidentialityImpact": "COMPLETE",
+                "integrityImpact": "COMPLETE",
+                "availabilityImpact": "COMPLETE"
+              },
+              "baseSeverity": "HIGH",
+              "exploitabilityScore": 8.6,
+              "impactScore": 10,
+              "acInsufInfo": false,
+              "obtainAllPrivilege": false,
+              "obtainUserPrivilege": false,
+              "obtainOtherPrivilege": false,
+              "userInteractionRequired": true
+            }
+          ],
+          "ssvcV203": [
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "ssvcData": {
+                "timestamp": "2024-10-15T20:17:43.650172Z",
+                "id": "CVE-2010-0037",
+                "options": [
+                  {
+                    "exploitation": "none"
+                  },
+                  {
+                    "automatable": "no"
+                  },
+                  {
+                    "technicalImpact": "total"
+                  }
+                ],
+                "role": "CISA Coordinator",
+                "version": "2.0.3"
+              }
+            }
+          ]
+        },
+        "weaknesses": [
+          {
+            "source": "nvd@nist.gov",
+            "type": "Primary",
+            "description": [
+              {
+                "lang": "en",
+                "value": "CWE-119"
+              }
+            ]
+          }
+        ],
+        "configurations": [
+          {
+            "nodes": [
+              {
+                "operator": "OR",
+                "negate": false,
+                "cpeMatch": [
+                  {
+                    "vulnerable": true,
+                    "criteria": "cpe:2.3:o:apple:mac_os_x:10.5.8:*:*:*:*:*:*:*",
+                    "matchCriteriaId": "1335E35A-D381-4056-9E78-37BC6DF8AD98"
+                  },
+                  {
+                    "vulnerable": true,
+                    "criteria": "cpe:2.3:o:apple:mac_os_x:10.6.2:*:*:*:*:*:*:*",
+                    "matchCriteriaId": "5B565F77-C310-4B83-B098-22F9489C226C"
+                  },
+                  {
+                    "vulnerable": true,
+                    "criteria": "cpe:2.3:o:apple:mac_os_x_server:10.5.8:*:*:*:*:*:*:*",
+                    "matchCriteriaId": "82B4CD59-9F37-4EF0-BA43-427CFD6E1329"
+                  },
+                  {
+                    "vulnerable": true,
+                    "criteria": "cpe:2.3:o:apple:mac_os_x_server:10.6.2:*:*:*:*:*:*:*",
+                    "matchCriteriaId": "9425320F-D119-49EB-9265-3159070DFE93"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "references": [
+          {
+            "url": "http://lists.apple.com/archives/security-announce/2010/Jan/msg00000.html",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "http://secunia.com/advisories/38241",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "http://support.apple.com/kb/HT4004",
+            "source": "product-security@apple.com",
+            "tags": [
+              "Vendor Advisory"
+            ]
+          },
+          {
+            "url": "http://www.securityfocus.com/bid/37869",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "http://www.securitytracker.com/id?1023473",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "http://www.vupen.com/english/advisories/2010/0173",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/55747",
+            "source": "product-security@apple.com"
+          },
+          {
+            "url": "http://lists.apple.com/archives/security-announce/2010/Jan/msg00000.html",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          },
+          {
+            "url": "http://secunia.com/advisories/38241",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          },
+          {
+            "url": "http://support.apple.com/kb/HT4004",
+            "source": "af854a3a-2127-422b-91ae-364da2661108",
+            "tags": [
+              "Vendor Advisory"
+            ]
+          },
+          {
+            "url": "http://www.securityfocus.com/bid/37869",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          },
+          {
+            "url": "http://www.securitytracker.com/id?1023473",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          },
+          {
+            "url": "http://www.vupen.com/english/advisories/2010/0173",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          },
+          {
+            "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/55747",
+            "source": "af854a3a-2127-422b-91ae-364da2661108"
+          }
+        ]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-2025-0412",
+        "sourceIdentifier": "zdi-disclosures@trendmicro.com",
+        "published": "2025-01-13T04:15:06.477",
+        "lastModified": "2026-06-17T08:26:25.743",
+        "vulnStatus": "Analyzed",
+        "cveTags": [],
+        "descriptions": [
+          {
+            "lang": "en",
+            "value": "Luxion KeyShot Viewer KSP File Parsing Memory Corruption Remote Code Execution Vulnerability. This vulnerability allows remote attackers to execute arbitrary code on affected installations of Luxion KeyShot Viewer. User interaction is required to exploit this vulnerability in that the target must visit a malicious page or open a malicious file.\n\nThe specific flaw exists within the processing of KSP files. The issue results from the lack of proper validation of user-supplied data, which can result in a memory corruption condition. An attacker can leverage this vulnerability to execute code in the context of the current process. Was ZDI-CAN-22139."
+          },
+          {
+            "lang": "es",
+            "value": "Vulnerabilidad de ejecución remota de código por corrupción de memoria en el análisis de archivos KSP de Luxion KeyShot Viewer. Esta vulnerabilidad permite a atacantes remotos ejecutar código arbitrario en las instalaciones afectadas de Luxion KeyShot Viewer. Se requiere la interacción del usuario para explotar esta vulnerabilidad, ya que el objetivo debe visitar una página maliciosa o abrir un archivo malicioso. La falla específica existe en el procesamiento de archivos KSP. El problema es el resultado de la falta de una validación adecuada de los datos proporcionados por el usuario, lo que puede provocar una condición de corrupción de memoria. Un atacante puede aprovechar esta vulnerabilidad para ejecutar código en el contexto del proceso actual. Era ZDI-CAN-22139."
+          }
+        ],
+        "affected": [
+          {
+            "source": "zdi-disclosures@trendmicro.com",
+            "affectedData": [
+              {
+                "vendor": "Luxion",
+                "product": "KeyShot Viewer",
+                "defaultStatus": "unknown",
+                "versions": [
+                  {
+                    "version": "12.1.1.11",
+                    "status": "affected"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "metrics": {
+          "cvssMetricV30": [
+            {
+              "source": "zdi-disclosures@trendmicro.com",
+              "type": "Secondary",
+              "cvssData": {
+                "version": "3.0",
+                "vectorString": "CVSS:3.0/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+                "baseScore": 7.8,
+                "baseSeverity": "HIGH",
+                "attackVector": "LOCAL",
+                "attackComplexity": "LOW",
+                "privilegesRequired": "NONE",
+                "userInteraction": "REQUIRED",
+                "scope": "UNCHANGED",
+                "confidentialityImpact": "HIGH",
+                "integrityImpact": "HIGH",
+                "availabilityImpact": "HIGH"
+              },
+              "exploitabilityScore": 1.8,
+              "impactScore": 5.9
+            }
+          ],
+          "ssvcV203": [
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "ssvcData": {
+                "timestamp": "2025-01-13T17:59:00.809732Z",
+                "id": "CVE-2025-0412",
+                "options": [
+                  {
+                    "exploitation": "none"
+                  },
+                  {
+                    "automatable": "no"
+                  },
+                  {
+                    "technicalImpact": "total"
+                  }
+                ],
+                "role": "CISA Coordinator",
+                "version": "2.0.3"
+              }
+            }
+          ]
+        },
+        "weaknesses": [
+          {
+            "source": "zdi-disclosures@trendmicro.com",
+            "type": "Secondary",
+            "description": [
+              {
+                "lang": "en",
+                "value": "CWE-119"
+              }
+            ]
+          }
+        ],
+        "configurations": [
+          {
+            "nodes": [
+              {
+                "operator": "OR",
+                "negate": false,
+                "cpeMatch": [
+                  {
+                    "vulnerable": true,
+                    "criteria": "cpe:2.3:a:luxion:keyshot:*:*:*:*:*:*:*:*",
+                    "versionEndExcluding": "2023.3",
+                    "matchCriteriaId": "E09F0C05-1367-4422-B53A-1E448F827947"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "references": [
+          {
+            "url": "https://download.keyshot.com/cert/lsa-960930/lsa-960930.pdf?version=1.0",
+            "source": "zdi-disclosures@trendmicro.com",
+            "tags": [
+              "Vendor Advisory"
+            ]
+          },
+          {
+            "url": "https://www.zerodayinitiative.com/advisories/ZDI-23-1716/",
+            "source": "zdi-disclosures@trendmicro.com",
+            "tags": [
+              "Third Party Advisory"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-2025-48088",
+        "sourceIdentifier": "audit@patchstack.com",
+        "published": "2025-10-27T03:15:50.727",
+        "lastModified": "2026-10-08T11:10:00.250",
+        "vulnStatus": "Deferred",
+        "cveTags": [],
+        "descriptions": [
+          {
+            "lang": "en",
+            "value": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting') vulnerability in Brainstorm_Force Ultimate Addons for WPBakery Page Builder ultimate_vc_addons allows Stored XSS.This issue affects Ultimate Addons for WPBakery Page Builder: from n/a through < 3.21.1."
+          },
+          {
+            "lang": "es",
+            "value": "Vulnerabilidad de Neutralización Incorrecta de la Entrada Durante la Generación de Páginas Web ('cross-site scripting') en Brainstorm Force Ultimate Addons para WPBakery Page Builder permite XSS Almacenado. Este problema afecta a Ultimate Addons para WPBakery Page Builder: desde n/a antes de 3.21.1."
+          }
+        ],
+        "affected": [
+          {
+            "source": "audit@patchstack.com",
+            "affectedData": [
+              {
+                "vendor": "Brainstorm_Force",
+                "product": "Ultimate Addons for WPBakery Page Builder",
+                "defaultStatus": "unaffected",
+                "collectionURL": "https://wordpress.org/plugins",
+                "packageName": "ultimate_vc_addons",
+                "versions": [
+                  {
+                    "version": "0",
+                    "lessThanOrEqual": "3.21.1",
+                    "versionType": "custom",
+                    "status": "affected",
+                    "changes": [
+                      {
+                        "at": "3.21.1",
+                        "status": "unaffected"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "metrics": {
+          "cvssMetricV31": [
+            {
+              "source": "audit@patchstack.com",
+              "type": "Secondary",
+              "cvssData": {
+                "version": "3.1",
+                "vectorString": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:L",
+                "baseScore": 6.5,
+                "baseSeverity": "MEDIUM",
+                "attackVector": "NETWORK",
+                "attackComplexity": "LOW",
+                "privilegesRequired": "LOW",
+                "userInteraction": "REQUIRED",
+                "scope": "CHANGED",
+                "confidentialityImpact": "LOW",
+                "integrityImpact": "LOW",
+                "availabilityImpact": "LOW"
+              },
+              "exploitabilityScore": 2.3,
+              "impactScore": 3.7
+            }
+          ],
+          "ssvcV203": [
+            {
+              "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+              "ssvcData": {
+                "timestamp": "2025-10-28T16:03:00.550580Z",
+                "id": "CVE-2025-48088",
+                "options": [
+                  {
+                    "exploitation": "none"
+                  },
+                  {
+                    "automatable": "no"
+                  },
+                  {
+                    "technicalImpact": "partial"
+                  }
+                ],
+                "role": "CISA Coordinator",
+                "version": "2.0.3"
+              }
+            }
+          ]
+        },
+        "weaknesses": [
+          {
+            "source": "audit@patchstack.com",
+            "type": "Secondary",
+            "description": [
+              {
+                "lang": "en",
+                "value": "CWE-79"
+              }
+            ]
+          }
+        ],
+        "references": [
+          {
+            "url": "https://patchstack.com/database/Wordpress/Plugin/ultimate_vc_addons/vulnerability/wordpress-ultimate-addons-for-wpbakery-page-builder-plugin-3-21-1-cross-site-scripting-xss-vulnerability?_s_id=cve",
+            "source": "audit@patchstack.com"
+          }
+        ]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-2010-0251",
+        "sourceIdentifier": "secure@microsoft.com",
+        "published": "2017-05-11T14:29:10.340",
+        "lastModified": "2023-11-07T02:05:02.313",
+        "vulnStatus": "Rejected",
+        "cveTags": [],
+        "descriptions": [
+          {
+            "lang": "en",
+            "value": "Rejected reason: DO NOT USE THIS CANDIDATE NUMBER. ConsultIDs: none. Reason: The CNA or individual who requested this candidate did not associate it with any vulnerability during 2010. Notes: none"
+          }
+        ],
+        "metrics": {},
+        "references": []
+      }
+    }
+  ]
+}

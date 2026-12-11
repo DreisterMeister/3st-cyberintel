@@ -7,6 +7,7 @@ import {DatabaseSync} from "node:sqlite";
 import {createPrivateResearch} from "../backend/cloudflare/private_research.mjs";
 import {createSelectionEvidence} from "../backend/cloudflare/selection_evidence.mjs";
 import {GlobalAdmission} from "../backend/cloudflare/admission.mjs";
+import {Failure} from "../backend/cloudflare/validation.mjs";
 import worker,{ORIGIN} from "../backend/cloudflare/worker.mjs";
 
 const NOW=Date.parse("2026-12-10T00:00:00Z")+137;let time=NOW;Date.now=()=>time;
@@ -64,4 +65,32 @@ for(const stage of ["begin","HTTP","cancel"])test("bounded lifecycle timeout at 
 test("a new service instance researches evidence without any stored discovery context",async t=>{const f=await fixture(t),r=(await f.discover()).records[0],newInstance=await createPrivateResearch(f.config);assert.equal(f.state().leases.length,0);time+=6100;assert.equal((await newInstance.research({cpe:r.cpe,candidate_id:r.id,selection_token:r.selection_token,confirmed:true})).status,"available");assert.equal(f.state().used,2);});
 test("historical expiry during reservation cannot dispatch or refund through the service",async t=>{let phase=0;const f=await fixture(t,{reply:async(op,serve)=>{if(op.op==="begin")phase++;const r=await serve();if(phase===2&&op.op==="reserve")time+=2000;return r;}}),r=(await f.discover()).records[0];time+=299000;assert.equal((await f.research(r)).error,"invalid_evidence");assert.equal(f.calls.length,1);assert.equal(f.state().used,2);assert.ok(f.state().providers.nvd.active);assert.equal(f.ops.filter(o=>o.op==="finish").length,1);});
 test("historical ambiguous close is not hidden or retried by service composition",async t=>{let phase=0;const f=await fixture(t,{reply:async(op,serve)=>{if(op.op==="begin")phase++;const r=await serve();if(phase===2&&op.op==="cancel")throw Error("PRIVATE_CLOSE");return r;}}),r=(await f.discover()).records[0];time+=6100;const history=await f.research(r);assert.equal(history.error,"session_unavailable");assert.deepEqual(history.records,[]);assert.equal(f.state().used,2);assert.equal(f.ops.filter(o=>o.op==="cancel").length,2);});
-test("five-candidate ceiling and existing payload incompatibility remain fail closed",async t=>{const f=await fixture(t,{rows:Array.from({length:6},(_,i)=>product(CPE.replace("fictional","vendor"+i),`00000000-0000-0000-0000-00000000000${i}`))});assert.equal((await f.discover()).error,"invalid_response");const large=`cpe:2.3:a:${"v".repeat(216)}:${"p".repeat(200)}:${"1".repeat(50)}:${"u".repeat(20)}:e:en:s:t:h:o`;assert.equal(large.length,512);const big=await fixture(t,{rows:[product(large)]}),r=await big.discover({...query,version:""});assert.equal(r.error,"selection_evidence_unavailable");assert.deepEqual(r.records,[]);assert.equal(big.state().used,1);assert.equal(big.state().leases.length,0);});
+test("five-candidate ceiling rejects; maximum CPE stays visible without evidence",async t=>{const f=await fixture(t,{rows:Array.from({length:6},(_,i)=>product(CPE.replace("fictional","vendor"+i),`00000000-0000-0000-0000-00000000000${i}`))});assert.equal((await f.discover()).error,"invalid_response");const large=`cpe:2.3:a:${"v".repeat(216)}:${"p".repeat(200)}:${"1".repeat(50)}:${"u".repeat(20)}:e:en:s:t:h:o`;assert.equal(large.length,512);const big=await fixture(t,{rows:[product(large)]}),r=await big.discover({...query,version:""});assert.equal(r.error,null);assert.equal(r.records.length,1);assert.equal(r.records[0].cpe,large);assert.equal(r.records[0].selection_token,null);assert.equal(r.records[0].evidence_status,"payload_size_unavailable");assert.equal(big.state().used,1);assert.equal(big.state().leases.length,0);});
+
+const longCpe=(size=509,tag="v")=>`cpe:2.3:a:${tag.repeat(size-296)}:${"p".repeat(200)}:${"1".repeat(50)}:${"u".repeat(20)}:e:en:s:t:h:o`;
+const secondId="00000000-0000-0000-0000-000000000002";
+for(const reverse of [false,true])test("509-character mixed page preserves usable evidence independent of order "+reverse,async t=>{
+    const long=longCpe();assert.equal(long.length,509);const rows=[product(),product(long,secondId)];if(reverse)rows.reverse();
+    const f=await fixture(t,{rows}),d=await f.discover({...query,version:""});assert.equal(d.status,"available");assert.equal(d.error,null);assert.deepEqual(d.evidence_limitations,["candidate_payload_size_unavailable"]);
+    const ordinary=d.records.find(r=>r.id===ID),large=d.records.find(r=>r.id===secondId);
+    assert.equal(large.cpe,long);assert.equal(large.title,rows.find(r=>r.cpe.cpeNameId===secondId).cpe.titles[0].title);assert.equal(large.created,"2020-01-01T00:00:00.000Z");assert.equal(large.modified,"2026-01-01T00:00:00.000Z");assert.equal(large.retrieved_at,new Date(time).toISOString());assert.equal(large.user_confirmed,false);assert.equal(large.selection_token,null);assert.equal(large.evidence_status,"payload_size_unavailable");
+    assert.equal(ordinary.evidence_status,"eligible");assert.equal(typeof ordinary.selection_token,"string");
+    const verifier=await createSelectionEvidence({secret:KEY,clock:()=>time}),claims=await verifier.verify(ordinary.selection_token,{cpe:CPE,candidate_id:ID});assert.equal(claims.exp-claims.iat,300);
+    assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.state().leases.length,0);assert.deepEqual(f.events,["begin","reserve","CPE","finish","cancel"]);
+    assert.equal((await f.research(large)).error,"invalid_evidence");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);
+    time+=6100;assert.equal((await f.research(ordinary)).status,"available");assert.equal(f.state().used,2);
+});
+for(const withNormal of [false,true])test("multiple oversized candidates remain visible "+withNormal,async t=>{
+    const rows=[product(longCpe(),secondId),product(longCpe(512,"w"),"00000000-0000-0000-0000-000000000003")];if(withNormal)rows.push(product());
+    const f=await fixture(t,{rows}),d=await f.discover({...query,version:""});assert.equal(d.error,null);assert.equal(d.records.length,rows.length);assert.equal(d.records.filter(r=>r.selection_token===null).length,2);assert.ok(d.records.slice(0,2).every(r=>r.evidence_status==="payload_size_unavailable"));assert.equal(f.state().used,1);assert.equal(f.state().leases.length,0);assert.equal(f.calls.length,1);
+});
+for(const forged of [false,true])test("unexpected signing failure never becomes candidate size unavailability "+forged,async t=>{
+    const f=await fixture(t,{rows:[product(longCpe(),secondId),product()]});t.mock.method(crypto.subtle,"sign",()=>{throw forged?new Failure("selection_evidence_size_unavailable",422):Error("PRIVATE_CANARY");});
+    const d=await f.discover({...query,version:""});assert.equal(d.error,"selection_evidence_unavailable");assert.deepEqual(d.records,[]);assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.state().leases.length,0);
+});
+test("missing signing configuration cannot degrade to visible unsigned candidates",async t=>{const f=await fixture(t);await assert.rejects(createPrivateResearch({...f.config,secret:new Uint8Array(31)}),e=>e.code==="research_config_unavailable");assert.equal(f.calls.length,0);assert.equal(f.state().used,0);});
+for(const stage of ["finish","cancel"])test("oversized candidate cannot hide ambiguous accounting/closure "+stage,async t=>{
+    const f=await fixture(t,{rows:[product(longCpe(),secondId),product()],reply:async(op,serve)=>{const response=await serve();if(op.op===stage)throw Error("AMBIGUOUS_SYNTHETIC");return response;}});
+    let signed=0;t.mock.method(crypto.subtle,"sign",()=>{signed++;throw Error("SHOULD_NOT_SIGN");});
+    const d=await f.discover({...query,version:""});assert.equal(d.error,stage==="finish"?"accounting_unavailable":"session_unavailable");assert.deepEqual(d.records,[]);assert.equal(signed,0);assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.ops.filter(op=>op.op===stage).length,1);
+});

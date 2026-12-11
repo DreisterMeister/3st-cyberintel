@@ -20,22 +20,25 @@ export async function createPrivateResearch(options){
             try{keys(options,[],["signal"]);signal=options.signal;if(signal!==undefined&&!(signal instanceof AbortSignal))throw Error();validateRequest(request,"discover");query=structuredClone(request);}catch{return unavailable("invalid_request");}
             let discovery;
             try{discovery=await evidence.discover(query,{signal});}catch(error){return unavailable(error instanceof Failure?error.code:"discovery_unavailable");}
-            const records=[];
+            const records=[];let evidenceLimited=false;
             for(const candidate of discovery.records){
                 if(signal?.aborted)return unavailable("cancelled");
                 const identity=cpeIdentity(candidate.cpe);
                 const eligibility=candidate.deprecated?"deprecated":!identity.confirmable?"unresolved":query.version&&query.version!==identity.attributes.version.value?"version_mismatch":"eligible";
-                let token=null;
+                let token=null,evidenceStatus=eligibility;
                 if(eligibility==="eligible"){
                     // Server authenticates a dictionary name, not user intent.
                     // The context is call-local and never crosses the response boundary.
                     try{token=await evidence.issue(discovery.context,{candidate_id:candidate.id,acknowledgedCpe:candidate.cpe});}
-                    catch{return unavailable("selection_evidence_unavailable");}
+                    catch(error){
+                        if(error instanceof Failure&&error.code==="selection_evidence_size_unavailable"){evidenceStatus="payload_size_unavailable";evidenceLimited=true;}
+                        else return unavailable("selection_evidence_unavailable");
+                    }
                 }
-                records.push({...candidate,selection_token:token,evidence_status:eligibility,user_confirmed:false});
+                records.push({...candidate,selection_token:token,evidence_status:evidenceStatus,user_confirmed:false});
             }
             if(signal?.aborted)return unavailable("cancelled");
-            const result={schema_version:1,status:discovery.status,records,coverage:discovery.coverage,enrichment:{epss:null,kev:null},evidence_kind:"dictionary_identity_not_user_confirmation",error:null};
+            const result={schema_version:1,status:discovery.status,records,coverage:discovery.coverage,...(evidenceLimited?{evidence_limitations:["candidate_payload_size_unavailable"]}:{}),enrichment:{epss:null,kev:null},evidence_kind:"dictionary_identity_not_user_confirmation",error:null};
             if(new TextEncoder().encode(JSON.stringify(result)).length>524288)return unavailable("response_too_large");
             return result;
         },

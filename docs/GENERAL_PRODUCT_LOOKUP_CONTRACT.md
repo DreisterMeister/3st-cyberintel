@@ -1,5 +1,13 @@
 # General historical product lookup contract — draft v1
 
+## NVD schema and candidate evidence availability — 2026-12-11
+
+[Verified schema contract and genuine-data repeat](NVD_SCHEMA_COMPATIBILITY.md) documents explicit `affected` wrapper/product/version validation after unchanged parser preflight, inert `affected_evidence` provenance, official affected/unaffected/unknown status enums, unsupported comparison/patch semantics and multiline source descriptions. CPE 2.2 source strings are evidence only; trusted identity/selection grammar is unchanged. Unsupported/contradictory affected evidence remains unresolved, never verified installed-product applicability. Raw URI/CPE evidence must not be rendered as trusted links.
+
+Only deterministic payload overflow after candidate validation and before HMAC receives private `selection_evidence_size_unavailable`. Discovery retains that identity/provenance with `selection_token: null`, `evidence_status: payload_size_unavailable`, and page-level `evidence_limitations: [candidate_payload_size_unavailable]`, while other valid tokens remain usable. Provider coverage is separate from token availability; no evidence token is not a safety verdict. Missing keys, crypto failures (including spoofed size error codes), cancellation and ambiguous required accounting/closure still suppress the response. Token claims/format/lifetime, independent historical Admission, session ownership, no-retry/no-refund rules and all resource ceilings remain unchanged.
+
+The original 509-character mixed-page failure is corrected synthetically, not a claim about genuine Dictionary prevalence. The repeated static-feed assessment improves individual random normalization from 48/1,000 to 941/1,000 without increasing parser capacity. Depth-12 valid status-change shapes and other local capacity failures remain blocked. No production route/provider/upload activation or managed-runtime acceptance follows from this correction. Existing dated contracts and review/operational findings below retain their historical context.
+
 ## Independent review closure and backlog — PR #53, 2026-12-11
 
 Approved head `886fbdf93908cc1d85c4d5e25ecd6b903f04917b` was integrated as `a45ed0b7090ff7609fa3a4103539f81592f72a2e`. Both mandatory PR #49 findings are structurally resolved within the isolated private service and synthetically verified: trusted construction-bound Discovery dependencies and complete Discovery session ownership before evidence issuance. This does not establish genuine NVD provenance or production composition acceptance; trusted runtime construction remains a mandatory activation gate. This note changes no approved executable code or compatibility behavior.
