@@ -1,5 +1,13 @@
 # Project status
 
+## PR #55 integrated — independent review and remaining gates, 2026-12-11
+
+Owner-authorized exact approved head `539d9be9c054077853927089a0ca35e21d21b238` was integrated as merge commit `1b4ad34cea7ebce05599c5bb0ff041176ce5e6a3`, after five successful exact-head CI/CodeQL checks and clean diff/conflict verification. The reviewed head is unchanged. Python 3.12.16 PR CI: **955 total / 954 regular passes / one unchanged expected failure**, no unexpected failures/errors, 18.037s.
+
+[Resolved findings, attribution and activation backlog](NVD_SCHEMA_COMPATIBILITY.md#independent-approval-and-integration--pr-55) distinguish **Claude's independent 672 backend cases**, foundation wrapper and adversarial probes from **existing Codex-only genuine-data measurements** (942/1,000 parsed, 941/1,000 normalized, 1,946 page outcomes and 1,553 successful outputs unchanged). Claude did not reproduce the full genuine-data assessment because its local artifacts were unavailable. Official affected support, long-CPE availability and control-character validation are resolved within documented restrictions; this is not live REST/Dictionary or managed-runtime acceptance.
+
+Before activation, evaluate rejected genuine-feed U+200B/U+200C/U+200D availability, any explicitly owner-approved field-specific exception, whole-page rejection after accounting and its unchanged 60-second breaker, combined parser capacity and all existing HTTP/RPC/key/clock/distributed Admission/resource/shutdown gates. U+2028/U+2029 are intentionally allowed in descriptions but rejected in structured metadata. Optional packageURL/affectedData/empty-source findings remain backlog. No production route/upload/provider activation, Unicode exception, executable/configuration/dependency change, new NVD/Cloudflare request or alteration of historical evidence, briefing data, docs.zip, GlobalAdmission/migration/accounting/limits/breakers, mutation restrictions or Draft PR #19 is part of this documentation integration. Automatic Pages publication/artifact integrity are verified separately at delivery; they do not establish backend runtime acceptance.
+
 ## PR #55 — targeted provider-string correction, 2026-12-11
 
 Against reviewed `650cb8b`, the private source-string helper restores the previous category-C prohibition; only CVE descriptions permit LF/CR/HT and preserve surrounding whitespace. Affected structured strings do not inherit multiline permissions; no Unicode-format exception is added. Shared input/parser validation, URI syntax policy, affected semantics, completed long-CPE handling, token/session/accounting/resource/breaker contracts and production isolation remain unchanged.
