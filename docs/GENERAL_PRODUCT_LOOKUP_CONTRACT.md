@@ -1,5 +1,23 @@
 # General historical product lookup contract — draft v1
 
+## Independent review closure and backlog — PR #53, 2026-12-11
+
+Approved head `886fbdf93908cc1d85c4d5e25ecd6b903f04917b` was integrated as `a45ed0b7090ff7609fa3a4103539f81592f72a2e`. Both mandatory PR #49 findings are structurally resolved within the isolated private service and synthetically verified: trusted construction-bound Discovery dependencies and complete Discovery session ownership before evidence issuance. This does not establish genuine NVD provenance or production composition acceptance; trusted runtime construction remains a mandatory activation gate. This note changes no approved executable code or compatibility behavior.
+
+### Confirmed long-CPE availability regression — future correction
+
+Independent synthetic review used a Discovery page with a normal candidate and a valid 509-character CPE. The result was `status: unavailable`, `error: selection_evidence_unavailable`, zero returned records and one consumed provider request. The previously documented payload-size incompatibility causes this fail-closed outcome, unnecessarily suppressing otherwise usable candidates. This is synthetic availability evidence, not a live provider observation.
+
+Recommended separate correction: isolate candidate-specific evidence size failures, preserve other successfully validated candidates and return the affected candidate without a selection token with a controlled evidence-unavailable status. Distinguish such size failures from systemic cryptographic, configuration, provenance or accounting failures; systemic failures must remain fail closed. Preserve the token format and existing size limits unless separately authorized, and add mixed-page and maximum-length regression tests. No correction is implemented during this integration.
+
+### Additional review observations
+
+The sixteen-second bound is an asynchronous I/O bound per phase, not a complete elapsed-time guarantee; cryptographic and synchronous processing add elapsed time. Future UI presentation must distinguish unresolved identity, version mismatch and evidence unavailability from vulnerability applicability. Absence of a selection token must never imply that a product is unaffected. No UI changes are implemented here.
+
+### Remaining prerequisites — mandatory before activation
+
+Preserve genuine NVD provenance through trusted runtime composition, representative genuine CVE response complexity assessment and an owner-approved node-budget/page-size decision; HTTP compression/Content-Length and Durable Object RPC compatibility; breaker recovery; production key provisioning/rotation; native Web Crypto and runtime clocks; distributed Admission/persistent accounting; Free-plan CPU, memory, storage and cost acceptance; emergency-stop and shutdown verification. Synthetic end-to-end tests do not establish managed-runtime acceptance. All earlier resource ceilings, namespace/migration v1, accounting, breaker policy and historical evidence remain unchanged.
+
 ## Private product research composition — 2026-12-10
 
 `createPrivateResearch({secret, env, transport, clock?})` in `backend/cloudflare/private_research.mjs` is a private composition of the existing CPE, selection-evidence and historical CVE components. It exposes only two operations below. Construction snapshots the dedicated synthetic/test key bytes, the fixed namespace binding, enablement flags and injected HTTP function before asynchronous component setup. Native evidence verification and the real `openNvdAdmission` factory are imported internally, never selected by a research request. No public Worker route, default fetch, administrative operation, key provisioning, database or deployment integration is added. No synthetic composition test proves genuine provider provenance or managed-runtime compatibility.
