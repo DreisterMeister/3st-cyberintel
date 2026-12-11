@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {createHash} from "node:crypto";
 import {normalizeNVD,assessNvdCve,cpe} from "../backend/cloudflare/plans.mjs";
-import {strictJSON} from "../backend/cloudflare/validation.mjs";
+import {strictJSON,text} from "../backend/cloudflare/validation.mjs";
 
 globalThis.fetch=()=>{throw Error("NETWORK_FORBIDDEN");};
 const NOW=Date.parse("2026-12-11T13:00:00Z"),CPE="cpe:2.3:a:fictional:server:1.0:*:*:*:*:*:*:*";
@@ -51,4 +51,59 @@ test("genuine fixture members match their documented compact UTF-8 hashes",()=>{
 for(const r of genuine.records)test("whole genuine record fixture "+r.cve.id,()=>{
     if(r.cve.id==="CVE-2025-48088")assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
     else{const n=normalize(r);assert.equal(n.id,r.cve.id);assert.equal(n.status,r.cve.vulnStatus);if(r.cve.affected)assert.deepEqual(n.affected_evidence,r.cve.affected);assert.equal(n.applicability,"unknown");assert.equal(n.cvss,null);}
+});
+
+// Adversarial strings are labelled with code points, never raw controls in TAP.
+const label=cp=>"U+"+cp.toString(16).toUpperCase().padStart(4,"0");
+const controls=[...Array.from({length:32},(_,i)=>i),...Array.from({length:33},(_,i)=>127+i)];
+const bidi=[0x061c,0x200e,0x200f,...Array.from({length:5},(_,i)=>0x202a+i),...Array.from({length:4},(_,i)=>0x2066+i)];
+const formats=[0x200b,0x00ad,0x200c,0x200d,0xfeff];
+const otherCategoryC=[0xe000,0x0378]; // Private-use / unassigned: previous text() protections.
+const prohibited=[...controls.filter(cp=>![9,10,13].includes(cp)),...bidi,...formats,...otherCategoryC];
+for(const cp of prohibited)test("description rejects prohibited "+label(cp),()=>{
+    const r=record();r.cve.descriptions=[{lang:"en",value:"before"+String.fromCodePoint(cp)+"after"}];
+    assert.throws(()=>normalize(r),e=>e.code==="invalid_source_string");
+});
+for(const [name,value]of [["ASCII","Ordinary description"],["international","Grüezi — 中文 العربية हिन्दी 😀"],["LF","first\nsecond"],["CRLF","first\r\nsecond"],["CR","first\rsecond"],["HT","first\tsecond"],["surrounding whitespace"," \t\r\nfirst\nsecond\r\n\t "]])test("description preserves exact allowed text: "+name,()=>{
+    const r=record();r.cve.descriptions=[{lang:"en",value}];assert.equal(normalize(r).description,value);
+});
+test("description UTF-16 boundary remains exactly 4000 and parser boundary 4096",()=>{
+    const r=record();for(const value of ["x".repeat(4000),"😀".repeat(2000),"\n"+"x".repeat(3998)+"\t"]){r.cve.descriptions=[{lang:"en",value}];assert.equal(normalize(r).description,value);}
+    for(const size of [4001,4096]){r.cve.descriptions=[{lang:"en",value:"x".repeat(size)}];assert.throws(()=>normalize(r),e=>e.code==="invalid_affected");}
+    r.cve.descriptions=[{lang:"en",value:"x".repeat(4097)}];assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
+});
+const structured=[
+    ["source",(a,p,v)=>{a.source=v;}],
+    ...["vendor","product","packageName"].map(k=>[k,(a,p,v)=>{p[k]=v;}]),
+    ...["modules","platforms","programFiles"].map(k=>[k,(a,p,v)=>{p[k]=[v];}]),
+    ["programRoutines.name",(a,p,v)=>{p.programRoutines=[{name:v}];}],
+    ["versions.version",(a,p,v)=>{p.versions[0].version=v;}],
+    ["versions.versionType",(a,p,v)=>{p.versions[0].versionType=v;}],
+    ...["lessThan","lessThanOrEqual"].map(k=>["versions."+k,(a,p,v)=>{Object.assign(p.versions[0],{versionType:"custom",[k]:v});}]),
+    ...["repo","collectionURL","packageURL"].map(k=>[k,(a,p,v)=>{p[k]="https://example.invalid/"+v;}]),
+    ["cpes",(a,p,v)=>{p.cpes=[CPE+v];}]
+];
+for(const [path,set]of structured)test("structured affected strings independently reject controls/format/multiline: "+path,()=>{
+    for(const cp of [...controls,...bidi,...formats,...otherCategoryC,0x2028,0x2029]){
+        const r=record();set(r.cve.affected[0],r.cve.affected[0].affectedData[0],String.fromCodePoint(cp));
+        assert.throws(()=>normalize(r),e=>e.code==="invalid_source_string",path+" "+label(cp));
+    }
+});
+test("structured international text remains exact without multiline permissions",()=>{
+    const value="Grüezi 中文 العربية हिन्दी";
+    for(const [path,set]of structured.filter(([path])=>!["cpes","repo","collectionURL","packageURL"].includes(path))){const r=record();set(r.cve.affected[0],r.cve.affected[0].affectedData[0],value);assert.deepEqual(normalize(r).affected_evidence,r.cve.affected);}
+});
+for(const cp of [0xd800,0xdc00])test("unpaired surrogate rejected by existing preflight: "+label(cp),()=>{
+    const value=String.fromCharCode(cp),r=record();r.cve.descriptions=[{lang:"en",value:"before"+value+"after"}];assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
+    for(const [,set]of structured){const item=record();set(item.cve.affected[0],item.cve.affected[0].affectedData[0],value);assert.throws(()=>normalize(item),e=>e.code==="complexity_limit");}
+});
+test("enum statuses and depth-blocked change positions cannot smuggle controls",()=>{
+    for(const cp of [0,0x1b,0x202e,9,10,13]){
+        for(const key of ["defaultStatus","status"]){const r=record(),p=r.cve.affected[0].affectedData[0];if(key==="defaultStatus")p.defaultStatus="affected"+String.fromCodePoint(cp);else p.versions[0].status="affected"+String.fromCodePoint(cp);assert.throws(()=>normalize(r));}
+        const r=record();Object.assign(r.cve.affected[0].affectedData[0].versions[0],{versionType:"custom",lessThan:"2",changes:[{at:"1"+String.fromCodePoint(cp),status:"unaffected"}]});assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
+    }
+});
+test("shared text validator and input protections are unchanged",()=>{
+    for(const value of [" leading","trailing ","line\nline","x\u200bx"]){assert.throws(()=>text(value));}
+    const r=record();r.cve.affected[0].affectedData[0].repo="git://git@gitlab.com:gitlab-org/gitlab.git";assert.throws(()=>normalize(r),e=>e.code==="invalid_affected");
 });

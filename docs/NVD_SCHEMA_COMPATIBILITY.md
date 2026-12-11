@@ -1,5 +1,73 @@
 # NVD schema compatibility and candidate evidence availability
 
+## Targeted provider-string security correction — PR #55
+
+Delta against independently reviewed head `650cb8b904f6524743b895fc7a35ad86715a9034`. The original length-only source-string helper accepted prohibited control/format characters. The correction restores the previous `text()` Unicode-category-C prohibition without changing that shared validator or general parser. Only the existing source-string helper and its description call opt-in change; the approved long-CPE implementation, affected schema/status/applicability semantics and all limits remain unchanged. The earlier evidence sections below describe the original reviewed implementation; this section supersedes its provider-string acceptance policy.
+
+### Explicit string policies
+
+- **CVE descriptions:** preserve exact international Unicode, legitimate leading/trailing whitespace, LF (U+000A), CR (U+000D), and horizontal tab (U+0009). Retain the existing 4,000 UTF-16-unit description limit and 4,096-unit parser limit. No trimming, character removal, replacement, normalization or evidence rewriting.
+- **All new affected structured strings:** source, vendor/product/packageName, modules, platforms, programFiles/programRoutines.name, versions/versionType/range bounds/change positions, URI strings and CPE evidence retain their existing lengths/types and reject category C without multiline exceptions. Unicode line/paragraph separators U+2028/U+2029 are also rejected in structured strings, preventing alternate line-break bypasses. Spaces and ordinary international letters/combining marks remain supported; this is not an ASCII-only rule.
+- **Prohibited:** all other C0 controls, NUL, ESC, DEL, C1, every Unicode format character (Cf), including bidi embeddings/overrides/isolates/marks, zero-width characters and soft hyphen. Private-use (Co) and unassigned (Cn) characters remain prohibited as under the previous restrictive text policy. Unpaired surrogates (Cs) are still rejected by unchanged parser preflight; the helper also retains category-C rejection. Allowed CR/LF/HT apply only to descriptions.
+- **Controlled failure:** prohibited helper content returns `invalid_source_string`, never a raw value/exception. Existing parser/resource/type/length failures keep their existing classifications. Transport handling, consumed reservations and the 60-second failure breaker do not change.
+- Official affected/unaffected/unknown status enums remain unchanged and independently exclude injected characters. Status-change positions use the same structured version-string validator; actual changes pages still fail the unchanged depth-10 preflight before nested validation. No alternate parsing path is introduced to reach depth-12 content.
+
+### Offline Unicode evidence; no exceptions
+
+The existing two hash-verified feeds were traversed with the prior bounded streaming decoder: **50,997 records**; the exact existing pool contains **1,161 unique sampled records**. No new feed/schema/REST/reference/Cloudflare requests or dependencies. Diagnostics record escaped code points and escaped contexts only. No U+200B/U+00AD/U+200C/U+200D/U+FEFF occurs anywhere in the sampled records, and no prohibited character occurs in sampled descriptions or affected string paths. Existing sampled description whitespace is CR (84 occurrences/45 records), LF (1,605/122), HT (7/2), across all source description languages.
+
+Whole-feed observations (not a prevalence claim about all NVD or genuine REST/Dictionary results):
+
+| Code point | Field | Occurrences | Distinct records | Examples |
+| --- | --- | --- | --- | --- |
+| U+200C ZERO WIDTH NON-JOINER | $.cve.descriptions[].value | 1 | 1 | CVE-2025-32383 |
+| U+200B ZERO WIDTH SPACE | $.cve.descriptions[].value | 17 | 7 | CVE-2025-2418, CVE-2025-4386, CVE-2025-43865 |
+| U+200D ZERO WIDTH JOINER | $.cve.descriptions[].value | 1 | 1 | CVE-2025-36853 |
+| U+200B ZERO WIDTH SPACE | $.cve.affected[].affectedData[].vendor | 2 | 1 | CVE-2025-2418 |
+
+U+00AD and U+FEFF were absent from both acquired feeds. Observed U+200C occurs in English between `privileged<U+200C> users` (CVE-2025-32383); U+200D follows `malloc().<U+200D>` (CVE-2025-36853). U+200B appears as invisible formatting in English prose and in the vendor name `TR7 Cyber <U+200B><U+200B>Defense Inc.` (CVE-2025-2418). These contexts do not demonstrate necessary linguistic shaping. ZWNJ/ZWJ can be legitimate in other scripts or sequences generally, but no field-specific compatibility exception is justified here. **No Cf exception is implemented**, including no broad permission merely to improve counts. A future necessary linguistic exception requires separate evidence/security review and owner decision, not silent weakening. Feed presence alone does not establish malicious intent.
+
+### Identical genuine-data repeat
+
+Actual normalizers from reviewed head and corrected working tree process the same unmodified members, seed, IDs, timestamp, full page groups and 2,048-node limits. All **1,946** page outcomes/error codes are unchanged; all **1,553** successful normalized outputs are exactly equal. **Zero** sampled record/page rejections are attributable to the corrected string policy. The previous **941/1,000** complete normalization and **942/1,000** parser acceptance are preserved. First failures remain 56 depth, one node, one container and the existing URI failure. These are reconstructed API-shaped static-feed pages, not live query results.
+
+| Group | Records/page | Pages | Parser before = after | Complete normalization before = after |
+| --- | --- | --- | --- | --- |
+| random | 1 | 1000 | 942 | 941 |
+| stress | 1 | 100 | 18 | 18 |
+| random | 3 | 332 | 284 | 283 |
+| stress | 3 | 33 | 4 | 4 |
+| random | 5 | 200 | 150 | 149 |
+| stress | 5 | 20 | 1 | 1 |
+| random | 10 | 100 | 41 | 40 |
+| stress | 10 | 10 | 0 | 0 |
+
+Infrastructure groups are also unchanged, including all available 1/3/5/10-record pages (full per-page results remain in the bounded external comparison artifact). Individual-group results:
+
+| Infrastructure group | Records | Parser before = after | Normalizer before = after |
+| --- | --- | --- | --- |
+| apache_tomcat | 10 | 10 | 10 |
+| apache_http | 10 | 10 | 10 |
+| openssl | 10 | 9 | 9 |
+| openssh | 6 | 6 | 6 |
+| windows_server | 10 | 10 | 10 |
+| esxi | 10 | 10 | 10 |
+| vcenter | 1 | 1 | 1 |
+| fortios | 10 | 10 | 10 |
+| cisco_ios | 10 | 0 | 0 |
+| pfsense | 10 | 10 | 10 |
+| postgresql | 9 | 9 | 9 |
+
+### URI boundary and review backlog
+
+The URI syntax check is unchanged; CVE-2025-11447 remains rejected. URI syntax validity does **not** establish safe browser navigation. affected_evidence URI strings are inert provider data; schemes such as javascript must never become clickable links/navigation through this evidence. Neither raw affected_evidence nor references_evidence may be rendered directly as links. Future clickable references must use the existing explicitly validated HTTP/HTTPS references representation. No frontend or URI-policy redesign is included.
+
+Optional independent-review observations remain backlog only: packageURL currently does not enforce the documented no-version constraint; affectedData does not enforce an additional uniqueness policy; empty source strings remain accepted. This correction does not implement those optional changes. All prior key, HTTP/RPC, distributed Admission/resource, clock/shutdown, breaker recovery and genuine REST/Dictionary activation prerequisites remain open.
+
+### Actual correction verification
+
+Local Python **3.13.14**: **955 total = 954 regular passes + one unchanged expected failure**, zero unexpected failures/errors, **34.010 s**. **151 schema/string cases** (110 new), **672 backend cases**, **1,093 frontend cases**, and **45 syntax checks** pass. Focused coverage exhausts C0/C1 code points, bidi controls and selected prohibited format/private-use/unassigned cases, tests structured paths separately from descriptions, malformed surrogates, exact evidence preservation, 4,000/4,096 boundaries, duplicate keys and unchanged URI rejection. Existing long-CPE/native crypto/session/accounting/isolation cases pass without implementation changes. CI/CodeQL for the corrective head is separately verified at delivery. No new public provider path, limit/budget/breaker change, activation or managed-runtime/browser/mobile/accessibility acceptance.
+
 ## Scope and official evidence — 2026-12-11
 
 Implementation starts at main `d606c5fe1e66d715e416a75aa25a2d02194ecd78`. The private transports/service remain disconnected from production routes and the fixed four-module upload graph is unchanged. This is not production activation, genuine REST/Dictionary compatibility or managed-runtime acceptance. No resource ceiling, query plan, page size, Admission, lease, accounting, timeout, breaker, key format/lifetime, migration, dependency, frontend or workflow changed.

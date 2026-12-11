@@ -47,10 +47,16 @@ const date=(v,now)=>{text(v,40);if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6}
 // reference resolution, version ordering or identity authorization.
 
 const invalid=()=>reject("invalid_affected",502);
-function string(value,min=0,max=4096){
+function string(value,min=0,max=4096,multiline=false){
     // UTF-16 lengths preserve the project's existing field/resource ceilings,
     // including the stricter 4,000-unit description bound.
     if(typeof value!=="string"||value.length<min||value.length>max)invalid();
+    // Preserve the previous text() category-C prohibition. Only descriptions
+    // permit HT/CR/LF; identifiers and other structured evidence do not inherit
+    // that exception (including Unicode line/paragraph separators). No trimming,
+    // stripping or evidence rewriting.
+    const prohibited=multiline?/[^\P{C}\t\r\n]/u:/[\p{C}\u2028\u2029]/u;
+    if(prohibited.test(value))reject("invalid_source_string",502);
 }
 function array(value,visit,min=0,unique=false){
     if(!Array.isArray(value)||value.length<min||value.length>256)invalid();
@@ -116,7 +122,7 @@ export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
         if(c.affected!==undefined)validateAffected(c.affected);
         // Official lang_string permits multiline source text. Keep the existing
         // 4,000-character field ceiling; this does not relax request text rules.
-        seen.add(c.id);const description=(c.descriptions??[]).find(d=>d&&d.lang==="en");if(description)string(description.value,1,4000);if(c.vulnStatus!==undefined)text(c.vulnStatus,64);
+        seen.add(c.id);const description=(c.descriptions??[]).find(d=>d&&d.lang==="en");if(description)string(description.value,1,4000,true);if(c.vulnStatus!==undefined)text(c.vulnStatus,64);
         const published=date(c.published,now),modified=date(c.lastModified,now);if(published>modified)reject("invalid_upstream",502);
         // Source evidence is untrusted data, not a validated score or executable link.
         const references=[];for(const ref of c.references??[]){try{const value=text(ref.url,2048),u=new URL(value);if(["https:","http:"].includes(u.protocol)&&!u.username&&!u.password)references.push({url:value});}catch{/* Unsupported reference retained as inert source evidence below. */}}
