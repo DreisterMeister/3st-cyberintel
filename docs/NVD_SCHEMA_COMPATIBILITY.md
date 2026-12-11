@@ -1,5 +1,33 @@
 # NVD schema compatibility and candidate evidence availability
 
+## Independent approval and integration — PR #55
+
+The owner authorized exact head `539d9be9c054077853927089a0ca35e21d21b238` after Claude's **APPROVE** delta review against `650cb8b904f6524743b895fc7a35ad86715a9034`. PR #55 was integrated with a merge commit, `1b4ad34cea7ebce05599c5bb0ff041176ce5e6a3`; the reviewed head was not modified. Its five exact-head Python 3.12/CodeQL checks succeeded. The CI log records CPython 3.12.16: **955 total = 954 regular passes + one unchanged expected failure**, zero unexpected failures/errors, 18.037 seconds.
+
+### Resolved within the documented isolated implementation
+
+- Official affected-schema compatibility is implemented within the project's explicit grammar, parser, field and resource restrictions; unsupported evidence stays unresolved.
+- The long-CPE candidate availability regression is resolved: deterministic candidate payload overflow leaves its identity visible without a token, while other valid tokens remain usable; systemic failures remain fail closed.
+- The provider-string control-character regression is resolved. Multiline descriptions and legitimate surrounding whitespace remain supported; structured affected metadata has stricter string validation. No Unicode format-character exception was introduced.
+- Token format/lifetime/payload, accounting, parser/transport ceilings, query page size, Admission budgets and breaker behavior remain unchanged. The private service, selection evidence, RPC and NVD transports remain absent from production route composition and the production upload graph.
+
+### Verification attribution
+
+**Independently executed by Claude:** 151 schema/string, 64 private research, 77 selection evidence, 84 CVE transport, 65 CPE transport, 65 RPC, 45 identity, 68 Worker and 53 fixture cases — **672 backend cases** — plus the Python Worker foundation wrapper and additional adversarial Unicode/structured-field probes. Claude confirmed that the long-CPE correction remains unchanged.
+
+**Reported existing Codex measurements, not independently reproduced by Claude:** 942/1,000 individual records parsed, 941/1,000 completely normalized, all 1,946 reconstructed page outcomes unchanged by the corrective commit and all 1,553 successful normalized outputs unchanged. The reviewer did not have the local assessment artifacts. The genuine feed/sample, reconstruction, Unicode and performance measurements in the earlier sections retain their Codex attribution; they are neither independent reproduction nor genuine live REST/Dictionary or managed-runtime acceptance.
+
+### Mandatory pre-activation findings
+
+- The complete previously acquired feeds contain U+200B, U+200C and U+200D despite their absence from the fixed sample. Current policy intentionally rejects them. Before activation, evaluate availability implications for legitimate provider records. Any future exception requires **explicit owner approval**, justification for narrowly scoped fields, continued rejection of bidi controls, strict structured metadata validation and inert evidence handling. No exception is introduced by this integration.
+- **Intentional separator distinction:** U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR are accepted in CVE descriptions but rejected in structured affected metadata. They are not category-C format-character exceptions.
+- A single record violating local validation or resource limits can discard the **entire provider page after accounting** and trigger the existing **60-second failure breaker**. Preserve this finding for the future owner-approved local rejection/breaker-policy assessment. No accounting, partial-result or breaker change is made here.
+- Preserve genuine live REST API and CPE Dictionary compatibility; combined CVE depth/node/page-size assessment and explicit owner approval before resource changes; controlled classification of local validation/capacity failures; managed HTTP compression/Content-Length and Durable Object RPC compatibility; HTTP 403/429 recovery; trusted production dependency composition; production key provisioning/rotation; native Web Crypto/runtime clock acceptance; distributed Admission/persistent accounting; free-plan CPU/memory/storage/cost acceptance; emergency-stop/shutdown verification. Local Node wall-clock measurements do not establish Worker CPU acceptance.
+
+### Optional findings — no implementation in this integration
+
+Preserve packageURL version restrictions, additional affectedData uniqueness and empty source strings as optional review backlog. Raw affected_evidence/references_evidence remain inert and must not be linked directly; future navigation must use the validated HTTP/HTTPS reference projection. Existing historical evidence and earlier dated verification sections below remain unchanged.
+
 ## Targeted provider-string security correction — PR #55
 
 Delta against independently reviewed head `650cb8b904f6524743b895fc7a35ad86715a9034`. The original length-only source-string helper accepted prohibited control/format characters. The correction restores the previous `text()` Unicode-category-C prohibition without changing that shared validator or general parser. Only the existing source-string helper and its description call opt-in change; the approved long-CPE implementation, affected schema/status/applicability semantics and all limits remain unchanged. The earlier evidence sections below describe the original reviewed implementation; this section supersedes its provider-string acceptance policy.
