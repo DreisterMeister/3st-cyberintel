@@ -1,5 +1,25 @@
 # Project status
 
+## Pre-Phase-B candidate hardening
+
+The owner retained the top-level attribution rule and approved the [named nested checks](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-a-isolated-cve-validation). The following Codex offline results address the two PR #59 findings below. They do not constitute independent review or managed-runtime acceptance.
+
+Compared with main `4852fc261facd6a3c2abf67a1deca37535bb8285`, all 6,281 genuine repo occurrences from the verified 2010 and 2025 feeds matched constructor decisions (172 syntax failures). Candidate results including metadata matched on all 238 fixed pages and 11 Unicode mixtures. Random pages retained 989/1,000 records (197 complete, one partial excluding CVE-2025-11447, two fatal). Stress remained 3/20 and infrastructure 15/18. Nine Unicode mixtures retained 36 occurrences of four reused companions. No new provenance rejection occurred in these samples. Strict normalization reproduced all 238 decisions and 215 successful outputs.
+
+Codex replayed 16 hash-matched synthetic workloads locally on Node 24.22.3 (20 warm-ups, 150 rotated measurements per path). Selected wall times in ms are median / p95 / maximum. The strict path can fail early. Timing varies between runs.
+
+| Input | Strict | Integrated candidate | Updated candidate |
+| --- | --- | --- | --- |
+| Five ordinary records | 0.114 / 0.228 / 0.469 | 0.126 / 0.270 / 0.495 | 0.116 / 0.261 / 0.638 |
+| One invalid repo | 0.083 / 0.158 / 0.206 | 0.126 / 0.227 / 0.284 | 0.114 / 0.172 / 0.313 |
+| 80 invalid | 0.148 / 0.269 / 0.350 | 0.756 / 1.409 / 1.825 | 0.202 / 0.364 / 0.807 |
+| 640 invalid | 0.418 / 0.561 / 1.061 | 3.166 / 3.620 / 5.718 | 0.598 / 0.833 / 1.240 |
+| 2,029 invalid at 4,096 nodes | 2.372 / 3.866 / 4.314 | 20.259 / 30.677 / 33.056 | 3.183 / 5.545 / 6.223 |
+| 2,026 invalid at 256 KiB and 4,095 nodes | 4.288 / 6.225 / 8.743 | 23.758 / 35.448 / 56.260 | 5.343 / 8.429 / 9.803 |
+| 2,026 invalid then fatal status at both limits | 5.601 / 6.555 / 6.946 | 30.646 / 34.881 / 43.838 | 7.422 / 8.796 / 17.314 |
+
+Separate module-local probes counted 2,029 predicate calls in both versions at the node maximum. URL constructions and exceptions each fell from 2,029 to zero. A separate five-record workload with 50 metric, five tag and five reference claims raised median attribution time from 0.0027 to 0.0128 ms. Check URL equivalence, CPU, memory and Free-plan limits in the managed runtime before activation. Strict historical accounting, failure breaker and release graph remain unchanged. Phase B remains deferred.
+
 ## PR #59 integration and Phase B review gates
 
 Claude approved isolated Phase A at `e8924385e765e16a41a83c88b0952a9277465199` with no merge blockers in that scope. Merge `40acdcc003170e986983a15cea381d3f39a94e09` has the same tree. All five exact-head CI/CodeQL checks passed. Codex ran 710 backend cases, 1,093 frontend cases and 955 Python tests (one expected failure). The offline measurements below belong to Codex. The strict path retained 985/1,000 random records. The candidate recovered four companions and zero records from globally rejected pages. Historical transport still rejects the entire page on either leaf error. The candidate remains outside the Worker upload graph.

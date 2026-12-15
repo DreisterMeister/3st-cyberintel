@@ -229,6 +229,121 @@ test("internal exception after both leaf markers suppresses everything",t=>{
     });
     const v=candidate(rows);fatal(v);assert.ok(!JSON.stringify(v).includes("SECRET"));
     assert.equal(probe.mock.callCount(),2);
+    const bulk=bulkRows();
+    bulk[3].cve.affected[0].affectedData[0].repo="invalid reference";
+    fatal(candidate(bulk));
+    assert.equal(probe.mock.callCount(),1003);
+});
+
+test("candidate repo syntax matches strict constructor decisions and preserves inert originals",()=>{
+    const syntax=[
+        "http://example.invalid","HTTPS://EXAMPLE.invalid:443/a/../b","ftp://host/file",
+        "pkg:generic/server","git+ssh://user@host/path","javascript:CANARY","urn:test:abc",
+        "data:text/plain,test","mailto:a@example.invalid","https://u:p@host:65535/",
+        "https://[::1]/","http://[::1","https://host:65536","https://host:-1",
+        "https://@/","https://bad host","https://%zz/","https://host/%zz","https://host/%2F",
+        "https://münchen.example/東京","  https://example.invalid  "," ","//host","/a","../repo",
+        "not a valid URI","1ttps://host","a:".padEnd(2048,"x"),"x".repeat(2048)
+    ];
+    for(const value of syntax){
+        const row=record();row.cve.affected[0].affectedData[0].repo=value;
+        const result=candidate([row]);
+        if(URL.canParse(value)){
+            assert.deepEqual(result.records,[normalize(row)]);
+            assert.equal(result.records[0].affected_evidence[0].affectedData[0].repo,value);
+        }else{
+            assert.throws(()=>normalize(row),e=>e.code==="invalid_affected");
+            assert.equal(result.error,"no_usable_records");
+            assert.equal(result.record_validation.reasons.affected_repo_uri_invalid,1);
+        }
+    }
+    for(const value of ["",null,1,true,{},[],"a:".padEnd(2049,"x"),"a:\t","a:\u202e","a:\u2028"]){
+        const row=record();row.cve.affected[0].affectedData[0].repo=value;
+        assert.throws(()=>normalize(row));fatal(candidate([row]));
+    }
+});
+function bulkRows(){
+    const rows=five();
+    rows[1].cve.affected=Array.from({length:4},()=>({
+        source:"first",affectedData:Array.from({length:250},()=>({repo:"relative"}))
+    }));
+    return rows;
+}
+test("a thousand repo failures count once per record and retain all companions",()=>{
+    const rows=bulkRows();
+    descriptionError(rows[1].cve);
+    rows[3].cve.affected[0].affectedData=[{repo:"relative"},{repo:"relative"}];
+    const result=candidate(rows);
+    assert.deepEqual(result.record_validation,{accepted:3,locally_rejected:2,
+        reasons:{affected_repo_uri_invalid:2,description_unicode_policy:1}});
+    assert.deepEqual(result.records,[rows[0],rows[2],rows[4]].map(normalize));
+});
+for(const name of ["range","status","cpe","nested","date","attribution","duplicate"]){
+    test("fatal "+name+" takes precedence on page with 1000 repo failures",()=>{
+        const rows=bulkRows();
+        if(name==="duplicate")rows[4].cve.id=rows[1].cve.id;
+        else fatalEdits[name](rows[4].cve);
+        fatal(candidate(rows));
+    });
+}
+test("last marked product still validates fields after repo syntax failure",()=>{
+    const rows=bulkRows();
+    rows[1].cve.affected.at(-1).affectedData.at(-1).defaultStatus="invalid";
+    fatal(candidate(rows));
+});
+
+const metricKeys=["cvssMetricV2","cvssMetricV30","cvssMetricV31","cvssMetricV40","ssvcV203"];
+for(const key of ["sourceIdentifier","cveTags","references",...metricKeys]){
+    const required=metricKeys.includes(key),top=key==="sourceIdentifier";
+    const field=top||key==="cveTags"?"sourceIdentifier":"source";
+    function put(c,entries){
+        if(required)c.metrics={[key]:entries};
+        else c[key]=entries;
+    }
+    function setSource(c,value){
+        if(top){if(value!==undefined)c[field]=value;return;}
+        put(c,[{[field]:"independent"},{[field]:value}]);
+    }
+    test(key+" preserves optionality and raw structured attribution",()=>{
+        for(const value of ["","  "," vendor ","Zürich東京","e\u0301","x".repeat(4096),"😀".repeat(2048),undefined]){
+            const row=record();setSource(row.cve,value);
+            const result=candidate([row]);
+            if(required&&value===undefined)fatal(result);
+            else assert.deepEqual(result.records,[normalize(row)]);
+        }
+    });
+    function checkFatal(edit){
+        for(const mark of [null,repoError,descriptionError]){
+            const rows=five();
+            if(mark)mark(rows[2].cve);
+            edit(rows[2].cve);
+            fatal(candidate(rows));
+        }
+        const rows=bulkRows();edit(rows[4].cve);fatal(candidate(rows));
+    }
+    test(key+" malformed attribution is page-fatal even for excluded records",()=>{
+        for(const value of [null,0,false,{},[],"\t","\n","\0","\u202e","\u200b","\u2028","\u2029",
+            "x".repeat(4097),"😀".repeat(2048)+"a"]){
+            checkFatal(c=>setSource(c,value));
+        }
+        if(required)checkFatal(c=>setSource(c,undefined));
+        const row=record();setSource(row.cve,"\u202e");
+        assert.doesNotThrow(()=>normalize(row));
+    });
+    if(!top)test(key+" requires arrays of objects only where present",()=>{
+        for(const items of [null,{},true,"x",[null],[[]],[1],["x"]])checkFatal(c=>put(c,items));
+        const row=record();put(row.cve,[]);
+        assert.equal(candidate([row]).status,"available");
+    });
+}
+test("attribution scope excludes unrelated and inner metric fields",()=>{
+    const row=record();
+    row.cve.metrics={ssvcV203:[{source:"A",ssvcData:{role:null,source:3}}],other:{source:null}};
+    row.cve.weaknesses=[{source:1}];row.cve.vendorComments=[{organization:null}];
+    assert.deepEqual(candidate([row]).records,[normalize(row)]);
+    for(const value of [null,[],1,"metrics"]){
+        row.cve.metrics=value;fatal(candidate([row]));
+    }
 });
 test("local-only limitation preserves independent claims, inert evidence and withdrawn history",()=>{
     const rows=five();
