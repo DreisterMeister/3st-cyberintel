@@ -1,5 +1,13 @@
 # Project status
 
+## PR #57 integration and review attribution
+
+Claude approved exact head `44abf2fa77e1cca33ad7b0070d8eca05b543126c` without merge blockers. Merge commit `7548a37243c6997b5bccd6e41d191ee939fbee90` integrates depth 12 and 4,096 nodes exclusively for CVE provider responses and a five-record historical CPE lookup page. The independent review confirmed profile isolation, the fixed query and response contract, and validation of newly reachable affected version changes.
+
+Four automated daily briefing commits separate the previous integrated main `7821af8` from the actual branch base: `fd9e4fd`, `ddcbdbb`, `73567e4` and `a75cf68`. Each changed only `data/briefing.json`. The merge retained the fourth briefing and introduced no briefing diff.
+
+The genuine-data results below are Codex offline measurements on reconstructed pages. Claude did not have the review bundle to reproduce them. Codex ran 678 backend cases, 1,093 frontend cases and 955 local Python tests (one unchanged expected failure). All five exact-head CI/CodeQL checks passed. Whole-page losses, stress and Cisco IOS compatibility, breaker policy, live REST/Dictionary evidence and the documented managed-runtime and production activation gates remain open.
+
 ## Offline verification of the historical CVE resource profile
 
 The owner selected **depth 12 / 4,096 nodes / five records** for the isolated historical lookup. The combined offline assessment used reconstructed pages from two previously verified annual feeds. The table gives normalized random pages and usable source records per request equivalent.
