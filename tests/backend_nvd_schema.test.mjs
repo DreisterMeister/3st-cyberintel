@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {createHash} from "node:crypto";
 import {normalizeNVD,assessNvdCve,cpe} from "../backend/cloudflare/plans.mjs";
 import {strictJSON,text} from "../backend/cloudflare/validation.mjs";
+import {validatePartialCvePage} from "../backend/cloudflare/partial_cve_validation.mjs";
 
 globalThis.fetch=()=>{throw Error("NETWORK_FORBIDDEN");};
 const NOW=Date.parse("2026-12-11T13:00:00Z"),CPE="cpe:2.3:a:fictional:server:1.0:*:*:*:*:*:*:*";
@@ -137,4 +138,163 @@ test("nested change positions retain semantic validation and duplicate-key prote
     assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
     v.changes=[{at:String.fromCharCode(0xd800),status:"unknown"}];
     assert.throws(()=>normalize(r),e=>e.code==="complexity_limit");
+});
+
+const five=()=>Array.from({length:5},(_,i)=>{
+    const row=record();
+    row.cve.id="CVE-2025-"+(12340+i);
+    return row;
+});
+const repoError=c=>{c.affected[0].affectedData[0].repo="not a valid URI";};
+const descriptionError=c=>{c.descriptions=[{lang:"en",value:"bad\u202evalue"}];};
+const candidate=(rows,total=rows.length)=>validatePartialCvePage(JSON.stringify({...page(rows),totalResults:total}),NOW);
+function fatal(result){
+    assert.equal(result.status,"unavailable");
+    assert.equal(result.error,"invalid_response");
+    assert.deepEqual(result.records,[]);
+    assert.equal(result.pagination,undefined);
+    assert.equal(result.record_validation,undefined);
+}
+for(const [reason,mark] of [["affected_repo_uri_invalid",repoError],["description_unicode_policy",descriptionError]]){
+    for(const index of [0,2,4])test("isolated leaf "+reason+" at "+index,()=>{
+        const rows=five();
+        mark(rows[index].cve);
+        const v=candidate(rows,8);
+        assert.deepEqual(v.records,rows.filter((_,i)=>i!==index).map(normalize));
+        assert.deepEqual(v.limitations,["provider_pagination","local_record_validation"]);
+        assert.equal(v.status,"partial");
+        assert.equal(v.coverage,"partial");
+        assert.equal(v.pagination.returned,5);
+        assert.equal(v.record_validation.accepted,4);
+        assert.equal(v.record_validation.locally_rejected,1);
+        assert.equal(v.record_validation.reasons[reason],1);
+        assert.throws(()=>normalizeNVD(JSON.stringify(page(rows)),"cve",NOW));
+    });
+}
+test("record counts and overlapping reason counts stay distinct",()=>{
+    const rows=five().slice(0,2);
+    for(const {cve} of rows){repoError(cve);descriptionError(cve);}
+    rows[0].cve.affected.push(...structuredClone(rows[0].cve.affected));
+    const v=candidate(rows);
+    assert.equal(v.error,"no_usable_records");
+    assert.equal(v.status,"unavailable");assert.equal(v.coverage,"unknown");
+    assert.deepEqual(v.records,[]);
+    assert.deepEqual(v.record_validation,{accepted:0,locally_rejected:2,reasons:{affected_repo_uri_invalid:2,description_unicode_policy:2}});
+    assert.deepEqual(v.limitations,["local_record_validation"]);
+});
+test("complete, short, genuinely empty and provider-limited pages",()=>{
+    for(const [rows,total,status] of [[five(),5,"available"],[[record()],1,"available"],[[],0,"empty"],[[],2,"partial"],[[record()],2,"partial"]]){
+        const v=candidate(rows,total);assert.equal(v.status,status);
+        assert.deepEqual(v.records,rows.map(normalize));assert.equal(v.pagination.returned,rows.length);
+        assert.deepEqual(v.limitations,status==="partial"?["provider_pagination"]:[]);
+    }
+});
+const fatalEdits={
+    id:c=>{c.id="bad";},
+    identifier:c=>{c.sourceIdentifier=123;},
+    attribution:c=>{c.affected[0].source="a\u202eb";},
+    date:c=>{c.lastModified="bad";},
+    ordering:c=>{c.lastModified="2000-01-01T00:00:00Z";},
+    nested:c=>{c.affected[0].affectedData[0].extra=true;},
+    cpe:c=>{c.affected[0].affectedData[0].cpes=["bad"];},
+    range:c=>{c.affected[0].affectedData[0].versions[0].lessThan="3";},
+    status:c=>{c.affected[0].affectedData[0].versions[0].status="fixed";},
+    vendor:c=>{c.affected[0].affectedData[0].vendor="v\u202e";},
+    otherUri:c=>{c.affected[0].affectedData[0].packageURL="not a URI";},
+    repoType:c=>{c.affected[0].affectedData[0].repo=3;},
+    repoLength:c=>{c.affected[0].affectedData[0].repo="x".repeat(2049);},
+    repoUnicode:c=>{c.affected[0].affectedData[0].repo="bad\u202e";},
+    descriptionType:c=>{c.descriptions=[{lang:"en",value:3}];},
+    descriptionLength:c=>{c.descriptions=[{lang:"en",value:"x".repeat(4001)}];}
+};
+for(const [name,edit] of Object.entries(fatalEdits))test("fatal "+name+" on marked or later record",()=>{
+    for(const i of [0,4]){
+        const rows=five();repoError(rows[0].cve);descriptionError(rows[0].cve);
+        edit(rows[i].cve);fatal(candidate(rows));
+    }
+});
+test("duplicates cannot hide behind rejected records",()=>{
+    for(const positions of [[0,4],[3,4]]){
+        const rows=five();repoError(rows[0].cve);descriptionError(rows[4].cve);
+        rows[positions[1]].cve.id=rows[positions[0]].cve.id;fatal(candidate(rows));
+    }
+});
+test("internal exception after both leaf markers suppresses everything",t=>{
+    const rows=five();repoError(rows[0].cve);descriptionError(rows[0].cve);
+    rows[0].cve.references=[{url:"invalid reference"}];
+    const check=URL.canParse.bind(URL);
+    const probe=t.mock.method(URL,"canParse",value=>{
+        if(value==="invalid reference")throw Error("SECRET");
+        return check(value);
+    });
+    const v=candidate(rows);fatal(v);assert.ok(!JSON.stringify(v).includes("SECRET"));
+    assert.equal(probe.mock.callCount(),2);
+});
+test("local-only limitation preserves independent claims, inert evidence and withdrawn history",()=>{
+    const rows=five();
+    repoError(rows[1].cve);descriptionError(rows[3].cve);
+    const first=rows[0].cve;
+    first.affected.push({source:"other",affectedData:[{defaultStatus:"unaffected"}]});
+    first.references=[{url:"javascript:CANARY"},{url:"https://example.invalid/"}];
+    rows[2].cve.vulnStatus="Rejected";
+    rows[4].cve.vulnStatus="Withdrawn";
+    const result=candidate(rows);
+    assert.equal(result.status,"partial");
+    assert.deepEqual(result.limitations,["local_record_validation"]);
+    assert.deepEqual(result.records,[rows[0],rows[2],rows[4]].map(normalize));
+    assert.deepEqual(result.records[0].references,[first.references[1]]);
+    assert.equal(result.record_validation.locally_rejected,2);
+    for(const row of result.records)assert.equal(assessNvdCve(row,CPE).applicability,"unknown");
+    for(const value of [rows[1].cve.id,rows[3].cve.id,"not a valid URI","\u202e"]){
+        assert.ok(!JSON.stringify(result).includes(value));
+    }
+});
+test("provenance for every member is checked before any recoverable URI",t=>{
+    const rows=five();
+    repoError(rows[0].cve);
+    const probe=t.mock.method(URL,"canParse");
+    for(const value of [null,"bad\u202e","x".repeat(4097)]){
+        rows[4].cve.sourceIdentifier=value;
+        fatal(candidate(rows));
+    }
+    assert.equal(probe.mock.callCount(),0);
+});
+test("candidate preflight and envelope always precede local recovery",()=>{
+    const rows=five();repoError(rows[0].cve);
+    const raw=JSON.stringify(page(rows));
+    for(const bad of ["{",raw.replace('"repo":','"r\\u0065po":0,"repo":'),raw.replace("not a valid URI","\\ud800"),
+        JSON.stringify(page([...rows,record()])),JSON.stringify({...page(rows),startIndex:5}),
+        JSON.stringify({...page(rows),resultsPerPage:4}),JSON.stringify({...page(rows),totalResults:1}),
+        JSON.stringify({...page(rows),format:"NVD_CPE"}),JSON.stringify({...page(rows),timestamp:"bad"}),
+        raw.replace('"repo":"not a valid URI"','"repo":'+"[".repeat(13)+"0"+"]".repeat(13)),
+        raw.replace('"repo":"not a valid URI"','"repo":'+JSON.stringify(Array.from({length:20},()=>Array(220).fill(1)))),
+        raw.replace('"repo":"not a valid URI"','"repo":'+JSON.stringify(Array(257).fill(0))),
+        raw.replace("not a valid URI","x".repeat(4097))," ".repeat(262145)])fatal(validatePartialCvePage(bad,NOW));
+});
+test("candidate-only attribution rule has no effect on strict transport normalization",()=>{
+    const row=record();row.cve.sourceIdentifier={};assert.equal(normalize(row).id,row.cve.id);
+    fatal(candidate([row]));
+    delete row.cve.sourceIdentifier;delete row.cve.affected;assert.equal(candidate([row]).status,"available");
+});
+test("candidate metadata counts toward the 512 KiB serialization limit",()=>{
+    const rows=five();
+    for(const {cve} of rows){
+        delete cve.affected;
+        cve.references=Array.from({length:26},()=>({url:"https://example.invalid/"}));
+    }
+    const input=page(rows);
+    let budget=262144-JSON.stringify(input).length;
+    for(const {cve} of rows)for(const ref of cve.references){
+        const pad=Math.min(2048-ref.url.length,budget);ref.url+="x".repeat(pad);budget-=pad;
+    }
+    // Find adjacent accepted/rejected sizes with an ordinary, valid HTTP reference.
+    const ref=rows[0].cve.references[0],prefix="https://example.invalid/";
+    let lo=prefix.length,hi=2048;
+    while(lo+1<hi){
+        const mid=Math.floor((lo+hi)/2);ref.url=prefix.padEnd(mid,"x");
+        if(candidate(rows).status==="available")lo=mid;else hi=mid;
+    }
+    ref.url=prefix.padEnd(lo,"x");assert.equal(candidate(rows).status,"available");
+    ref.url=prefix.padEnd(hi,"x");fatal(candidate(rows));
+    assert.equal(normalizeNVD(JSON.stringify(input),"cve",NOW).records.length,5);
 });
