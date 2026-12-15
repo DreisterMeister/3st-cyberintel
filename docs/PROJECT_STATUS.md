@@ -1,5 +1,23 @@
 # Project status
 
+## PR #61 integration and independent review
+
+Claude approved exactly `6c5f027fe8a7b045f2b5f356396a4b77dbfd60b5` without merge blockers in the isolated scope (`pr61-review-6c5f027.md`). Merge `66b02b8a63eb85d125516b707deb0390a75c0e88` has the same tree.
+
+Claude ran 744/744 backend and 1,093/1,093 frontend cases on Node 22, 80 URI syntax and 22 type, character and length cases, and 300,000 fuzz strings with zero URI acceptance discrepancies. The review covered 891 attribution cases, 85 malformed containers, 55/55 fatal-precedence cases and eight isolated runtime manipulation modes. Four genuine fixture records and one constructed mixed page produced identical results before and after in both paths. Claude independently measured roughly 6–7 times faster local processing for many invalid repo values.
+
+Claude inspected all five successful CI/CodeQL checks and the Python 3.12 CI log showing 955 tests with one unchanged expected failure. Claude's own local Python run was incomplete because feedparser was unavailable.
+
+The full feed and reconstructed-page results below belong to Codex, including 6,281 repo occurrences, 172 syntax failures and zero acceptance discrepancies. Claude lacked those assessment artifacts and the archived NVD 2.2.4 schema. Codex verified the five required metric sources against that schema. Claude checked them against the authorised implementation contract only.
+
+Optional findings do not require another general assessment before Phase B.
+
+- O1 and O2 remain linked reference hardening work. Existing exception-based `references[].url` processing showed roughly 3–4 times the local cost for numerous invalid references. Its candidate error check accepts a falsy `URL.canParse` result more broadly than explicit false. Reference handling remains unchanged.
+- O3 stays deferred unless new measurements justify skipping further repo syntax checks on marked records. Expected gains are small.
+- O4 and O5 remain focused test improvements. Complement differential tests with fixed literal URI expectations and add reproducible genuine fixtures for `cvssMetricV40` and `cveTags`.
+
+Phase B still requires separate approval for private partial results, positive local capacity classification, neutral completion and RPC/accounting changes. Breaker recovery including HTTP 403/429 and production exposure remain deferred. All existing activation gates remain open, including managed Worker checks of no-base `URL.canParse` availability and equivalence to construction. Local timings establish no Worker CPU, memory or Free-plan acceptance.
+
 ## Pre-Phase-B candidate hardening
 
 The owner retained the top-level attribution rule and approved the [named nested checks](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-a-isolated-cve-validation). The following Codex offline results address the two PR #59 findings below. They do not constitute independent review or managed-runtime acceptance.
