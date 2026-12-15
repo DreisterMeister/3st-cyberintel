@@ -9,7 +9,13 @@ const fresh=expires=>Number.isSafeInteger(expires)&&expires>Date.now()&&expires<
 
 // env/options are private server wiring, never fields from a public request.
 // One action and one NVD attempt. apply is only the existing CPE transport seam.
-export async function openNvdAdmission(env,options={}){
+export function openNvdAdmission(env,options={}){
+    return openSession(env,options,false);
+}
+export function openHistoricalAdmission(env,options={}){
+    return openSession(env,options,true);
+}
+async function openSession(env,options,historical){
     let stub;
     try{
         keys(options,[],["signal"]);
@@ -80,7 +86,8 @@ export async function openNvdAdmission(env,options={}){
             }
             if(operation?.op==="finish"){
                 keys(operation,["op","action","provider","ticket","outcome"],["retry_after"]);
-                if(operation.action!==action||operation.provider!=="nvd"||operation.ticket!==ticket||!reservationValid||finishAttempted||!["ok","failure","quota"].includes(operation.outcome))unavailable();
+                if(operation.action!==action||operation.provider!=="nvd"||operation.ticket!==ticket||!reservationValid||finishAttempted)unavailable();
+                if(!["ok","failure","quota"].includes(operation.outcome)&&!(historical&&operation.outcome==="local_rejection"))unavailable();
                 if(Object.hasOwn(operation,"retry_after")&&(operation.outcome!=="quota"||!Number.isSafeInteger(operation.retry_after)||operation.retry_after<0||operation.retry_after>86400))unavailable();
                 finishAttempted=true; // Ambiguous completion must never be retried.
                 return await rpc({op:"finish",action,provider:"nvd",ticket,outcome:operation.outcome,...(Object.hasOwn(operation,"retry_after")?{retry_after:operation.retry_after}:{})});

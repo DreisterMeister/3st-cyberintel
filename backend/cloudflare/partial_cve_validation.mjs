@@ -1,11 +1,19 @@
-// Offline candidate contract. This module has no transport or Admission dependency.
+// No transport or Admission dependency. Limit identities stay module-internal
+// to the private processing path and are never part of a candidate result.
 import {readNvdPage,readCveIdentity,validateCveAttribution,normalizeCveRecord} from "./plans.mjs";
+import {cveParserLimit} from "./validation.mjs";
 
 export function validatePartialCvePage(raw,now=Date.now()){
+    return evaluateCvePage(raw,now).result;
+}
+
+export function evaluateCvePage(raw,now){
     const unavailable=()=>({schema_version:1,status:"unavailable",coverage:"unknown",
         records:[],enrichment:{epss:null,kev:null},error:"invalid_response"});
+    let page;
+    try{page=readNvdPage(raw,"cve",now,0);}
+    catch(error){return {result:unavailable(),limit:cveParserLimit(error)};}
     try{
-        const page=readNvdPage(raw,"cve",now,0);
         const seen=new Set();
         const identities=page.vulnerabilities.map(item=>{
             const identity=readCveIdentity(item,seen,now);
@@ -33,10 +41,10 @@ export function validatePartialCvePage(raw,now=Date.now()){
             pagination:{start_index:0,returned:received,total_provider_results:page.totalResults},
             record_validation:{accepted:records.length,locally_rejected:rejected,reasons:counts},
             enrichment:{epss:null,kev:null},error:allRejected?"no_usable_records":null};
-        if(new TextEncoder().encode(JSON.stringify(result)).length>524288)return unavailable();
-        return result;
+        if(new TextEncoder().encode(JSON.stringify(result)).length>524288)return {result:unavailable(),limit:"normalized"};
+        return {result};
     }catch{
         // No record or counter survives a fatal validation or internal error.
-        return unavailable();
+        return {result:unavailable()};
     }
 }

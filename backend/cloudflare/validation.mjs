@@ -14,22 +14,64 @@ export function strictJSON(raw,max=8192) {
 }
 
 // Fixed profile used only for NVD CVE provider response bodies.
+const cveLimits=new WeakMap();
+export function cveParserLimit(error){return cveLimits.get(error);}
 export function parseNvdCveResponse(raw) {
-    return parseBoundedJSON(raw,262144,12,4096);
+    return parseBoundedJSON(raw,262144,12,4096,true);
 }
 
-function parseBoundedJSON(raw,max,maxDepth,maxNodes) {
+function parseBoundedJSON(raw,max,maxDepth,maxNodes,cve=false) {
+    // Keep the public Failure contract. Only the exact parser error instance
+    // can identify a CVE limit, never a caller-supplied code or message.
+    function limit(kind){
+        const error=new Failure("complexity_limit",413);
+        if(cve)cveLimits.set(error,kind);
+        throw error;
+    }
     if(typeof raw!=="string"||new TextEncoder().encode(raw).length>max)reject("size_limit",413);
     let at=0,nodes=0;const ws=()=>{while(/[ \t\r\n]/.test(raw[at]??"x"))at++;};
-    function string(){const start=at++;while(at<raw.length){if(raw[at]==="\\"){at+=2;continue;}if(raw[at++]==='"'){const s=JSON.parse(raw.slice(start,at));if(s.length>4096||/[\p{Cs}]/u.test(s))reject("complexity_limit",413);return s;}}reject();}
+    // An attempted read at EOF, a trailing comma or an invalid token is not
+    // evidence of another JSON value. Do not descend into an excess subtree.
+    const scalar=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/;
+    function overflow(kind,key=false){
+        if(cve&&raw[at]!=='"'&&(key||raw[at]!=="{"&&raw[at]!=="["&&!scalar.test(raw.slice(at)))){
+            reject("complexity_limit",413);
+        }
+        limit(kind);
+    }
+    function string(){
+        const start=at++;
+        while(at<raw.length){
+            if(raw[at]==="\\"){at+=2;continue;}
+            if(raw[at++]==='"'){
+                const s=JSON.parse(raw.slice(start,at));
+                if(/[\p{Cs}]/u.test(s))reject("complexity_limit",413);
+                if(s.length>4096)limit("string");
+                return s;
+            }
+        }
+        reject();
+    }
     function value(depth){
-        if(++nodes>maxNodes||depth>maxDepth)reject("complexity_limit",413);ws();
+        ws();
+        if(++nodes>maxNodes||depth>maxDepth)overflow(nodes>maxNodes?"nodes":"depth");
         if(raw[at]==='"'){string();return;}
         if(raw[at]==="{"||raw[at]==="["){
             const object=raw[at++]==="{",end=object?"}":"]",seen=new Set();let count=0;ws();if(raw[at]===end){at++;return;}
-            while(at<raw.length){if(++count>256)reject("complexity_limit",413);ws();if(object){if(raw[at]!=='"')reject();const k=string();if(seen.has(k)||["__proto__","prototype","constructor"].includes(k))reject("ambiguous_json");seen.add(k);ws();if(raw[at++]!==":")reject();}value(depth+1);ws();if(raw[at]===end){at++;return;}if(raw[at++]!==",")reject();}reject();
+            while(at<raw.length){
+                ws();
+                if(++count>256)overflow("container",object);
+                if(object){
+                    if(raw[at]!=='"')reject();
+                    const k=string();
+                    if(seen.has(k)||["__proto__","prototype","constructor"].includes(k))reject("ambiguous_json");
+                    seen.add(k);ws();if(raw[at++]!==":")reject();
+                }
+                value(depth+1);ws();if(raw[at]===end){at++;return;}if(raw[at++]!==",")reject();
+            }
+            reject();
         }
-        const token=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(raw.slice(at));
+        const token=scalar.exec(raw.slice(at));
         if(!token)reject();const n=JSON.parse(token[0]);if(typeof n==="number"&&(!Number.isFinite(n)||Number.isInteger(n)&&!Number.isSafeInteger(n)))reject();at+=token[0].length;
     }
     try{value(0);ws();if(at!==raw.length)reject();return JSON.parse(raw);}catch(error){if(error instanceof Failure)throw error;reject();}
