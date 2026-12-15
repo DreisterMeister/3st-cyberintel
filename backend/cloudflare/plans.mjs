@@ -70,13 +70,19 @@ const canonical=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==="ob
 const status=value=>{if(!["affected","unaffected","unknown"].includes(value))invalid();};
 function uri(value,repoReasons){
     string(value,1,2048);
+    // Only candidate repo evidence uses the no-base syntax predicate. No URL
+    // object is needed here. Missing or throwing runtime support is fatal.
+    if(repoReasons){
+        const parsed=URL.canParse(value);
+        if(parsed===false)repoReasons.add("affected_repo_uri_invalid");
+        else if(parsed!==true)invalid();
+        return;
+    }
     try{
         new URL(value);
     }catch(error){
         if(!(error instanceof TypeError))throw error;
-        if(!repoReasons)invalid();
-        if(URL.canParse(value))throw error;
-        repoReasons.add("affected_repo_uri_invalid");
+        invalid();
     }
 }
 function affectedCpe(value){
@@ -130,12 +136,34 @@ export function readCveIdentity(item,seen,now){
     return {c,published,modified};
 }
 
+function attributionObject(value){
+    if(!value||typeof value!=="object"||Array.isArray(value))invalid();
+}
+function attributionList(parent,key,field,required=false){
+    if(!Object.hasOwn(parent,key))return;
+    array(parent[key],entry=>{
+        attributionObject(entry);
+        if(Object.hasOwn(entry,field))string(entry[field]);
+        else if(required)invalid();
+    });
+}
+
+// Candidate preflight only. Inspect named attribution paths, never inner
+// metric payloads or arbitrary properties with a similar name.
 export function validateCveAttribution(c){
     if(Object.hasOwn(c,"sourceIdentifier"))string(c.sourceIdentifier);
     if(c.affected!==undefined)array(c.affected,group=>{
         keys(group,["source","affectedData"]);
         string(group.source);
     });
+    attributionList(c,"cveTags","sourceIdentifier");
+    attributionList(c,"references","source");
+    if(Object.hasOwn(c,"metrics")){
+        attributionObject(c.metrics);
+        for(const key of ["cvssMetricV2","cvssMetricV30","cvssMetricV31","cvssMetricV40","ssvcV203"]){
+            attributionList(c.metrics,key,"source",true);
+        }
+    }
 }
 
 export function normalizeCveRecord({c,published,modified},now,reasons=null){
