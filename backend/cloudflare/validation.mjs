@@ -9,15 +9,21 @@ export function keys(value,required,optional=[]) {
 export function text(value,max=128,empty=false) {
     if(typeof value!=="string"||value.length>max||(!empty&&!value)||value!==value.trim()||/[\p{C}]/u.test(value))reject();return value;
 }
-export function strictJSON(raw,max=8192,maxDepth=8) {
-    // Owner-approved CVE response exception: ordinary request/RPC/token/CPE
-    // callers retain depth 8; only the NVD CVE normalizer supplies depth 10.
-    if(![8,10].includes(maxDepth))reject("complexity_limit",413);
+export function strictJSON(raw,max=8192) {
+    return parseBoundedJSON(raw,max,8,2048);
+}
+
+// Fixed profile used only for NVD CVE provider response bodies.
+export function parseNvdCveResponse(raw) {
+    return parseBoundedJSON(raw,262144,12,4096);
+}
+
+function parseBoundedJSON(raw,max,maxDepth,maxNodes) {
     if(typeof raw!=="string"||new TextEncoder().encode(raw).length>max)reject("size_limit",413);
     let at=0,nodes=0;const ws=()=>{while(/[ \t\r\n]/.test(raw[at]??"x"))at++;};
     function string(){const start=at++;while(at<raw.length){if(raw[at]==="\\"){at+=2;continue;}if(raw[at++]==='"'){const s=JSON.parse(raw.slice(start,at));if(s.length>4096||/[\p{Cs}]/u.test(s))reject("complexity_limit",413);return s;}}reject();}
     function value(depth){
-        if(++nodes>2048||depth>maxDepth)reject("complexity_limit",413);ws();
+        if(++nodes>maxNodes||depth>maxDepth)reject("complexity_limit",413);ws();
         if(raw[at]==='"'){string();return;}
         if(raw[at]==="{"||raw[at]==="["){
             const object=raw[at++]==="{",end=object?"}":"]",seen=new Set();let count=0;ws();if(raw[at]===end){at++;return;}

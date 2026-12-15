@@ -26,7 +26,7 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
     const url=new URL(plan.url);
     if(url.origin!==expected.origin||url.pathname!==expected.pathname||url.username||url.password||url.hash||plan.method!=="GET"||plan.max_bytes!==262144||plan.timeout_ms!==12000)return empty("invalid_request");
     const allowed=kind==="discover"?[request.cpe?"cpeMatchString":"keywordSearch","resultsPerPage","startIndex"]:["cpeName","resultsPerPage","startIndex"];
-    if([...url.searchParams.keys()].join(",")!==allowed.join(",")||url.searchParams.get("startIndex")!=="0"||url.searchParams.get("resultsPerPage")!==(kind==="discover"?"5":"10"))return empty("invalid_request");
+    if([...url.searchParams.keys()].join(",")!==allowed.join(",")||url.searchParams.get("startIndex")!=="0"||url.searchParams.get("resultsPerPage")!=="5")return empty("invalid_request");
     const controller=new AbortController(),started=performance.now();let reader=null,response=null,reserved=false,finished=false,finishAttempted=false,dispatched=false,timer,abort,stopError=null;
     let rejectStop;
     const stopped=new Promise((_,reject)=>{rejectStop=reject;});
