@@ -1,4 +1,4 @@
-import {keys,text,reject,strictJSON} from "./validation.mjs";
+import {keys,text,reject,strictJSON,parseNvdCveResponse} from "./validation.mjs";
 export const PATHS=Object.freeze({"/v1/products/discover":"discover","/v1/vulnerabilities/cpe":"cpe","/v1/vulnerabilities/cve":"cve","/v1/enrichment":"enrich"});
 const CVE=/^CVE-[0-9]{4}-[0-9]{4,19}$/;
 export function cpe(value,concrete=false){text(value,512);const p=value.split(":");if(p.length!==13||p[0]!=="cpe"||p[1]!=="2.3"||!['a','o','h'].includes(p[2])||p.slice(3).some(v=>!/^(?:[A-Za-z0-9._-]+|\*)$/.test(v)))reject("unsupported_cpe",422);if(concrete&&p.slice(3,6).some(v=>['*','-'].includes(v)))reject("unresolved_identity",422);return value;}
@@ -30,12 +30,12 @@ export function validateRequest(value,action){
     }else reject("unsupported_action",422);return value;
 }
 export function plans(request,offset=0){
-    validateRequest(request,request.action);if(![0,10].includes(offset))reject("unsupported_page",422);
+    validateRequest(request,request.action);if(offset!==0)reject("unsupported_page",422);
     const make=(provider,url)=>Object.freeze({provider,method:"GET",url:url.href,headers:Object.freeze({Accept:"application/json","Accept-Encoding":"identity"}),redirect:"error",timeout_ms:12000,max_bytes:262144});
     const nvd=(endpoint,params)=>{const u=new URL(`https://services.nvd.nist.gov/rest/json/${endpoint}/2.0`);for(const[k,v]of Object.entries(params))u.searchParams.set(k,String(v));return make("nvd",u);};
     switch(request.action){
         case "discover":return[nvd("cpes",{...(request.cpe?{cpeMatchString:request.cpe}:{keywordSearch:[request.vendor,request.product,request.version].filter(Boolean).join(" ")}),resultsPerPage:5,startIndex:0})];
-        case "cpe":return request.targets.map(t=>nvd("cves",{cpeName:t.cpe,resultsPerPage:10,startIndex:offset}));
+        case "cpe":return request.targets.map(t=>nvd("cves",{cpeName:t.cpe,resultsPerPage:5,startIndex:0}));
         case "cve":return[nvd("cves",{cveIds:request.cve_id,resultsPerPage:10,startIndex:0})];
         case "enrich":{const u=new URL("https://api.first.org/data/v1/epss");u.searchParams.set("cve",request.cve_ids.join(","));if(request.as_of)u.searchParams.set("date",request.as_of);return[make("first",u)];}
         default:reject("unsupported_action",422);
@@ -104,10 +104,10 @@ function validateAffected(value){
 
 // Shared strict normalization; the release Worker does not wire provider transport.
 export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
-    const page=strictJSON(raw,262144,kind==="cve"?10:8);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
-    if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||![0,10].includes(page.startIndex)||kind==="discover"&&page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
-    if(expectedStartIndex!==null&&(![0,10].includes(expectedStartIndex)||page.startIndex!==expectedStartIndex))reject("invalid_upstream",502);
-    date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=kind==="discover"?5:10;
+    const page=kind==="cve"?parseNvdCveResponse(raw):strictJSON(raw,262144);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
+    if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
+    if(expectedStartIndex!==null&&page.startIndex!==expectedStartIndex)reject("invalid_upstream",502);
+    date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=5;
     if(!Array.isArray(source)||source.length>cap||page.resultsPerPage>cap||source.length!==page.resultsPerPage||page.totalResults<page.startIndex+source.length)reject("invalid_upstream",502);
     const seen=new Set(),identities=new Set();const records=source.map(item=>{
         if(kind==="discover"){

@@ -94,3 +94,26 @@ for(const stage of ["finish","cancel"])test("oversized candidate cannot hide amb
     let signed=0;t.mock.method(crypto.subtle,"sign",()=>{signed++;throw Error("SHOULD_NOT_SIGN");});
     const d=await f.discover({...query,version:""});assert.equal(d.error,stage==="finish"?"accounting_unavailable":"session_unavailable");assert.deepEqual(d.records,[]);assert.equal(signed,0);assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.ops.filter(op=>op.op===stage).length,1);
 });
+
+for(const oversized of [false,true])test("five-record historical session and resource accounting, oversized="+oversized,async t=>{
+    const historical=cves();
+    historical.vulnerabilities=Array.from({length:5},(_,i)=>({cve:{...historical.vulnerabilities[0].cve,id:"CVE-1999-"+(1234+i)}}));
+    historical.resultsPerPage=5;
+    historical.totalResults=8;
+    if(oversized)historical.vulnerabilities[4].cve.metrics={opaque:Array.from({length:17},()=>Array(250).fill(0))};
+    const f=await fixture(t,{http:async url=>response(new URL(url).pathname.includes("/cpes/")?cpes():historical)});
+    const discovery=await f.discover();
+    time+=6100;
+    const result=await f.research(discovery.records[0]);
+    assert.equal(result.records.length,oversized?0:5);
+    if(oversized){
+        assert.equal(result.error,"invalid_response");
+        assert.equal(f.state().providers.nvd.until,time+60000);
+    }else{
+        assert.equal(result.status,"partial");
+        assert.equal(result.pagination.total_provider_results,8);
+    }
+    assert.equal(f.state().used,2);
+    assert.equal(f.state().leases.length,0);
+    assert.deepEqual(f.events,["begin","reserve","CPE","finish","cancel","begin","reserve","CVE","finish","cancel"]);
+});

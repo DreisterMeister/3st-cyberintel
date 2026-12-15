@@ -1,5 +1,21 @@
 # Project status
 
+## Offline verification of the historical CVE resource profile
+
+The owner selected **depth 12 / 4,096 nodes / five records** for the isolated historical lookup. The combined offline assessment used reconstructed pages from two previously verified annual feeds. The table gives normalized random pages and usable source records per request equivalent.
+
+| Depth / nodes / page | Pages | Records per request equivalent |
+| --- | ---: | ---: |
+| 10 / 2,048 / 10 | 40/100 | 4.000 |
+| 12 / 2,048 / 3 | 328/332 | 2.964 |
+| 12 / 4,096 / 5 | 197/200 | 4.925 |
+| 12 / 4,096 / 10 | 95/100 | 9.500 |
+| 12 / 8,192 / 10 | 98/100 | 9.800 |
+
+At constant node budgets the assessment recovered all 56 depth-blocked individual random records. The implementation reproduced acceptance and rejection across 238 full five-record pages and matched all 215 successful normalized output hashes. Random coverage was 985/1,000 records. Whole-page rejection discarded 15, including 12 individually usable companions. Only 3/20 targeted stress pages passed. Product groups passed 2/2 each for Tomcat, Apache HTTP, Windows Server, ESXi, FortiOS and pfSense, 1/1 each for OpenSSH and PostgreSQL, 1/2 for OpenSSL and 0/2 for Cisco IOS. vCenter had no complete group. Separately, the OpenSSH (1), vCenter (1) and PostgreSQL (4) tails all normalized.
+
+Verification reproduced individual node, container, body and URI failures on CVE-2025-27057, CVE-2025-20200, CVE-2025-61726 and CVE-2025-11447 respectively. After five warm-ups, 100 local Node runs per successful page measured median/p95 normalization of 0.43/0.54 ms (22,159 bytes) and 1.83/2.64 ms (118,568 bytes). The feeds establish neither live `cpeName` response coverage nor population-wide compatibility. Local wall time does not measure Worker resource use. See the [historical CPE lookup contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#historical-cpe-lookup-resource-contract-december-2026) for isolation, accounting and remaining gates.
+
 ## PR #55 integrated — independent review and remaining gates, 2026-12-11
 
 Owner-authorized exact approved head `539d9be9c054077853927089a0ca35e21d21b238` was integrated as merge commit `1b4ad34cea7ebce05599c5bb0ff041176ce5e6a3`, after five successful exact-head CI/CodeQL checks and clean diff/conflict verification. The reviewed head is unchanged. Python 3.12.16 PR CI: **955 total / 954 regular passes / one unchanged expected failure**, no unexpected failures/errors, 18.037s.

@@ -1,5 +1,15 @@
 # General historical product lookup contract — draft v1
 
+## Historical CPE lookup resource contract (December 2026)
+
+The private historical transport generates one GET to the fixed NVD CVE endpoint with authenticated `cpeName`, `resultsPerPage=5` and `startIndex=0`. A shorter or empty page can be valid. The reported page count must equal the returned array length and fit the five-record cap. Provider totals describe coverage. The transport never follows a continuation, retries, or falls back to a smaller page.
+
+The owner authorised depth 12 and 4,096 JSON values for CVE provider responses only. One scanner enforces both fixed profiles before normalization. Depth starts at zero and the root counts as one value. Duplicate decoded keys, malformed Unicode, fatal transport UTF-8 decoding, the 256-entry container limit, 4,096-unit parser string limit, 4,000-unit description limit, 256 KiB body, 1,024 chunks and 512 KiB output caps continue to apply. Nested affected version changes now reach the existing validator. It validates change positions, status enums and range requirements while retaining distinct source claims. Conflicting claims leave asset applicability unresolved.
+
+A rejected page discards every member. After dispatch and confirmed failure accounting, local validation failure consumes the reservation and sets the shared NVD failure breaker for 60 seconds. Timeout, cancellation and ambiguous accounting follow their existing state contracts. Result release still requires confirmed accounting and session closure.
+
+Partial CVE pages, local capacity/schema versus upstream failure classification, Unicode availability tradeoffs, recovery from indefinite 403/429 breaker states and signed pagination require separate decisions. Managed HTTP decoding, RPC, native signing and key rotation, distributed Admission, restart persistence, SQLite/CPU/memory/free-plan consumption and emergency-stop acceptance remain prerequisites for activation.
+
 ## NVD schema and candidate evidence availability — 2026-12-11
 
 [Verified schema contract and genuine-data repeat](NVD_SCHEMA_COMPATIBILITY.md) documents explicit `affected` wrapper/product/version validation after unchanged parser preflight, inert `affected_evidence` provenance, official affected/unaffected/unknown status enums, unsupported comparison/patch semantics and multiline source descriptions. CPE 2.2 source strings are evidence only; trusted identity/selection grammar is unchanged. Unsupported/contradictory affected evidence remains unresolved, never verified installed-product applicability. Raw URI/CPE evidence must not be rendered as trusted links.
