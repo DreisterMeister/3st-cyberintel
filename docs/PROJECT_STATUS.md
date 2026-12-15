@@ -1,5 +1,21 @@
 # Project status
 
+## Phase A offline partial CVE validation
+
+Codex compared the [isolated candidate](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-a-isolated-cve-validation) with base `7aad5b1` using the verified 2010 and 2025 feed sample and the original reconstructed five-record pages. The strict path reproduced all 238 page decisions and 215 successful outputs. The candidate retained 989/1,000 random source records (197 complete pages, one locally limited, two globally rejected). Excluding CVE-2025-11447 preserved four companions identical to individual normalization. Stress remained 3/20 and infrastructure 15/18. Global limits blocked the rejected OpenSSL and Cisco IOS groups. Separately, nine of eleven constructed Unicode pages preserved 36 occurrences of four repeated companions. Unsupported CPE evidence (CVE-2025-4619) and structured vendor content (CVE-2025-2418) remained fatal.
+
+Local Node 24.22.3 wall time in milliseconds, median / p95 over 200 runs per path after 20 warm-ups, alternating order on identical inputs. The base stops at the first fatal leaf. The candidate continues validation. The last two synthetic modifications exercise the node boundary and a later invalid status type, respectively.
+
+| Input | Base | Candidate |
+| --- | ---: | ---: |
+| Ordinary accepted page | 0.477 / 0.899 | 0.479 / 0.695 |
+| Complex accepted page (118,568 bytes) | 1.877 / 2.873 | 1.900 / 2.753 |
+| Synthetic 4,096-node page | 0.886 / 1.299 | 0.882 / 1.255 |
+| Mixed repo URI page | 0.271 / 0.347 | 0.320 / 0.462 |
+| Mixed page with later fatal error | 0.273 / 0.464 | 0.300 / 0.594 |
+
+Candidate metadata increased serialized output by 199 bytes on the three fully accepted benchmark pages. Temporary state includes at most five identity descriptors and a two-reason set per record. Peak heap overhead was not isolated. Synchronous validation remains bounded by the existing caps. Live REST, HTTP transport and managed-runtime CPU, memory and deadline acceptance remain open. Current research execution retains whole-page rejection pending separately authorised Phase B.
+
 ## PR #57 integration and review attribution
 
 Claude approved exact head `44abf2fa77e1cca33ad7b0070d8eca05b543126c` without merge blockers. Merge commit `7548a37243c6997b5bccd6e41d191ee939fbee90` integrates depth 12 and 4,096 nodes exclusively for CVE provider responses and a five-record historical CPE lookup page. The independent review confirmed profile isolation, the fixed query and response contract, and validation of newly reachable affected version changes.

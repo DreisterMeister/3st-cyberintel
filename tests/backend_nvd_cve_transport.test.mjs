@@ -71,3 +71,15 @@ test("malformed reservation acknowledgement suppresses HTTP and retains accounti
 test("expired closure safely abandons session and suppresses even validated results",async t=>{const f=await fixture(t,undefined,{reply:async(op,serve)=>{const response=await serve();if(op.op==="finish")time+=90000;return response;}}),r=await f.run();assert.equal(r.error,"session_unavailable");assert.deepEqual(r.records,[]);assert.equal(f.ops.filter(op=>op.op==="cancel").length,0);assert.equal(f.state().used,1);});
 test("body processing checks the deadline even when a cooperative timer has not fired",async t=>{let elapsed=0;const f=await fixture(t,async()=>json(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(JSON.stringify(page())));},pull(c){elapsed=12000;c.close();}})));t.mock.method(performance,"now",()=>elapsed);const r=await f.run();assert.equal(r.error,"provider_timeout");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);});
 test("known optional CISA metadata does not fabricate independent KEV or scores",async t=>{const f=await fixture(t,async()=>json(page([cve({cisaExploitAdd:"2020-01-01",cisaRequiredAction:"Untrusted source metadata",cisaActionDue:"2020-02-01",cisaVulnerabilityName:"Synthetic",metrics:{cvssMetricV40:[]}})]))),r=await f.run();assert.equal(r.status,"available");assert.equal(r.records[0].kev,null);assert.equal(r.records[0].cvss,null);});
+
+test("Phase A leaf errors retain whole-page rejection and failure accounting",async t=>{
+    for(const invalid of [{affected:[{source:"test",affectedData:[{repo:"not a URI"}]}]},
+        {descriptions:[{lang:"en",value:"bad\u202evalue"}]}]){
+        const rows=[cve(),cve({id:"CVE-1999-1235",...invalid})];
+        const f=await fixture(t,async()=>json(page(rows))),result=await f.run();
+        assert.equal(result.error,"invalid_response");assert.deepEqual(result.records,[]);
+        assert.equal(result.record_validation,undefined);assert.equal(f.calls.length,1);
+        assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.until,time+60000);
+        assert.equal(f.ops.find(op=>op.op==="finish").outcome,"failure");
+    }
+});

@@ -1,5 +1,29 @@
 # General historical product lookup contract — draft v1
 
+## Phase A isolated CVE validation
+
+`validatePartialCvePage(raw, now)` accepts decoded JSON in an offline module. The shared CVE parser and envelope checks run once for the entire initial page (depth 12, 4,096 nodes, at most five records). The candidate validates every wrapper, unique CVE ID, publication and modification time and their ordering before allowing any local exclusion. A present `sourceIdentifier` and each required `affected[].source` use the structured string policy (0–4,096 UTF-16 units). The strict path historically ignores `sourceIdentifier`. The candidate rejects malformed attribution before processing any record. Missing optional attribution stays unknown. Independent source claims can disagree.
+
+Only two conditions exclude a single whole record. The validator continues checking the marked record and subsequent records.
+
+- `affected_repo_uri_invalid` applies to affected product `repo` only after type, length and character checks pass and URL syntax fails. Other affected URI fields remain strict.
+- `description_unicode_policy` applies only to the first English description selected by the existing normalizer, after type and length checks. Structured fields keep their stricter character rules.
+
+Accepted records retain provider order, provenance, inert evidence, filtered HTTP(S) references and unknown applicability. The candidate preserves Rejected and Withdrawn history. Provider totals describe source coverage. They establish no installed-product or vulnerability verdict.
+
+| Validated input | Status / coverage | Limitations or error |
+| --- | --- | --- |
+| All received records accepted, no more indicated | available / bounded_provider_page | None |
+| Zero received and zero total | empty / bounded_provider_page | None |
+| Additional results indicated, including an empty first page | partial / partial | provider_pagination |
+| Some accepted and some excluded | partial / partial | local_record_validation plus provider_pagination if applicable |
+| All received records excluded, at least one received | unavailable / unknown | no_usable_records, with validated counters |
+| Any fatal validation or internal error, including output overflow | unavailable / unknown | invalid_response, no records or page counters |
+
+`pagination.returned` counts received records and drives pagination. It equals `record_validation.accepted + record_validation.locally_rejected`. Accepted count equals `records.length`. Each reason counts a record at most once. Both reasons may apply to the same record, so their sum may exceed the rejected count. Only fixed labels and counts are returned for exclusions. The entire candidate including metadata must fit 512 KiB.
+
+Transport still owns fatal UTF-8 decoding, byte and chunk limits, cancellation and deadlines. Its existing failure accounting and session closure apply. Phase B requires separate owner approval for transport integration, any neutral local outcome, capacity classification, RPC and Admission compatibility, and release only after confirmed accounting and closure. Quota breaker recovery remains open.
+
 ## Historical CPE lookup resource contract (December 2026)
 
 The private historical transport generates one GET to the fixed NVD CVE endpoint with authenticated `cpeName`, `resultsPerPage=5` and `startIndex=0`. A shorter or empty page can be valid. The reported page count must equal the returned array length and fit the five-record cap. Provider totals describe coverage. The transport never follows a continuation, retries, or falls back to a smaller page.

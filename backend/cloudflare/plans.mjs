@@ -1,4 +1,4 @@
-import {keys,text,reject,strictJSON,parseNvdCveResponse} from "./validation.mjs";
+import {Failure,keys,text,reject,strictJSON,parseNvdCveResponse} from "./validation.mjs";
 export const PATHS=Object.freeze({"/v1/products/discover":"discover","/v1/vulnerabilities/cpe":"cpe","/v1/vulnerabilities/cve":"cve","/v1/enrichment":"enrich"});
 const CVE=/^CVE-[0-9]{4}-[0-9]{4,19}$/;
 export function cpe(value,concrete=false){text(value,512);const p=value.split(":");if(p.length!==13||p[0]!=="cpe"||p[1]!=="2.3"||!['a','o','h'].includes(p[2])||p.slice(3).some(v=>!/^(?:[A-Za-z0-9._-]+|\*)$/.test(v)))reject("unsupported_cpe",422);if(concrete&&p.slice(3,6).some(v=>['*','-'].includes(v)))reject("unresolved_identity",422);return value;}
@@ -47,7 +47,7 @@ const date=(v,now)=>{text(v,40);if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6}
 // reference resolution, version ordering or identity authorization.
 
 const invalid=()=>reject("invalid_affected",502);
-function string(value,min=0,max=4096,multiline=false){
+function string(value,min=0,max=4096,multiline=false,descriptionReasons=null){
     // UTF-16 lengths preserve the project's existing field/resource ceilings,
     // including the stricter 4,000-unit description bound.
     if(typeof value!=="string"||value.length<min||value.length>max)invalid();
@@ -56,7 +56,10 @@ function string(value,min=0,max=4096,multiline=false){
     // that exception (including Unicode line/paragraph separators). No trimming,
     // stripping or evidence rewriting.
     const prohibited=multiline?/[^\P{C}\t\r\n]/u:/[\p{C}\u2028\u2029]/u;
-    if(prohibited.test(value))reject("invalid_source_string",502);
+    if(prohibited.test(value)){
+        if(multiline && descriptionReasons)descriptionReasons.add("description_unicode_policy");
+        else reject("invalid_source_string",502);
+    }
 }
 function array(value,visit,min=0,unique=false){
     if(!Array.isArray(value)||value.length<min||value.length>256)invalid();
@@ -65,7 +68,17 @@ function array(value,visit,min=0,unique=false){
 // All objects have already passed explicit field allowlists before uniqueness.
 const canonical=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])):item);
 const status=value=>{if(!["affected","unaffected","unknown"].includes(value))invalid();};
-function uri(value){string(value,1,2048);try{new URL(value);}catch{invalid();}} // Inert evidence, never a fetch/link destination.
+function uri(value,repoReasons){
+    string(value,1,2048);
+    try{
+        new URL(value);
+    }catch(error){
+        if(!(error instanceof TypeError))throw error;
+        if(!repoReasons)invalid();
+        if(URL.canParse(value))throw error;
+        repoReasons.add("affected_repo_uri_invalid");
+    }
+}
 function affectedCpe(value){
     string(value,1,512);
     // The official affected schema also permits CPE 2.2 source strings. Retain
@@ -84,10 +97,10 @@ function versionEntry(value){
     for(const key of ["lessThan","lessThanOrEqual"])if(has(key))version(value[key]);
     if(has("changes"))array(value.changes,change=>{keys(change,["at","status"]);version(change.at);status(change.status);},1,true);
 }
-function product(value){
+function product(value,reasons){
     keys(value,[],["vendor","product","collectionURL","packageName","cpes","modules","programFiles","programRoutines","platforms","repo","defaultStatus","versions","packageURL"]);
     for(const [key,min,max]of [["vendor",1,512],["product",1,2048],["packageName",1,2048]])if(Object.hasOwn(value,key))string(value[key],min,max);
-    for(const key of ["collectionURL","repo","packageURL"])if(Object.hasOwn(value,key))uri(value[key]);
+    for(const key of ["collectionURL","repo","packageURL"])if(Object.hasOwn(value,key))uri(value[key],key==="repo"?reasons:null);
     // Escaped 2.3 forms remain unsupported; never convert or silently drop them.
     if(Object.hasOwn(value,"cpes"))array(value.cpes,affectedCpe,0,true);
     for(const [key,min,max,count]of [["modules",1,4096,0],["programFiles",1,1024,0],["platforms",0,1024,1]])if(Object.hasOwn(value,key))array(value[key],item=>string(item,min,max),count,true);
@@ -97,18 +110,83 @@ function product(value){
     // The published schema has no required root fields. Missing status evidence
     // stays missing; do not manufacture a default or an unaffected conclusion.
 }
-function validateAffected(value){
-    array(value,item=>{keys(item,["source","affectedData"]);string(item.source);array(item.affectedData,product,1);});
+function validateAffected(value,reasons){
+    array(value,item=>{keys(item,["source","affectedData"]);string(item.source);array(item.affectedData,p=>product(p,reasons),1);});
     return value; // Source grouping, original spelling and order remain intact.
 }
 
+export function readCveIdentity(item,seen,now){
+    keys(item,["cve"]);
+    const c=item.cve;
+    keys(c,["id","published","lastModified"],[
+        "vulnStatus","descriptions","sourceIdentifier","metrics","configurations","references",
+        "weaknesses","cveTags","evaluatorComment","evaluatorImpact","evaluatorSolution",
+        "vendorComments","cisaExploitAdd","cisaActionDue","cisaRequiredAction","cisaVulnerabilityName","affected"
+    ]);
+    if(!CVE.test(text(c.id,32))||seen.has(c.id))reject("invalid_upstream",502);
+    seen.add(c.id);
+    const published=date(c.published,now),modified=date(c.lastModified,now);
+    if(published>modified)reject("invalid_upstream",502);
+    return {c,published,modified};
+}
+
+export function validateCveAttribution(c){
+    if(Object.hasOwn(c,"sourceIdentifier"))string(c.sourceIdentifier);
+    if(c.affected!==undefined)array(c.affected,group=>{
+        keys(group,["source","affectedData"]);
+        string(group.source);
+    });
+}
+
+export function normalizeCveRecord({c,published,modified},now,reasons=null){
+    for(const field of ["descriptions","configurations","references"]){
+        if(c[field]!==undefined&&!Array.isArray(c[field]))reject("invalid_upstream",502);
+    }
+    if(c.metrics!==undefined&&(!c.metrics||typeof c.metrics!=="object"||Array.isArray(c.metrics)))reject("invalid_upstream",502);
+    if(c.affected!==undefined)validateAffected(c.affected,reasons);
+    // Official lang_string permits multiline source text. Keep the existing
+    // 4,000-character field ceiling; this does not relax request text rules.
+    const description=(c.descriptions??[]).find(d=>d&&d.lang==="en");
+    if(description)string(description.value,1,4000,true,reasons);
+    if(c.vulnStatus!==undefined)text(c.vulnStatus,64);
+    // Source evidence is untrusted data, not a validated score or executable link.
+    const references=[];
+    for(const ref of c.references??[]){
+        const value=ref?.url;
+        try{text(value,2048);}catch(error){if(error instanceof Failure)continue;throw error;}
+        let u;
+        try{u=new URL(value);}catch(error){
+            if(error instanceof TypeError && (!reasons || !URL.canParse(value)))continue;
+            throw error;
+        }
+        if(["https:","http:"].includes(u.protocol)&&!u.username&&!u.password)references.push({url:value});
+    }
+    // Finish every check before discarding a marked record.
+    if(reasons?.size)return null;
+    return {
+        provider:"nvd",id:c.id,description:description?.value??null,status:c.vulnStatus??null,
+        published,modified,retrieved_at:new Date(now).toISOString(),
+        source_url:`https://nvd.nist.gov/vuln/detail/${c.id}`,cvss:null,epss:null,kev:null,
+        metrics_evidence:c.metrics??{},configurations:c.configurations??[],
+        references,references_evidence:c.references??[],
+        ...(c.affected!==undefined?{affected_evidence:c.affected,affected_evidence_kind:"provider_reported_not_asset_applicability"}:{}),
+        applicability:"unknown"
+    };
+}
+
 // Shared strict normalization; the release Worker does not wire provider transport.
-export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
+export function readNvdPage(raw,kind,now,expectedStartIndex){
     const page=kind==="cve"?parseNvdCveResponse(raw):strictJSON(raw,262144);keys(page,["resultsPerPage","startIndex","totalResults","format","version","timestamp",kind==="discover"?"products":"vulnerabilities"]);
     if(!['discover','cve'].includes(kind)||page.version!=="2.0"||page.format!==(kind==="discover"?"NVD_CPE":"NVD_CVE")||page.startIndex!==0||![page.resultsPerPage,page.totalResults].every(n=>Number.isSafeInteger(n)&&n>=0))reject("invalid_upstream",502);
     if(expectedStartIndex!==null&&page.startIndex!==expectedStartIndex)reject("invalid_upstream",502);
     date(page.timestamp,now);const source=kind==="discover"?page.products:page.vulnerabilities,cap=5;
     if(!Array.isArray(source)||source.length>cap||page.resultsPerPage>cap||source.length!==page.resultsPerPage||page.totalResults<page.startIndex+source.length)reject("invalid_upstream",502);
+    return page;
+}
+
+export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
+    const page=readNvdPage(raw,kind,now,expectedStartIndex);
+    const source=kind==="discover"?page.products:page.vulnerabilities;
     const seen=new Set(),identities=new Set();const records=source.map(item=>{
         if(kind==="discover"){
             keys(item,["cpe"]);const p=item.cpe;keys(p,["cpeName","cpeNameId","deprecated","created","lastModified","titles"],["refs","deprecatedBy","deprecates"]);cpe(p.cpeName);
@@ -117,16 +195,7 @@ export function normalizeNVD(raw,kind,now=Date.now(),expectedStartIndex=null){
             const title=p.titles.find(t=>t&&t.lang==="en");if(!title)reject("invalid_upstream",502);text(title.title,300);
             return{provider:"nvd",id:p.cpeNameId,cpe:p.cpeName,title:title.title,deprecated:p.deprecated,created:date(p.created,now),modified:date(p.lastModified,now),retrieved_at:new Date(now).toISOString(),identity:"possible_identity"};
         }
-        keys(item,["cve"]);const c=item.cve;keys(c,["id","published","lastModified"],["vulnStatus","descriptions","sourceIdentifier","metrics","configurations","references","weaknesses","cveTags","evaluatorComment","evaluatorImpact","evaluatorSolution","vendorComments","cisaExploitAdd","cisaActionDue","cisaRequiredAction","cisaVulnerabilityName","affected"]);
-        if(!CVE.test(text(c.id,32))||seen.has(c.id)||c.descriptions!==undefined&&!Array.isArray(c.descriptions)||c.metrics!==undefined&&(!c.metrics||typeof c.metrics!=="object"||Array.isArray(c.metrics))||c.configurations!==undefined&&!Array.isArray(c.configurations)||c.references!==undefined&&!Array.isArray(c.references))reject("invalid_upstream",502);
-        if(c.affected!==undefined)validateAffected(c.affected);
-        // Official lang_string permits multiline source text. Keep the existing
-        // 4,000-character field ceiling; this does not relax request text rules.
-        seen.add(c.id);const description=(c.descriptions??[]).find(d=>d&&d.lang==="en");if(description)string(description.value,1,4000,true);if(c.vulnStatus!==undefined)text(c.vulnStatus,64);
-        const published=date(c.published,now),modified=date(c.lastModified,now);if(published>modified)reject("invalid_upstream",502);
-        // Source evidence is untrusted data, not a validated score or executable link.
-        const references=[];for(const ref of c.references??[]){try{const value=text(ref.url,2048),u=new URL(value);if(["https:","http:"].includes(u.protocol)&&!u.username&&!u.password)references.push({url:value});}catch{/* Unsupported reference retained as inert source evidence below. */}}
-        return{provider:"nvd",id:c.id,description:description?.value??null,status:c.vulnStatus??null,published,modified,retrieved_at:new Date(now).toISOString(),source_url:`https://nvd.nist.gov/vuln/detail/${c.id}`,cvss:null,epss:null,kev:null,metrics_evidence:c.metrics??{},configurations:c.configurations??[],references,references_evidence:c.references??[],...(c.affected!==undefined?{affected_evidence:c.affected,affected_evidence_kind:"provider_reported_not_asset_applicability"}:{}),applicability:"unknown"};
+        return normalizeCveRecord(readCveIdentity(item,seen,now),now);
     });
     const result={records,coverage:page.startIndex+source.length<page.totalResults?"partial":"bounded_provider_page",enrichment:{epss:null,kev:null}};
     if(kind==="cve")result.pagination={start_index:page.startIndex,returned:source.length,total_provider_results:page.totalResults};
