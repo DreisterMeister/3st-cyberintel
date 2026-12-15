@@ -1,5 +1,18 @@
 # Project status
 
+## PR #59 integration and Phase B review gates
+
+Claude approved isolated Phase A at `e8924385e765e16a41a83c88b0952a9277465199` with no merge blockers in that scope. Merge `40acdcc003170e986983a15cea381d3f39a94e09` has the same tree. All five exact-head CI/CodeQL checks passed. Codex ran 710 backend cases, 1,093 frontend cases and 955 Python tests (one expected failure). The offline measurements below belong to Codex. The strict path retained 985/1,000 random records. The candidate recovered four companions and zero records from globally rejected pages. Historical transport still rejects the entire page on either leaf error. The candidate remains outside the Worker upload graph.
+
+Claude identified two non-blocking findings for review before Phase B.
+
+- Multiple invalid affected product repo URIs may take approximately three times as long to process locally. A separately authorised assessment must specify inputs, invalid URI and affected record counts, resource use and bounded worst cases under the current limits. Measure absolute median, p95 and maximum times against equivalent valid inputs and strict whole-page rejection. Examine exception creation and allocations. The cause and managed-runtime CPU and memory costs remain unestablished.
+- The owner must decide the attribution policy before transport integration. Only the candidate checks a present top-level `cve.sourceIdentifier` as a string of 0–4,096 UTF-16 units. Empty and space-only strings pass. No trimming occurs. Unicode category C and U+2028/U+2029 are rejected, including tabs and line breaks. Absence remains unknown. The strict normalizer ignores this field and neither path projects it into the record. Both preserve validated `affected[].source` claims separately. Syntax checks cannot authenticate provenance.
+
+Codex checked the archived NVD CVE 2.2.4 schema and the fixed sample. The schema permits an optional string without an email-only or fixed-provider rule. The local character and length policy caused no additional losses in the measured groups. Codex also reproduced that nested `cveTags[].sourceIdentifier` values bypass this candidate check and tags are omitted from normalized output. Before Phase B, explicitly decide attribution scope and legitimate provider compatibility, retaining justified bounds. Further format restrictions require owner approval.
+
+Transport exposure, neutral completion, local capacity accounting, RPC changes, breaker policy and HTTP 403/429 recovery remain deferred. Existing provider and managed-runtime activation gates still apply.
+
 ## Phase A offline partial CVE validation
 
 Codex compared the [isolated candidate](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-a-isolated-cve-validation) with base `7aad5b1` using the verified 2010 and 2025 feed sample and the original reconstructed five-record pages. The strict path reproduced all 238 page decisions and 215 successful outputs. The candidate retained 989/1,000 random source records (197 complete pages, one locally limited, two globally rejected). Excluding CVE-2025-11447 preserved four companions identical to individual normalization. Stress remained 3/20 and infrastructure 15/18. Global limits blocked the rejected OpenSSL and Cisco IOS groups. Separately, nine of eleven constructed Unicode pages preserved 36 occurrences of four repeated companions. Unsupported CPE evidence (CVE-2025-4619) and structured vendor content (CVE-2025-2418) remained fatal.
