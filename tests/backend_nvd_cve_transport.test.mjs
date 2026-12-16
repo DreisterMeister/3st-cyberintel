@@ -49,7 +49,7 @@ test("expiry while reservation is pending prevents dispatch and retains charged 
 test("pre-abort has no RPC or HTTP; cancellation during body closes once without refund",async t=>{const first=await fixture(t),pre=new AbortController();pre.abort();assert.equal((await first.run({}, {signal:pre.signal})).error,"cancelled");assert.equal(first.ops.length,0);const c=new AbortController();let cancelled=false;const f=await fixture(t,async()=>json(new ReadableStream({pull(){c.abort();},cancel(){cancelled=true;}}))),r=await f.run({}, {signal:c.signal});assert.equal(r.error,"cancelled");assert.ok(cancelled);assert.equal(f.state().used,1);assert.ok(f.state().providers.nvd.active);assert.equal(f.ops.filter(o=>o.op==="cancel").length,1);assert.equal(f.ops.filter(o=>o.op==="finish").length,0);});
 for(const body of [false,true])test("12-second deadline covers "+(body?"stalled body":"ignoring HTTP"),async t=>{let cancelled=false;const f=await fixture(t,body?async()=>json(new ReadableStream({pull(){},cancel(){cancelled=true;}})):async()=>new Promise(()=>{}));t.mock.timers.enable({apis:["setTimeout"]});const pending=f.run();await flush(()=>f.calls.length===1);t.mock.timers.tick(12000);const r=await pending;assert.equal(r.error,"provider_timeout");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.ok(f.state().providers.nvd.active);if(body)assert.ok(cancelled);assert.equal(f.ops.filter(o=>o.op==="cancel").length,1);});
 test("RPC acquisition deadline produces no HTTP and no retry",async t=>{const f=await fixture(t,undefined,{reply:()=>new Promise(()=>{})});t.mock.timers.enable({apis:["setTimeout"]});const pending=f.run();await flush(()=>f.ops.length===1);t.mock.timers.tick(2000);assert.equal((await pending).error,"admission_unavailable");assert.equal(f.calls.length,0);assert.equal(f.ops.length,1);});
-for(const status of [403,429,500,503])test("HTTP "+status+" has controlled outcomes and existing breaker accounting",async t=>{const f=await fixture(t,async()=>json("PRIVATE_PROVIDER_CANARY",{status})),r=await f.run();assert.equal(r.error,status===403?"provider_forbidden":status===429?"provider_throttled":"provider_unavailable");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.ops.filter(o=>o.op==="finish").length,1);assert.ok(!JSON.stringify(r).includes("PRIVATE_PROVIDER_CANARY"));assert.equal(f.state().providers.nvd.until,status<500?Number.MAX_SAFE_INTEGER:NOW+60000);});
+for(const status of [403,429,500,503])test("HTTP "+status+" has controlled outcomes and existing breaker accounting",async t=>{const f=await fixture(t,async()=>json("PRIVATE_PROVIDER_CANARY",{status})),r=await f.run();assert.equal(r.error,status===403?"provider_forbidden":status===429?"provider_throttled":"provider_unavailable");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.ops.filter(o=>o.op==="finish").length,1);assert.ok(!JSON.stringify(r).includes("PRIVATE_PROVIDER_CANARY"));assert.equal(f.state().providers.nvd.until,status===403?Number.MAX_SAFE_INTEGER:status===429?NOW+900000:NOW+60000);});
 test("429 Retry-After uses unchanged bounded recovery value",async t=>{const f=await fixture(t,async()=>json("",{status:429,headers:{"Retry-After":"120"}}));await f.run();assert.equal(f.state().providers.nvd.until,NOW+120000);});
 for(const http of [async()=>json("",{status:302}),async()=>({status:200,redirected:true,headers:new Headers()}),async()=>({status:200,url:"https://evil.invalid/",headers:new Headers()})])test("redirect rejected without followup or retry "+http.toString(),async t=>{const f=await fixture(t,http);assert.equal((await f.run()).error,"redirect_rejected");assert.equal(f.calls.length,1);});
 for(const headers of [{"Content-Type":"text/html"},{"Content-Encoding":"gzip"},{"Content-Encoding":"br"},{"Content-Length":"262145"},{"Content-Length":"bad"},{"Content-Length":"1"}])test("strict body/header compatibility "+JSON.stringify(headers),async t=>{const f=await fixture(t,async()=>json(page(),{headers})),r=await f.run();assert.equal(r.error,headers["Content-Length"]==="262145"?"response_too_large":"invalid_response");assert.equal(f.calls.length,1);});
@@ -91,7 +91,8 @@ function completed(f,outcome){
     const s=f.state(),p=s.providers.nvd;
     assert.equal(s.used,1);assert.equal(p.used,1);assert.equal(p.next,NOW+6100);
     assert.equal(p.active,null);assert.deepEqual(s.leases,[]);
-    assert.equal(p.until,outcome==="failure"?NOW+60000:0);
+    const protectedPage=["local_capacity","local_unusable"].includes(outcome);
+    assert.equal(p.until,protectedPage?NOW+90000:outcome==="failure"?NOW+60000:0);
     assert.equal(f.ops.find(op=>op.op==="finish").outcome,outcome);
 }
 function suppressed(r){
@@ -114,7 +115,7 @@ for(const [pattern,total] of [["ggggg",5],["gg",2],["",0],["",1],["grggg",5],["g
         const limitations=[];
         if(total>rows.length)limitations.push("provider_pagination");
         if(rejected)limitations.push("local_record_validation");
-        completed(f,rejected?"local_rejection":"ok");
+        completed(f,all?"local_unusable":rejected?"local_rejection":"ok");
         assert.equal(r.status,all?"unavailable":limitations.length?"partial":rows.length?"available":"empty");
         assert.equal(r.coverage,all?"unknown":limitations.length?"partial":"bounded_provider_page");
         assert.equal(r.error,all?"no_usable_records":null);
@@ -173,7 +174,7 @@ for(const kind of ["bytes","chunks","depth","nodes","container","string"]){
                 assert.equal(evaluateCvePage(body,NOW).limit,over?kind:undefined);
             }
             const f=await fixture(t,async()=>json(body)),r=await f.run();
-            completed(f,over?"local_rejection":"ok");
+            completed(f,over?"local_capacity":"ok");
             if(over){suppressed(r);assert.equal(r.accounting,"completed");}
             else assert.equal(r.status,"available");
         }
@@ -211,7 +212,7 @@ for(const assessed of [false,true])test("512 KiB exact and +1 at "+(assessed?"as
         const f=await fixture(t,async()=>json(raw)),r=await f.run();
         // A normalized page at the exact ceiling grows during assessment.
         if(assessed&&!over){assert.equal(r.status,"available");completed(f,"ok");}
-        else{suppressed(r);completed(f,"local_rejection");}
+        else{suppressed(r);completed(f,"local_capacity");}
     }
 });
 for(const [name,http] of Object.entries({
@@ -323,13 +324,13 @@ for(const stage of ["reserve","cancel"])test("cancellation at committed "+stage+
         assert.ok(f.state().providers.nvd.active);
     }else completed(f,"local_rejection");
 });
-test("a capacity rejection requires a confirmed neutral receipt too",async t=>{
+test("a capacity rejection requires a confirmed protective receipt too",async t=>{
     const f=await fixture(t,async()=>json(capacityBody("nodes",1)),{reply:async(op,serve)=>{
         const response=await serve();
         if(op.op==="finish")throw new Failure("complexity_limit",413);
         return response;
     }});
-    const r=await f.run();suppressed(r);completed(f,"local_rejection");
+    const r=await f.run();suppressed(r);completed(f,"local_capacity");
     assert.equal(r.error,"accounting_unavailable");assert.equal(r.accounting,"ambiguous");
 });
 test("repeated neutral outcomes remain charged and paced",async t=>{
@@ -340,4 +341,52 @@ test("repeated neutral outcomes remain charged and paced",async t=>{
     assert.equal((await f.run()).status,"partial");
     assert.equal(f.calls.length,2);assert.equal(f.state().used,2);
     assert.equal(f.state().providers.nvd.until,0);assert.deepEqual(f.state().leases,[]);
+});
+
+for(const outcome of ["local_capacity","local_unusable"]){
+    for(const fault of ["legacy","malformed","lost","close"])test(outcome+" suppresses results on "+fault+" RPC",async t=>{
+        const raw=outcome==="local_capacity"?capacityBody("nodes",1):page([cve(invalidRepo)]);
+        const f=await fixture(t,async()=>json(raw),{reply:async(op,serve)=>{
+            // Phase B allowlist refuses either new finish before committing.
+            if(fault==="legacy"&&op.op==="finish")return new Response(null,{status:400});
+            const receipt=await serve();
+            if(op.op==="finish"&&fault==="malformed")return Response.json({released:false});
+            if(op.op===(fault==="close"?"cancel":"finish")&&["lost","close"].includes(fault))throw Error("lost");
+            return receipt;
+        }});
+        suppressed(await f.run());
+        assert.deepEqual(f.events,["begin","reserve","HTTP","finish","cancel"]);
+        assert.equal(f.ops[2].outcome,outcome);assert.equal(f.state().used,1);
+        if(fault==="legacy"){
+            assert.equal(f.state().providers.nvd.active.id,f.ops[2].ticket);
+            assert.equal(f.state().leases[0].cancelled,true);
+        }else completed(f,outcome);
+    });
+}
+test("confirmed integrity errors precede capacity, unseen suffixes stay unknown",async t=>{
+    const over=capacityBody("container",1);
+    for(const [raw,headers,outcome] of [
+        ["x".repeat(262145),{"Content-Length":"123"},"failure"],
+        ['{"a":1,"a":2,"tail":'+over+'}',{},"failure"],
+        ['{"a":"\\ud800","tail":'+over+'}',{},"failure"],
+        [over+"invalid suffix",{},"local_capacity"]
+    ]){
+        const f=await fixture(t,async()=>json(raw,{headers}));
+        suppressed(await f.run());completed(f,outcome);
+    }
+});
+test("transport exceptions cannot assert a local capacity event",async t=>{
+    const f=await fixture(t,async()=>{throw Object.assign(Error(),{code:"local_capacity",limit:"bytes"});});
+    suppressed(await f.run());completed(f,"failure");
+});
+test("expired 429 fallback needs a fresh authorized session and reservation",async t=>{
+    const f=await fixture(t,async()=>json("",{status:429}));
+    suppressed(await f.run());assert.equal(f.state().providers.nvd.until,NOW+900000);
+    time+=899999;f.input.selection_token=await mint();
+    suppressed(await f.run());assert.equal(f.calls.length,1);
+    time++;assert.equal(f.state().used,1);
+    suppressed(await f.run());assert.equal(f.calls.length,2);assert.equal(f.state().used,2);
+    const reservations=f.ops.filter(op=>op.op==="reserve");
+    assert.notEqual(reservations[0].action,reservations.at(-1).action);
+    assert.notEqual(reservations[0].ticket,reservations.at(-1).ticket);
 });
