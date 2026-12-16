@@ -1,5 +1,20 @@
 # Project status
 
+## PR #63 independent review and mandatory pre-activation decision
+
+Claude approved `7757eaa3416758c95576b0e31c2185417e8ef223` with no merge blockers for private Phase B. Merge `36acce1cb6f033dbfff49bfcb25de080e6c8b5cf` preserved the intervening automated briefing. Claude confirmed that `local_rejection` retains the same reservation charge as `ok`, that lost or malformed receipts prevent result release, and that the production release graph contains only `worker.mjs`, `admission.mjs`, `plans.mjs` and `validation.mjs`. The genuine-data measurements below are Codex results. Claude could not independently reproduce them because the assessment artifacts were unavailable.
+
+**Availability and resource abuse.** Claude found that some inputs combining integrity violations and resource limits receive neutral `local_rejection` accounting instead of `failure`. No invalid records are released. The daily request cap still applies, but neutral completion does not start the 60-second failure breaker. Under the investigated worst-case conditions, Claude estimated that repeated requests could exhaust the daily budget in approximately **1.7 hours** with neutral completion versus **17 hours** with failure accounting. These are review-derived estimates only. Production behaviour has not been measured.
+
+Before production activation, the owner must explicitly decide how to account for mixed cases and whether the resulting budget exhaustion risk is acceptable. Distinguish the following cases in that decision.
+
+- A positively detected integrity violation is evidence of invalid input. Review its precedence when a limit is also reached. Ordinary integrity failures use `failure`.
+- A legitimate stop at a resource boundary can leave a later violation uninspected. Unread data has unknown integrity.
+- Confirmed local capacity exhaustion alone supports neutral accounting without a provider-health claim.
+- Provider failures use the existing failure policy. HTTP 403 and 429 use the separate quota and Retry-After policy.
+
+This finding leaves classification, limits, pacing, budgets, breaker behaviour and recovery unchanged. All managed-runtime activation gates remain open.
+
 ## Phase B private historical integration
 
 Against `28e9e30f91374724ce6f91886ab35b695b5345b4`, Codex integrated the [private completion contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-b-private-completion). Only validated local exclusions and positive historical capacity stops permit neutral NVD completion. No public path, new dispatch, retry, budget increase, migration or quota recovery change was added. The release graph remains the four original modules.
