@@ -2,6 +2,7 @@
 // or public route. Callers must bind trusted dependencies outside request data.
 import {plans,validateRequest,normalizeNVD,assessNvdCve} from "./plans.mjs";
 import {evaluateCvePage} from "./partial_cve_validation.mjs";
+import {nvdRetryAfter} from "./nvd_retry_after.mjs";
 
 class TransportFailure extends Error {
     constructor(code){super(code);this.code=code;}
@@ -70,9 +71,9 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         if(!response||!Number.isInteger(response.status)||response.status<200||response.status>599||typeof response.headers?.get!=="function")fail("invalid_response");
         if(response.redirected===true||response.status>=300&&response.status<400||response.url&&response.url!==plan.url)fail("redirect_rejected");
         if(response.status===429){
-            const header=response.headers.get("Retry-After");
-            const seconds=typeof header==="string"&&/^(?:0|[1-9]\d{0,4})$/.test(header)&&Number(header)<=86400?Number(header):undefined;
-            // Missing/unsupported waits retain the existing fail-closed quota breaker.
+            let seconds;
+            try{seconds=nvdRetryAfter(response.headers.get("Retry-After"),Date.now());}
+            catch{/* Unreadable quota metadata cannot authorize a finite wait. */}
             await finish("quota",seconds);return empty("provider_throttled");
         }
         if(response.status===403){await finish("quota");return empty("provider_forbidden");}
@@ -86,6 +87,9 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         while(true){
             check();const {done,value}=await bounded(reader.read());check();if(done)break;
             if(!(value instanceof Uint8Array))fail("invalid_response");
+            // The bytes already delivered can disprove the declared length
+            // even on the chunk that would exceed a capacity limit.
+            if(kind==="cpe"&&length!==null&&size+value.byteLength>Number(length))fail("invalid_response");
             if(chunks.length>=1024)exceeded("chunks");
             if((size+=value.byteLength)>plan.max_bytes)exceeded("bytes");
             chunks.push(value);
@@ -103,7 +107,9 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
             result.records=result.records.map(r=>({...r,...assessNvdCve(r,request.targets[0].cpe)}));
             if(new TextEncoder().encode(JSON.stringify(result)).length>524288)exceeded("assessed");
             check();
-            await finish(result.record_validation.locally_rejected?"local_rejection":"ok");
+            const {accepted,locally_rejected}=result.record_validation;
+            const outcome=locally_rejected===0?"ok":accepted?"local_rejection":"local_unusable";
+            await finish(outcome);
             check();
             return result;
         }
@@ -118,7 +124,8 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         // Timeout/cancellation cannot prove upstream completion: retain the active
         // ticket until matching completion or lease expiry. Never refund attempts.
         if(reserved&&dispatched&&!finished&&!finishAttempted&&!stopError&&code!=="admission_unavailable"&&code!=="accounting_unavailable"){
-            try{await finish(localLimit?"local_rejection":"failure");}catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),accounting:finishAttempted?"ambiguous":"reservation_retained"};}
+            try{await finish(localLimit?"local_capacity":"failure");}
+            catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),accounting:finishAttempted?"ambiguous":"reservation_retained"};}
         }
         return {...empty(code),accounting:finished?"completed":finishAttempted?"ambiguous":reserved?"reservation_retained":"not_confirmed"};
     }finally{

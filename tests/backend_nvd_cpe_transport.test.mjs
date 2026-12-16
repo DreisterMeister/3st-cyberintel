@@ -43,7 +43,7 @@ for(const status of [301,302,307,308])test("redirect status rejected without fol
 test("redirected or different final URL response is rejected",async()=>{for(const value of [{redirected:true},{url:"https://evil.invalid/"}]){const f=fixture(async()=>({status:200,headers:new Headers(),body:null,...value}));assert.equal((await f.run()).error,"redirect_rejected");assert.equal(f.calls.length,1);}});
 test("403 is distinct and fails closed without guessing quota reset",async()=>{const f=fixture(async()=>response("PRIVATE_ERROR",{status:403})),r=await f.run();assert.equal(r.error,"provider_forbidden");assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);assert.ok(!JSON.stringify(r).includes("PRIVATE_ERROR"));});
 test("429 honors full bounded numeric Retry-After via existing quota transition",async()=>{const f=fixture(async()=>response("PRIVATE_ERROR",{status:429,headers:{"Retry-After":"120"}}));assert.equal((await f.run()).error,"provider_throttled");assert.equal(f.ops.at(-1).retry_after,120);assert.ok(f.state().providers.nvd.until>=Date.now()+119000);assert.equal(f.calls.length,1);});
-for(const value of [undefined,"tomorrow","86401","999999999","Wed, 09 Dec 2026 15:00:00 GMT"])test("unknown/excessive Retry-After never becomes an early retry: "+value,async()=>{const f=fixture(async()=>response("",{status:429,headers:value===undefined?{}:{"Retry-After":value}}));assert.equal((await f.run()).error,"provider_throttled");assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);assert.equal(f.calls.length,1);});
+for(const value of ["86401","999999999"])test("excessive Retry-After never becomes an early retry: "+value,async()=>{const f=fixture(async()=>response("",{status:429,headers:value===undefined?{}:{"Retry-After":value}}));assert.equal((await f.run()).error,"provider_throttled");assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);assert.equal(f.calls.length,1);});
 for(const status of [500,502,503,504])test("provider unavailable without raw messages or retries "+status,async()=>{const f=fixture(async()=>response("PRIVATE_ERROR",{status})),r=await f.run();assert.equal(r.error,"provider_unavailable");assert.ok(!JSON.stringify(r).includes("PRIVATE_ERROR"));assert.equal(f.ops.at(-1).outcome,"failure");assert.equal(f.calls.length,1);});
 for(const headers of [{"Content-Type":"text/html"},{"Content-Encoding":"gzip"},{"Content-Length":"-1"},{"Content-Length":"999"}])test("invalid representation/length rejects "+JSON.stringify(headers),async()=>{assert.equal((await fixture(async()=>response(page(),{headers})).run()).error,"invalid_response");});
 test("declared oversize is rejected and body canceled without reading",async()=>{let canceled=false;const f=fixture(async()=>({status:200,headers:new Headers({"Content-Type":"application/json","Content-Length":"262145"}),body:{cancel:async()=>{canceled=true;},getReader(){throw Error("MUST_NOT_READ");}}}));assert.equal((await f.run()).error,"response_too_large");assert.equal(canceled,true);});
@@ -75,3 +75,72 @@ for(const phase of ["reserve","headers","body","finish"])test("single deadline i
 test("late reservation never starts HTTP after deadline",async t=>{t.mock.timers.enable({apis:["setTimeout"]});let resolve;const f=fixture(),apply=f.admission.apply;f.admission.apply=op=>new Promise(r=>{resolve=()=>r(apply(op));});const pending=f.run();await flush();t.mock.timers.tick(12000);assert.equal((await pending).error,"provider_timeout");resolve();await flush();assert.equal(f.calls.length,0);});
 test("body cancellation is bounded and never leaks raw exceptions",async()=>{const c=new AbortController();const f=fixture(async()=>response(new ReadableStream({pull(){c.abort();},cancel(){throw Error("PRIVATE_ERROR");}})));const r=await f.run(query,{signal:c.signal});assert.equal(r.error,"cancelled");assert.ok(!JSON.stringify(r).includes("PRIVATE_ERROR"));});
 test("no public Worker flags can connect this component or call transport",async()=>{const r=await worker.fetch(new Request("https://fixture.invalid/v1/products/discover",{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:JSON.stringify(query)}),{EMERGENCY_STOP:false,API_ENABLED:true,NVD_ENABLED:true});assert.equal(r.status,503);assert.equal((await r.json()).error,"provider_adapters_disabled");assert.equal(globalCalls,0);assert.doesNotMatch(fs.readFileSync("backend/cloudflare/worker.mjs","utf8"),/nvd_cpe_transport/);assert.doesNotMatch(fs.readFileSync("tools/cloudflare_deployment.py","utf8"),/nvd_cpe_transport/);});
+
+// Fixed UTC wall clock with a fractional second, independent of the CI date.
+const clock429=Date.UTC(2026,11,9,14,58,0,137);
+const retryCases=[
+    [undefined,900],["tomorrow",900],["Wed, 09 Dec 2026 15:00:00 GMT",120],
+    ["",900],["-1",900],["+120",900],["1.5",900],["1e6",900],
+    ["0",60],["000000",60],["001",60],["00000000061",61],["60",60],["59",60],
+    ["00086400",86400],["00086401",undefined],["9007199254740993",undefined],
+    ["Wednesday, 09-Dec-26 15:00:00 GMT",120],["Wed Dec  9 15:00:00 2026",120],
+    ["Wed Dec 09 15:00:00 2026",120],["Wed, 09 Dec 2026 14:58:01 GMT",60],
+    ["Wed, 09 Dec 2026 14:58:00 GMT",900],["Tue, 08 Dec 2026 15:00:00 GMT",900],
+    ["Thu, 10 Dec 2026 14:58:00 GMT",86400],["Thu, 10 Dec 2026 14:58:01 GMT",undefined],
+    ["Thu, 09 Dec 2026 15:00:00 GMT",900],["Wed, 09 Dec 2026 15:00:00 UTC",900],
+    ["Wed, 09 Dec 2026 15:00:00 +0000",900],["Wed, 09 Dec 2026 24:00:00 GMT",900],
+    ["Wed, 09 Dec 2026 15:60:00 GMT",900],["Wed, 09 Dec 2026 15:00:60 GMT",900],
+    ["Wed, 09 dec 2026 15:00:00 GMT",900],["Wed, 9 Dec 2026 15:00:00 GMT",900],
+    ["Wed, 09 Dec 2026 15:00:00 GMT junk",900],["2026-12-09T15:00:00Z",900],
+    ["Wed, 00 Dec 2026 15:00:00 GMT",900],["Mon, 31 Feb 2027 15:00:00 GMT",900],
+    ["120, 3600",undefined],["60, 60",undefined],["120,garbage",undefined],
+    ["Wed, 09 Dec 2026 15:00:00 GMT, 60",undefined],
+    ["Wed, 09 Dec 2026 15:00:00 GMT, Wed, 09 Dec 2026 15:00:00 GMT",undefined],
+    ["Wed Dec  9 15:00:00 2026, 60",undefined]
+];
+for(const [value,wait] of retryCases)test("429 single admission: "+value,async t=>{
+    t.mock.method(Date,"now",()=>clock429);
+    const f=fixture(async()=>response("",{status:429,headers:value===undefined?{}:{"Retry-After":value}}));
+    const result=await f.run();
+    assert.equal(result.error,"provider_throttled");assert.equal(f.calls.length,1);
+    assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.active,null);
+    assert.equal(f.ops.at(-1).outcome,"quota");
+    assert.equal(f.ops.at(-1).retry_after,wait);
+    assert.equal(f.state().providers.nvd.until,wait===undefined?Number.MAX_SAFE_INTEGER:clock429+wait*1000);
+});
+test("overflow, arbitrarily padded delta and duplicate header lines",async()=>{
+    for(const [value,expected] of [["9".repeat(8192),undefined],["0".repeat(8192)+"123",123],["0".repeat(8192)+"86401",undefined],[null,undefined]]){
+        const headers=new Headers();
+        if(value===null){headers.append("Retry-After","120");headers.append("Retry-After","240");}
+        else headers.set("Retry-After",value);
+        const f=fixture(async()=>new Response("",{status:429,headers}));
+        assert.equal((await f.run()).error,"provider_throttled");
+        assert.equal(f.ops.at(-1).retry_after,expected);
+        if(expected===undefined)assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);
+    }
+});
+test("403 disregards all forms of Retry-After",async()=>{
+    for(const value of ["0","120","tomorrow","Wed, 09 Dec 2026 15:00:00 GMT","60,120"]){
+        const f=fixture(async()=>response("",{status:403,headers:{"Retry-After":value}}));
+        assert.equal((await f.run()).error,"provider_forbidden");
+        assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);
+        assert.equal(f.calls.length,1);assert.equal(f.state().used,1);
+    }
+});
+test("strict leap years, century rollover and RFC 850 timestamp pivot",async()=>{
+    const {nvdRetryAfter:wait}=await import("../backend/cloudflare/nvd_retry_after.mjs");
+    assert.equal(wait("Tue, 29 Feb 2028 00:01:00 GMT",Date.UTC(2028,1,28,23,59)),120);
+    assert.equal(wait("Mon, 29 Feb 2100 00:01:00 GMT",Date.UTC(2100,1,28,23,59)),900);
+    assert.equal(wait("Friday, 01-Jan-00 00:01:00 GMT",Date.UTC(2099,11,31,23,59)),120);
+    const pivot=Date.UTC(2026,0,1);
+    assert.equal(wait("Wednesday, 01-Jan-76 00:00:00 GMT",pivot),undefined);
+    assert.equal(wait("Thursday, 01-Jan-76 00:00:01 GMT",pivot),900);
+    assert.equal(wait("Wed, 09 Dec 2026 15:00:00 GMT",NaN),undefined);
+});
+
+test("a confirmed 429 with unreadable header metadata remains restricted",async()=>{
+    const f=fixture(async()=>({status:429,headers:{get(){throw Error("unreadable");}}}));
+    assert.equal((await f.run()).error,"provider_throttled");
+    assert.equal(f.ops.at(-1).outcome,"quota");
+    assert.equal(f.state().providers.nvd.until,Number.MAX_SAFE_INTEGER);
+});

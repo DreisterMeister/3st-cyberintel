@@ -108,8 +108,8 @@ for(const oversized of [false,true])test("five-record historical session and res
     assert.equal(result.records.length,oversized?0:5);
     if(oversized){
         assert.equal(result.error,"invalid_response");
-        assert.equal(f.state().providers.nvd.until,0);
-        assert.equal(f.ops.filter(op=>op.op==="finish")[1].outcome,"local_rejection");
+        assert.equal(f.state().providers.nvd.until,time+90000);
+        assert.equal(f.ops.filter(op=>op.op==="finish")[1].outcome,"local_capacity");
         assert.equal(result.record_validation,undefined);
     }else{
         assert.equal(result.status,"partial");
@@ -142,8 +142,8 @@ for(const all of [false,true])test("private research exposes validated exclusion
     assert.equal(result.record_validation.locally_rejected,1);
     assert.equal(result.records.length,all?0:1);
     assert.deepEqual(result.limitations,["provider_pagination","local_record_validation"]);
-    assert.deepEqual(f.ops.filter(o=>o.op==="finish").map(o=>o.outcome),["ok","local_rejection"]);
-    assert.equal(f.state().used,2);assert.equal(f.state().providers.nvd.until,0);
+    assert.deepEqual(f.ops.filter(o=>o.op==="finish").map(o=>o.outcome),["ok",all?"local_unusable":"local_rejection"]);
+    assert.equal(f.state().used,2);assert.equal(f.state().providers.nvd.until,all?time+90000:0);
     assert.equal(f.calls.length,2);assert.deepEqual(f.state().leases,[]);
 });
 for(const body of ["x".repeat(262145),JSON.stringify({x:Array(257).fill(0)}),JSON.stringify({x:"a".repeat(4097)})]){

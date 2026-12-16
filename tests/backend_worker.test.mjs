@@ -105,3 +105,78 @@ test("public discovery cannot request neutral accounting or partial mode",async(
         assert.equal(response.status,400);
     }
 });
+
+const forever=Number.MAX_SAFE_INTEGER;
+for(const [outcome,wait,delay] of [
+    ["ok",undefined,0],["local_rejection",undefined,0],["failure",undefined,60000],
+    ["local_capacity",undefined,90000],["local_unusable",undefined,90000],
+    ["quota",120,120000],["quota",undefined,forever]
+])test("older completion cannot shorten a restriction: "+outcome+" "+wait,t=>{
+    const f=gateFixture();t.after(()=>f.db.close());f.begin();f.reserve();
+    for(const until of [0,NOW+10000,NOW+3600000,forever]){
+        const expected=f.gate.load();
+        expected.providers.nvd.until=until;
+        const before=JSON.stringify(expected);
+        f.db.prepare("UPDATE admission_state SET value=? WHERE id=1").run(before);
+        f.time(NOW+1234);f.finish(outcome,wait);
+        expected.last=NOW+1234;
+        expected.providers.nvd.active=null;
+        expected.providers.nvd.until=Math.max(until,delay===forever?forever:delay?expected.last+delay:0);
+        assert.deepEqual(f.gate.load(),expected);
+        code(()=>f.finish(outcome,wait),"stale_completion");
+        f.db.prepare("UPDATE admission_state SET value=? WHERE id=1").run(before);
+    }
+});
+for(const outcome of ["local_capacity","local_unusable"]){
+    test(outcome+" preserves ticket checks and rejects Discovery injection",async t=>{
+        const f=gateFixture();t.after(()=>f.db.close());f.begin();f.reserve();f.reserve("first",U);
+        const before=f.gate.load();
+        for(const extra of [{action:B},{ticket:U},{provider:"first",ticket:U},{retry_after:5}]){
+            assert.throws(()=>f.gate.apply({op:"finish",action:A,provider:"nvd",ticket:T,outcome,...extra}));
+            assert.deepEqual(f.gate.load(),before);
+        }
+        f.time(NOW+90000);code(()=>f.finish(outcome),"stale_completion");
+        assert.equal(f.gate.load().used,2);
+        assert.equal((await worker.fetch(req({...body,outcome}),{API_ENABLED:true,EMERGENCY_STOP:false})).status,400);
+    });
+    test(outcome+" survives restart, UTC reset and rollback",t=>{
+        const f=gateFixture();t.after(()=>f.db.close());
+        const midnight=NOW+86400000;
+        f.time(midnight-1000);f.begin();f.reserve();f.finish(outcome);
+        const gate=new SQLiteAdmission(f.storage,f.clock);gate.initialize();
+        assert.equal(gate.load().used,1);
+        f.time(midnight);gate.apply({op:"begin",id:B});
+        assert.equal(gate.load().used,0);assert.equal(gate.load().providers.nvd.until,midnight+89000);
+        const reserve=()=>gate.apply({op:"reserve",action:B,ticket:U,provider:"nvd"});
+        f.time(midnight-1);code(reserve,"clock_rollback");
+        f.time(midnight+88999);code(reserve,"circuit_open");
+        f.time(midnight+89000);reserve();assert.equal(gate.load().used,1);
+    });
+}
+
+// Half-open UTC day. Each operation is instantaneous, each action fresh.
+// Advance only to the deadlines actually returned by admission.
+for(const [sequence,hour,day] of [
+    [["ok"],591,1000],[["local_rejection"],591,1000],[["failure"],60,1000],
+    [["local_capacity"],40,960],[["local_unusable"],40,960],
+    [["quota"],4,96],[["indefinite"],1,1],
+    [["ok","local_capacity"],76,1000],[[...Array(9).fill("ok"),"failure"],317,1000]
+])test("admission simulation: "+sequence.join("/"),()=>{
+    let state=initialState(NOW),at=NOW,firstHour=0;
+    const apply=op=>{state=transition(state,op,at).state;};
+    while(at<NOW+86400000&&state.used<1000){
+        const outcome=sequence[state.used%sequence.length];
+        const action=String(state.used).padStart(32,"a"),ticket=String(state.used).padStart(32,"b");
+        apply({op:"begin",id:action});
+        const identity={action,ticket,provider:"nvd"};
+        apply({op:"reserve",...identity});
+        if(at<NOW+3600000)firstHour++;
+        apply({op:"finish",...identity,outcome:outcome==="indefinite"?"quota":outcome,...(outcome==="quota"?{retry_after:900}:{})});
+        apply({op:"cancel",action});
+        const p=state.providers.nvd;
+        at=Math.max(p.until,p.next);
+    }
+    assert.equal(firstHour,hour);assert.equal(state.used,day);assert.equal(state.providers.nvd.used,day);
+    if(day===1000)code(()=>apply({op:"begin",id:A}),"global_quota");
+    if(sequence[0]==="indefinite")assert.equal(at,forever);
+});

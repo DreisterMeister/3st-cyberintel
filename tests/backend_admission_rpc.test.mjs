@@ -81,9 +81,9 @@ test("streamed oversize and interrupted RPC bodies reject without another operat
 test("cancellation while reserve response is pending never starts provider",async t=>{let release;const f=fixture(t,async(op,serve)=>{const response=await serve();return op.op==="reserve"?new Promise(r=>{release=()=>r(response);}):response;}),s=await f.open();let calls=0;const pending=discoverNvdCpe(query,{...s,transport:async()=>{calls++;return provider();}});await flush();await s.cancel();release();const r=await pending;assert.ok(["cancelled","admission_unavailable"].includes(r.error));assert.equal(calls,0);assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.active.id,s.ticket);});
 test("production Worker and upload graph remain disconnected, all flags ineffective",async()=>{const r=await worker.fetch(new Request("https://fixture.invalid/v1/products/discover",{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:JSON.stringify(query)}),{EMERGENCY_STOP:false,API_ENABLED:true,NVD_ENABLED:true});assert.equal(r.status,503);assert.equal((await r.json()).error,"provider_adapters_disabled");assert.equal(network,0);for(const path of ["backend/cloudflare/worker.mjs","tools/cloudflare_deployment.py"])assert.doesNotMatch(fs.readFileSync(path,"utf8"),/admission_rpc/);assert.doesNotMatch(fs.readFileSync("backend/cloudflare/admission_rpc.mjs","utf8"),/globalThis\.fetch|await fetch|idFromString|\.delete\(|\.reset\(/);});
 
-test("ordinary NVD session cannot send a historical neutral finish",async t=>{
+test("ordinary NVD session cannot send historical local outcomes",async t=>{
     const f=fixture(t),s=await f.open();await reserve(s);
-    await unavailable(finish(s,"local_rejection"));
+    for(const outcome of ["local_rejection","local_capacity","local_unusable"])await unavailable(finish(s,outcome));
     assert.deepEqual(f.ops.map(x=>x.op),["begin","reserve"]);
     await s.cancel();assert.equal(f.state().used,1);assert.ok(f.state().providers.nvd.active);
 });
@@ -96,7 +96,7 @@ test("historical RPC rejects invalid operations and consumes a lost finish attem
     });
     const s=await openHistoricalAdmission({ADMISSION:f.binding});await reserve(s);
     for(const extra of [{ticket:"bad"},{action:"bad"},{provider:"first"},{retry_after:0},{outcome:"unknown"}]){
-        await unavailable(finish(s,"local_rejection",extra));
+        for(const outcome of ["local_rejection","local_capacity","local_unusable"])await unavailable(finish(s,outcome,extra));
     }
     for(const outcome of ["local_rejection","ok","failure","local_rejection"])await unavailable(finish(s,outcome));
     await s.cancel();

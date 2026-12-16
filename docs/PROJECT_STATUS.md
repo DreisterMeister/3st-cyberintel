@@ -1,5 +1,31 @@
 # Project status
 
+## Phase C private protection — independent review pending
+
+The [current contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-c-private-completion) implements the owner decision following PR #63. Earlier measurements and review findings below describe their original revisions. Only usable mixed pages retain neutral local accounting. No production activation or managed acceptance.
+
+**Deterministic simulation.** The Worker tests call the real `transition` for begin, reserve, finish and cancel. Start at UTC midnight with empty state. Use fresh independent authorized actions, instantaneous completions, no competing traffic and the earliest time permitted by both returned deadlines. Count the first reservation at time zero and exclude the next hour/day boundary. Stop at the daily ceiling or a restriction beyond the window.
+
+| Repeating outcome sequence | First hour | UTC day |
+| --- | ---: | ---: |
+| Success or usable local partial, 6.1 s pacing | 591 | 1,000 |
+| Failure, 60 s | 60 | 1,000 |
+| Capacity or all excluded, 90 s | 40 | 960 |
+| Local 429 fallback, 900 s | 4 | 96 |
+| Indefinite quota | 1 | 1 |
+| Alternating success and capacity | 76 | 1,000 |
+| Nine successes then one failure | 317 | 1,000 |
+
+These are synthetic upper-throughput scenarios for the stated order. Mixed traffic can still exhaust the shared budget. Latency, existing holds, other providers and lease contention change actual availability. There is no automatic request loop in the transport.
+
+**Offline replay.** Reused verified local feed artifacts with injected HTTP and SQLite. Each independent case charged Discovery and lookup once each. The 200 random pages yielded 197 ok, one usable local partial and two capacity stops (nodes and container), with 989 of 1,000 records usable. Stress pages yielded 3 ok and 17 capacity stops. Infrastructure pages yielded 15 ok and 3 capacity stops. Unicode mixtures yielded 9 usable partial pages (36 companions) and 2 fatal failures. Checked actual deadlines of 90 s for capacity, 60 s for failure and no additional delay for usable partial or ok. Phase B acceptance is unchanged. Fully excluded accounting uses synthetic coverage.
+
+**Intentional test changes.** Historical boundary overflow (including assessed output), the lost capacity receipt and the private node overflow now expect `local_capacity`. All-excluded transport and private workflow cases now expect `local_unusable`. Both replace neutral completion with 90 s protection. Missing 429 waits in both transports and malformed singles in Discovery now expect 900 s instead of indefinite. Discovery's HTTP-date case now uses a fixed clock and expects the actual remaining wait. Excessive waits and 403 retain indefinite holds.
+
+**Local verification.** Node 24.22.3 passed 883 backend tests and 1,093 frontend cases. Python 3.13.14 ran 955 tests with the unchanged expected prompt-injection failure. Dependency check passed. The release resolver returned only worker, admission, plans and validation. Public research stays unavailable.
+
+**Before activation.** Offline cross-version tests against base `65c6fe3` confirmed that new clients suppress results on an unrecognized finish with the reservation charged. Old clients still send neutral finishes to new Admission for both new cases. Require compatible versions throughout before relying on protection. Verify managed RPC, header normalization, clock behavior, decoding, timeout and cancellation, distributed persistence, resource budgets, keys and emergency stop. An authorized operator recovery procedure for existing and new indefinite holds remains mandatory. Preserve accounting and do not reset the singleton.
+
 ## PR #63 independent review and mandatory pre-activation decision
 
 Claude approved `7757eaa3416758c95576b0e31c2185417e8ef223` with no merge blockers for private Phase B. Merge `36acce1cb6f033dbfff49bfcb25de080e6c8b5cf` preserved the intervening automated briefing. Claude confirmed that `local_rejection` retains the same reservation charge as `ok`, that lost or malformed receipts prevent result release, and that the production release graph contains only `worker.mjs`, `admission.mjs`, `plans.mjs` and `validation.mjs`. The genuine-data measurements below are Codex results. Claude could not independently reproduce them because the assessment artifacts were unavailable.
@@ -17,7 +43,7 @@ This finding leaves classification, limits, pacing, budgets, breaker behaviour a
 
 ## Phase B private historical integration
 
-Against `28e9e30f91374724ce6f91886ab35b695b5345b4`, Codex integrated the [private completion contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-b-private-completion). Only validated local exclusions and positive historical capacity stops permit neutral NVD completion. No public path, new dispatch, retry, budget increase, migration or quota recovery change was added. The release graph remains the four original modules.
+Against `28e9e30f91374724ce6f91886ab35b695b5345b4`, Codex integrated the [private completion contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-c-private-completion). Only validated local exclusions and positive historical capacity stops permit neutral NVD completion. No public path, new dispatch, retry, budget increase, migration or quota recovery change was added. The release graph remains the four original modules.
 
 Codex reran the verified static sample with injected HTTP, synthetic selection evidence and in-memory SQLite. Each experiment used one Discovery and one separately charged historical request with verified finish and closure. The table counts historical outcomes only. Groups overlap and must stay separate.
 
