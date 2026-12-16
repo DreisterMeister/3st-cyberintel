@@ -1,6 +1,7 @@
 // Private shared NVD page engine only. No arbitrary provider framework, default HTTP
 // or public route. Callers must bind trusted dependencies outside request data.
 import {plans,validateRequest,normalizeNVD,assessNvdCve} from "./plans.mjs";
+import {evaluateCvePage} from "./partial_cve_validation.mjs";
 
 class TransportFailure extends Error {
     constructor(code){super(code);this.code=code;}
@@ -28,7 +29,13 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
     const allowed=kind==="discover"?[request.cpe?"cpeMatchString":"keywordSearch","resultsPerPage","startIndex"]:["cpeName","resultsPerPage","startIndex"];
     if([...url.searchParams.keys()].join(",")!==allowed.join(",")||url.searchParams.get("startIndex")!=="0"||url.searchParams.get("resultsPerPage")!=="5")return empty("invalid_request");
     const controller=new AbortController(),started=performance.now();let reader=null,response=null,reserved=false,finished=false,finishAttempted=false,dispatched=false,timer,abort,stopError=null;
-    let rejectStop;
+    let rejectStop,localLimit;
+    // Only direct enforcement sites set this call-local marker. Never infer
+    // capacity from HTTP headers, a stream exception or an error code.
+    const exceeded=(limit,code="response_too_large")=>{
+        if(kind==="cpe")localLimit=limit;
+        fail(code);
+    };
     const stopped=new Promise((_,reject)=>{rejectStop=reject;});
     void stopped.catch(()=>{}); // A pre-aborted request can fail before its first race.
     const stop=code=>{if(stopError)return;stopError=new TransportFailure(code);controller.abort();rejectStop(stopError);};
@@ -79,15 +86,30 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         while(true){
             check();const {done,value}=await bounded(reader.read());check();if(done)break;
             if(!(value instanceof Uint8Array))fail("invalid_response");
-            if(chunks.length>=1024||(size+=value.byteLength)>plan.max_bytes)fail("response_too_large");
+            if(chunks.length>=1024)exceeded("chunks");
+            if((size+=value.byteLength)>plan.max_bytes)exceeded("bytes");
             chunks.push(value);
         }
         if(!size||length!==null&&Number(length)!==size)fail("invalid_response");
         const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-        let normalized;
-        try{normalized=normalizeNVD(new TextDecoder("utf-8",{fatal:true}).decode(bytes),kind==="discover"?"discover":"cve",Date.now(),0);}
+        let raw;
+        try{raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
         catch{fail("invalid_response");}
-        if(kind==="cpe")normalized.records=normalized.records.map(r=>({...r,...assessNvdCve(r,request.targets[0].cpe)}));
+        if(kind==="cpe"){
+            const {result,limit}=evaluateCvePage(raw,Date.now());
+            check();
+            if(limit)exceeded(limit,"invalid_response");
+            if(!result.record_validation)fail("invalid_response");
+            result.records=result.records.map(r=>({...r,...assessNvdCve(r,request.targets[0].cpe)}));
+            if(new TextEncoder().encode(JSON.stringify(result)).length>524288)exceeded("assessed");
+            check();
+            await finish(result.record_validation.locally_rejected?"local_rejection":"ok");
+            check();
+            return result;
+        }
+        let normalized;
+        try{normalized=normalizeNVD(raw,"discover",Date.now(),0);}
+        catch{fail("invalid_response");}
         const result={schema_version:1,status:normalized.coverage==="partial"?"partial":normalized.records.length?"available":"empty",...normalized,error:null};
         if(new TextEncoder().encode(JSON.stringify(result)).length>524288)fail("response_too_large");
         check();await finish("ok");check();return result;
@@ -96,7 +118,7 @@ export async function requestNvdPage(request,kind,{transport,admission,action,ti
         // Timeout/cancellation cannot prove upstream completion: retain the active
         // ticket until matching completion or lease expiry. Never refund attempts.
         if(reserved&&dispatched&&!finished&&!finishAttempted&&!stopError&&code!=="admission_unavailable"&&code!=="accounting_unavailable"){
-            try{await finish("failure");}catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),accounting:"ambiguous"};}
+            try{await finish(localLimit?"local_rejection":"failure");}catch{return {...empty(stopError?.code??(kind==="cpe"?"accounting_unavailable":"admission_unavailable")),accounting:finishAttempted?"ambiguous":"reservation_retained"};}
         }
         return {...empty(code),accounting:finished?"completed":finishAttempted?"ambiguous":reserved?"reservation_retained":"not_confirmed"};
     }finally{

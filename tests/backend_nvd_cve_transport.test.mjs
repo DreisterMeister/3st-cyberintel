@@ -6,8 +6,9 @@ import {DatabaseSync} from "node:sqlite";
 import {createHistoricalNvdCve} from "../backend/cloudflare/nvd_cve_transport.mjs";
 import {createSelectionEvidence} from "../backend/cloudflare/selection_evidence.mjs";
 import {GlobalAdmission} from "../backend/cloudflare/admission.mjs";
-import {strictJSON} from "../backend/cloudflare/validation.mjs";
-import {normalizeNVD} from "../backend/cloudflare/plans.mjs";
+import {strictJSON,Failure} from "../backend/cloudflare/validation.mjs";
+import {normalizeNVD,assessNvdCve} from "../backend/cloudflare/plans.mjs";
+import {evaluateCvePage} from "../backend/cloudflare/partial_cve_validation.mjs";
 import worker,{ORIGIN} from "../backend/cloudflare/worker.mjs";
 
 const NOW=Date.parse("2026-12-10T00:00:00Z")+137;let time=NOW;Date.now=()=>time;
@@ -72,14 +73,271 @@ test("expired closure safely abandons session and suppresses even validated resu
 test("body processing checks the deadline even when a cooperative timer has not fired",async t=>{let elapsed=0;const f=await fixture(t,async()=>json(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(JSON.stringify(page())));},pull(c){elapsed=12000;c.close();}})));t.mock.method(performance,"now",()=>elapsed);const r=await f.run();assert.equal(r.error,"provider_timeout");assert.equal(f.calls.length,1);assert.equal(f.state().used,1);});
 test("known optional CISA metadata does not fabricate independent KEV or scores",async t=>{const f=await fixture(t,async()=>json(page([cve({cisaExploitAdd:"2020-01-01",cisaRequiredAction:"Untrusted source metadata",cisaActionDue:"2020-02-01",cisaVulnerabilityName:"Synthetic",metrics:{cvssMetricV40:[]}})]))),r=await f.run();assert.equal(r.status,"available");assert.equal(r.records[0].kev,null);assert.equal(r.records[0].cvss,null);});
 
-test("Phase A leaf errors retain whole-page rejection and failure accounting",async t=>{
+test("strict normalization still rejects both leaf errors, private history releases companions",async t=>{
     for(const invalid of [{affected:[{source:"test",affectedData:[{repo:"not a URI"}]}]},
         {descriptions:[{lang:"en",value:"bad\u202evalue"}]}]){
         const rows=[cve(),cve({id:"CVE-1999-1235",...invalid})];
         const f=await fixture(t,async()=>json(page(rows))),result=await f.run();
-        assert.equal(result.error,"invalid_response");assert.deepEqual(result.records,[]);
-        assert.equal(result.record_validation,undefined);assert.equal(f.calls.length,1);
-        assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.until,time+60000);
-        assert.equal(f.ops.find(op=>op.op==="finish").outcome,"failure");
+        assert.throws(()=>normalizeNVD(JSON.stringify(page(rows)),"cve"));
+        assert.equal(result.error,null);assert.equal(result.records.length,1);
+        assert.equal(result.record_validation.locally_rejected,1);
+        completed(f,"local_rejection");
     }
+});
+
+function completed(f,outcome){
+    assert.deepEqual(f.events,["begin","reserve","HTTP","finish","cancel"]);
+    assert.equal(f.calls.length,1);
+    const s=f.state(),p=s.providers.nvd;
+    assert.equal(s.used,1);assert.equal(p.used,1);assert.equal(p.next,NOW+6100);
+    assert.equal(p.active,null);assert.deepEqual(s.leases,[]);
+    assert.equal(p.until,outcome==="failure"?NOW+60000:0);
+    assert.equal(f.ops.find(op=>op.op==="finish").outcome,outcome);
+}
+function suppressed(r){
+    assert.equal(r.status,"unavailable");assert.equal(r.coverage,"unknown");
+    assert.deepEqual(r.records,[]);
+    for(const key of ["record_validation","pagination","limitations","limit"])assert.ok(!Object.hasOwn(r,key));
+    assert.ok(!JSON.stringify(r).includes("SECRET"));
+}
+const invalidRepo={affected:[{source:"synthetic",affectedData:[{repo:"relative SECRET"},{repo:"relative"}]}]};
+const badDescription={descriptions:[{lang:"en",value:"\u202eSECRET"}]};
+const mixed=()=>page([cve(),cve({id:"CVE-1999-1235",...invalidRepo})]);
+for(const [pattern,total] of [["ggggg",5],["gg",2],["",0],["",1],["grggg",5],["ggdgg",5],
+    ["gbggg",5],["grgbd",9],["rrb",3],["db",7]]){
+    test("private counters and ordering "+pattern+" total "+total,async t=>{
+        const rows=Array.from(pattern,(kind,i)=>cve({id:"CVE-1999-"+(1234+i),
+            ...("rb".includes(kind)?invalidRepo:{}),...("db".includes(kind)?badDescription:{})}));
+        const f=await fixture(t,async()=>json(page(rows,total))),r=await f.run();
+        const accepted=rows.filter((_,i)=>pattern[i]==="g").map(v=>v.cve.id);
+        const rejected=rows.length-accepted.length,all=rejected>0&&!accepted.length;
+        const limitations=[];
+        if(total>rows.length)limitations.push("provider_pagination");
+        if(rejected)limitations.push("local_record_validation");
+        completed(f,rejected?"local_rejection":"ok");
+        assert.equal(r.status,all?"unavailable":limitations.length?"partial":rows.length?"available":"empty");
+        assert.equal(r.coverage,all?"unknown":limitations.length?"partial":"bounded_provider_page");
+        assert.equal(r.error,all?"no_usable_records":null);
+        assert.deepEqual(r.limitations,limitations);
+        assert.deepEqual(r.pagination,{start_index:0,returned:rows.length,total_provider_results:total});
+        assert.deepEqual(r.record_validation,{accepted:accepted.length,locally_rejected:rejected,reasons:{
+            affected_repo_uri_invalid:(pattern.match(/[rb]/g)??[]).length,
+            description_unicode_policy:(pattern.match(/[db]/g)??[]).length}});
+        assert.deepEqual(r.records.map(x=>x.id),accepted);
+        assert.ok(r.records.every(x=>x.applicability==="source_criterion_match"));
+        assert.ok(!JSON.stringify(r).includes("SECRET"));
+        for(const row of rows)if(!accepted.includes(row.cve.id))assert.ok(!JSON.stringify(r).includes(row.cve.id));
+    });
+}
+for(const [label,edit] of Object.entries({
+    duplicate:rows=>{rows[1].cve.id=rows[0].cve.id;},
+    attribution:rows=>{rows[1].cve.references=[{source:null}];},
+    later:rows=>rows.push(cve({id:"CVE-1999-1240",metrics:{ssvcV203:[{}]}})),
+    status:rows=>{
+        const groups=Array.from({length:4},()=>({source:"test",affectedData:Array.from({length:250},()=>({repo:"relative"}))}));
+        groups.at(-1).affectedData.at(-1).defaultStatus="bad";rows[1].cve.affected=groups;
+    }
+}))test("fatal precedence in historical transport: "+label,async t=>{
+    const rows=mixed().vulnerabilities;edit(rows);
+    const f=await fixture(t,async()=>json(page(rows)));
+    suppressed(await f.run());completed(f,"failure");
+});
+
+const countNodes=v=>1+(v&&typeof v==="object"?Object.values(v).reduce((n,x)=>n+countNodes(x),0):0);
+function capacityBody(kind,over){
+    const input=page(),c=input.vulnerabilities[0].cve;
+    if(kind==="bytes")return JSON.stringify(input).padEnd(262144+over);
+    if(kind==="chunks")return new ReadableStream({start(controller){
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(input)));
+        for(let i=1;i<1024+over;i++)controller.enqueue(new Uint8Array());
+        controller.close();
+    }});
+    if(kind==="nodes"){
+        const groups=Array.from({length:16},()=>[]);
+        c.metrics={opaque:groups};
+        const add=4096+over-countNodes(input);
+        for(let i=0;i<add;i++)groups[i%16].push(0);
+        assert.equal(countNodes(input),4096+over);
+    }
+    // Root depth zero, metrics.opaque starts at depth five.
+    if(kind==="depth")c.metrics={opaque:Array.from({length:7+over}).reduce(x=>[x],0)};
+    if(kind==="container")c.metrics={opaque:Array(256+over).fill(0)};
+    if(kind==="string")c.sourceIdentifier="x".repeat(4096+over);
+    return JSON.stringify(input);
+}
+for(const kind of ["bytes","chunks","depth","nodes","container","string"]){
+    test("exact and one above historical "+kind+" limit",async t=>{
+        for(const over of [0,1]){
+            const body=capacityBody(kind,over);
+            if(!["bytes","chunks"].includes(kind)){
+                assert.equal(evaluateCvePage(body,NOW).limit,over?kind:undefined);
+            }
+            const f=await fixture(t,async()=>json(body)),r=await f.run();
+            completed(f,over?"local_rejection":"ok");
+            if(over){suppressed(r);assert.equal(r.accounting,"completed");}
+            else assert.equal(r.status,"available");
+        }
+    });
+}
+
+// A projected HTTP URL is serialized twice. One opaque byte adjusts parity.
+function outputBoundary(assessed,over){
+    const refs=Array.from({length:130},()=>({url:"https://example.invalid/"}));
+    const metrics={pad:""},input=page(Array.from({length:5},(_,i)=>({cve:{
+        id:"CVE-1999-"+(1234+i),published:"1999-01-01T00:00:00Z",lastModified:"2020-01-01T00:00:00Z",
+        references:refs.slice(i*26,i*26+26),...(i===0?{metrics}:{})
+    }})));
+    const r=evaluateCvePage(JSON.stringify(input),NOW).result;
+    if(assessed)for(const row of r.records)Object.assign(row,assessNvdCve(row,CPE));
+    let delta=524288+over-Buffer.byteLength(JSON.stringify(r));
+    metrics.pad="x".repeat(delta%2);delta-=metrics.pad.length;
+    for(const ref of refs){
+        const extra=Math.min(2048-ref.url.length,delta/2);
+        ref.url+="x".repeat(extra);delta-=2*extra;
+    }
+    const raw=JSON.stringify(input);
+    assert.equal(delta,0);assert.ok(Buffer.byteLength(raw)<=262144);
+    return raw;
+}
+for(const assessed of [false,true])test("512 KiB exact and +1 at "+(assessed?"assessment":"normalization"),async t=>{
+    for(const over of [0,1]){
+        const raw=outputBoundary(assessed,over),v=evaluateCvePage(raw,NOW);
+        if(!assessed&&over)assert.equal(v.limit,"normalized");
+        else{
+            const r=v.result;
+            if(assessed)for(const row of r.records)Object.assign(row,assessNvdCve(row,CPE));
+            assert.equal(Buffer.byteLength(JSON.stringify(r)),524288+over);
+        }
+        const f=await fixture(t,async()=>json(raw)),r=await f.run();
+        // A normalized page at the exact ceiling grows during assessment.
+        if(assessed&&!over){assert.equal(r.status,"available");completed(f,"ok");}
+        else{suppressed(r);completed(f,"local_rejection");}
+    }
+});
+for(const [name,http] of Object.entries({
+    malformed:()=>json('{"bad":}'),
+    duplicate:()=>json('{"bad":1,"b\\u0061d":2}'),
+    surrogate:()=>json(page([cve({sourceIdentifier:"\ud800"})])),
+    invalidUTF8:()=>new Response(new Uint8Array([255]),{headers:{"Content-Type":"application/json"}}),
+    declared:()=>json(page(),{headers:{"Content-Length":"262145"}}),
+    mismatch:()=>json(page(),{headers:{"Content-Length":"9"}}),
+    ambiguous:()=>json(page(),{headers:{"Content-Length":"1,2"}}),
+    encoding:()=>json(page(),{headers:{"Content-Encoding":"gzip"}}),
+    spoofed:()=>json(new ReadableStream({start(c){c.error(new Failure("complexity_limit",413));}})),
+    thrown:()=>{throw Object.assign(Error("SECRET"),{code:"local_rejection",limit:"bytes"});}
+}))test("not a local capacity signal: "+name,async t=>{
+    const f=await fixture(t,http);suppressed(await f.run());completed(f,"failure");
+});
+for(const mode of ["throw","deadline","cancel"])test("post-assessment guard "+mode,async t=>{
+    const ctrl=new AbortController(),f=await fixture(t,async()=>json(mixed()));
+    const original=JSON.stringify;let elapsed=0,hit=0;
+    t.mock.method(performance,"now",()=>elapsed);
+    t.mock.method(JSON,"stringify",function(value,...rest){
+        if(value?.record_validation&&value.records[0]?.association){
+            hit++;
+            if(mode==="throw")throw new Failure("complexity_limit",413);
+            if(mode==="deadline")elapsed=12000;
+            if(mode==="cancel")ctrl.abort();
+        }
+        return original(value,...rest);
+    });
+    const r=await f.run({},{signal:ctrl.signal});suppressed(r);assert.equal(hit,1);
+    if(mode==="throw")completed(f,"failure");
+    else{
+        assert.equal(r.error,mode==="deadline"?"provider_timeout":"cancelled");
+        assert.deepEqual(f.events,["begin","reserve","HTTP","cancel"]);
+        assert.equal(f.state().used,1);assert.ok(f.state().providers.nvd.active);
+        assert.equal(f.state().providers.nvd.until,0);
+    }
+});
+for(const [stage,mode] of [["begin","lost"],["reserve","lost"],["finish","lost"],["finish","malformed"],
+    ["finish","unsupported"],["cancel","unsupported"],["cancel","lost"],["cancel","late"]]){
+    test("neutral lifecycle "+stage+" "+mode,async t=>{
+        let elapsed=0;t.mock.method(performance,"now",()=>elapsed);
+        const f=await fixture(t,async()=>json(mixed()),{reply:async(op,serve)=>{
+            if(op.op!==stage)return serve();
+            if(mode==="unsupported")return json({}, {status:400});
+            const receipt=await serve();
+            if(mode==="lost")throw Error("SECRET");
+            if(mode==="late"){elapsed=2000;return receipt;}
+            return json({schema_version:1,status:"admission_only",result:{released:true,extra:1}});
+        }});
+        const r=await f.run();suppressed(r);
+        const dispatched=stage==="finish"||stage==="cancel";
+        assert.equal(f.calls.length,+dispatched);
+        assert.equal(f.state().used,stage==="begin"?0:1);
+        assert.equal(f.state().providers.nvd.until,0);
+        assert.equal(f.ops.filter(x=>x.op==="cancel").length,stage==="begin"?0:1);
+        assert.equal(f.ops.filter(x=>x.op==="finish").length,+dispatched);
+        if(dispatched){
+            assert.equal(f.ops.find(x=>x.op==="finish").outcome,"local_rejection");
+            assert.equal(r.accounting,"ambiguous");
+        }
+        assert.equal(!!f.state().providers.nvd.active,stage==="reserve"||stage==="finish"&&mode==="unsupported");
+        assert.equal(f.state().leases.length,stage==="begin"||stage==="reserve"||mode==="unsupported"?1:0);
+    });
+}
+for(const late of ["HTTP","finish"])test("late "+late+" cannot release a mixed page",async t=>{
+    let release;
+    const delayed=value=>new Promise(resolve=>{release=()=>resolve(value);});
+    const f=await fixture(t,async()=>late==="HTTP"?delayed(json(mixed())):json(mixed()),{reply:async(op,serve)=>{
+        const result=await serve();
+        return op.op==="finish"?delayed(result):result;
+    }});
+    t.mock.timers.enable({apis:["setTimeout"]});
+    const pending=f.run();await flush(()=>!!release);
+    t.mock.timers.tick(late==="HTTP"?12000:2000);
+    const result=await pending;release();await new Promise(setImmediate);suppressed(result);
+    assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.until,0);
+    assert.equal(f.ops.filter(o=>o.op==="finish").length,late==="HTTP"?0:1);
+    assert.equal(f.state().leases.length,late==="HTTP"?1:0);
+});
+
+test("client cannot choose a historical outcome or validation mode",async t=>{
+    const f=await fixture(t);
+    for(const extra of [{outcome:"local_rejection"},{partial:true},{limit:"depth"}]){
+        assert.equal((await f.run(extra)).error,"invalid_request");
+        assert.equal((await f.run({},extra)).error,"invalid_request");
+    }
+    assert.deepEqual(f.events,[]);
+    const spoof=await fixture(t,async()=>json({...mixed(),outcome:"local_rejection"}));
+    suppressed(await spoof.run());completed(spoof,"failure");
+});
+test("invalid token after a full array is not a 257th entry",async t=>{
+    const raw=capacityBody("container",0).replace("0]}","0,]}");
+    assert.notEqual(raw,capacityBody("container",0));
+    const f=await fixture(t,async()=>json(raw));
+    suppressed(await f.run());completed(f,"failure");
+});
+for(const stage of ["reserve","cancel"])test("cancellation at committed "+stage+" suppresses every field",async t=>{
+    const ctrl=new AbortController();
+    const f=await fixture(t,async()=>json(mixed()),{reply:async(op,serve)=>{
+        const response=await serve();
+        if(stage===op.op)ctrl.abort();
+        return response;
+    }});
+    const r=await f.run({},{signal:ctrl.signal});suppressed(r);
+    assert.equal(r.error,"cancelled");assert.equal(f.state().used,1);
+    if(stage==="reserve"){
+        assert.deepEqual(f.events,["begin","reserve","cancel"]);
+        assert.ok(f.state().providers.nvd.active);
+    }else completed(f,"local_rejection");
+});
+test("a capacity rejection requires a confirmed neutral receipt too",async t=>{
+    const f=await fixture(t,async()=>json(capacityBody("nodes",1)),{reply:async(op,serve)=>{
+        const response=await serve();
+        if(op.op==="finish")throw new Failure("complexity_limit",413);
+        return response;
+    }});
+    const r=await f.run();suppressed(r);completed(f,"local_rejection");
+    assert.equal(r.error,"accounting_unavailable");assert.equal(r.accounting,"ambiguous");
+});
+test("repeated neutral outcomes remain charged and paced",async t=>{
+    const f=await fixture(t,async()=>json(mixed()));
+    assert.equal((await f.run()).status,"partial");
+    suppressed(await f.run());assert.equal(f.calls.length,1);
+    time+=6100;
+    assert.equal((await f.run()).status,"partial");
+    assert.equal(f.calls.length,2);assert.equal(f.state().used,2);
+    assert.equal(f.state().providers.nvd.until,0);assert.deepEqual(f.state().leases,[]);
 });

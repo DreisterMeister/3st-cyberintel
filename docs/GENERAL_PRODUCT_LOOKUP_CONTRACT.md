@@ -26,7 +26,27 @@ Accepted records retain provider order, provenance, inert evidence, filtered HTT
 
 `pagination.returned` counts received records and drives pagination. It equals `record_validation.accepted + record_validation.locally_rejected`. Accepted count equals `records.length`. Each reason counts a record at most once. Both reasons may apply to the same record, so their sum may exceed the rejected count. Only fixed labels and counts are returned for exclusions. The entire candidate including metadata must fit 512 KiB.
 
-Transport still owns fatal UTF-8 decoding, byte and chunk limits, cancellation and deadlines. Its existing failure accounting and session closure apply. Phase B requires separate owner approval for transport integration, any neutral local outcome, capacity classification, RPC and Admission compatibility, and release only after confirmed accounting and closure. Quota breaker recovery remains open.
+## Phase B private completion
+
+The private historical transport consumes the same validator through `evaluateCvePage`. The standalone entry point returns only the candidate result. Internal capacity information never enters response fields. The shared transport parses a historical page once after bounded reads and fatal UTF-8 decoding. Assessment preserves provider order and applies `assessNvdCve` only to accepted records. Association, including a source criterion match, proves neither installed identity nor exploitability. Partial coverage cannot establish absence. Raw evidence remains inert. Only the existing filtered HTTP(S) reference projection is suitable for links.
+
+| Condition after dispatch | Finish | Private result after verified finish and closure |
+| --- | --- | --- |
+| Valid, including empty or provider pagination alone | `ok` | Candidate states and counters above |
+| One or more local exclusions, including all excluded | `local_rejection` | Accepted subset or `no_usable_records`, validated counters and independent limitations |
+| Positive local capacity stop | `local_rejection` | Unavailable, unknown coverage, no page data |
+| Integrity, other semantic, internal, network or 5xx failure | `failure` | No page data, existing 60-second failure breaker |
+| 403 or 429 | `quota` | No page data, existing Retry-After and indefinite breaker rules |
+
+The only neutral limits are actual bytes beyond 256 KiB, more than 1,024 chunks, CVE depth above 12, more than 4,096 JSON values, more than 256 entries per container, decoded parser strings above 4,096 UTF-16 units and serialized output above 512 KiB either before or after assessment. The parser associates the specific limit with its own error instance. A generic `complexity_limit` is insufficient. A capacity stop says nothing about unread data. It never authorises a prefix of a page. Body, chunk and assessed-output overflow return `response_too_large`. Parser and normalized-output overflow return `invalid_response`.
+
+Header-only oversize, malformed lengths or encoding, stream exceptions, invalid UTF-8, malformed JSON, duplicate keys, unpaired surrogates, bad envelopes or pagination, invalid identities, timestamps, provenance and unsupported semantics remain failures. So do description length violations and unexpected exceptions. Fatal errors suppress the entire page even after local markers. The ordinary parser retains depth 8 and 2,048 nodes. Discovery and other operations gain no neutral capacity handling.
+
+Only the trusted historical session may send the new outcome through the adapter. Its private finish message contains `op`, `action`, `provider` (nvd), `ticket` and `outcome` with no `retry_after`. Admission requires the matching active ticket and action. It releases that ticket atomically and returns exactly `{released:true}` inside the existing RPC envelope. The ticket stores no operation kind. Workflow discrimination depends on trusted construction, while the Durable Object enforces NVD scope. There is no schema, migration or persistent format change. An incompatible counterpart fails closed. A lost receipt may follow a committed transition. Never retry, negotiate with a second finish, refund or expose data on that basis.
+
+Neutral completion leaves pacing, spent requests, lease attempts and breaker expiry unchanged. It makes no provider-health assertion. Repeated incompatible responses can spend the budget without triggering a 60-second failure breaker. Quotas, concurrency, pacing, emergency stop and lease expiry still apply.
+
+Begin and required close retain separate two-second RPC deadlines. Reservation, evidence recheck, dispatch, reading, validation, assessment and finish share the existing 12-second deadline with individual RPC limits. Monotonic checks bracket completion and guard release. A timer cannot interrupt synchronous JavaScript. Expired evidence before dispatch, timeout or cancellation cannot justify speculative completion. The owner closes an opened session once or safely abandons it under the lease contract. Only a confirmed finish followed by confirmed cancellation of the action lease and a final cancellation/deadline check permits release. Ambiguous operations suppress all records and page metadata.
 
 ## Historical CPE lookup resource contract (December 2026)
 
@@ -34,9 +54,7 @@ The private historical transport generates one GET to the fixed NVD CVE endpoint
 
 The owner authorised depth 12 and 4,096 JSON values for CVE provider responses only. One scanner enforces both fixed profiles before normalization. Depth starts at zero and the root counts as one value. Duplicate decoded keys, malformed Unicode, fatal transport UTF-8 decoding, the 256-entry container limit, 4,096-unit parser string limit, 4,000-unit description limit, 256 KiB body, 1,024 chunks and 512 KiB output caps continue to apply. Nested affected version changes now reach the existing validator. It validates change positions, status enums and range requirements while retaining distinct source claims. Conflicting claims leave asset applicability unresolved.
 
-A rejected page discards every member. After dispatch and confirmed failure accounting, local validation failure consumes the reservation and sets the shared NVD failure breaker for 60 seconds. Timeout, cancellation and ambiguous accounting follow their existing state contracts. Result release still requires confirmed accounting and session closure.
-
-Partial CVE pages, local capacity/schema versus upstream failure classification, Unicode availability tradeoffs, recovery from indefinite 403/429 breaker states and signed pagination require separate decisions. Managed HTTP decoding, RPC, native signing and key rotation, distributed Admission, restart persistence, SQLite/CPU/memory/free-plan consumption and emergency-stop acceptance remain prerequisites for activation.
+The Phase B rules above supersede earlier whole-page accounting for private historical lookups. Recovery from indefinite 403/429 breaker states and signed pagination remain deferred. Managed HTTP decoding, RPC, native signing and key rotation, distributed Admission, restart persistence, SQLite/CPU/memory/free-plan consumption and emergency-stop acceptance remain prerequisites for activation.
 
 ## NVD schema and candidate evidence availability — 2026-12-11
 

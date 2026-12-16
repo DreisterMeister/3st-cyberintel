@@ -108,7 +108,9 @@ for(const oversized of [false,true])test("five-record historical session and res
     assert.equal(result.records.length,oversized?0:5);
     if(oversized){
         assert.equal(result.error,"invalid_response");
-        assert.equal(f.state().providers.nvd.until,time+60000);
+        assert.equal(f.state().providers.nvd.until,0);
+        assert.equal(f.ops.filter(op=>op.op==="finish")[1].outcome,"local_rejection");
+        assert.equal(result.record_validation,undefined);
     }else{
         assert.equal(result.status,"partial");
         assert.equal(result.pagination.total_provider_results,8);
@@ -117,3 +119,40 @@ for(const oversized of [false,true])test("five-record historical session and res
     assert.equal(f.state().leases.length,0);
     assert.deepEqual(f.events,["begin","reserve","CPE","finish","cancel","begin","reserve","CVE","finish","cancel"]);
 });
+
+for(const all of [false,true])test("private research exposes validated exclusions only after closure, all="+all,async t=>{
+    const historical=cves(),bad=structuredClone(historical.vulnerabilities[0]);
+    bad.cve.id="CVE-1999-5678";bad.cve.affected=[{source:"test",affectedData:[{repo:"invalid"}]}];
+    if(all)historical.vulnerabilities=[];
+    historical.resultsPerPage=historical.vulnerabilities.push(bad);
+    historical.totalResults=7;
+    let close,settled=false;
+    const f=await fixture(t,{http:async url=>response(url.includes("/cpes/")?cpes():historical),
+        reply:async(op,serve)=>{
+            const reply=await serve();
+            if(op.op==="cancel"&&time>NOW)return new Promise(resolve=>{close=()=>resolve(reply);});
+            return reply;
+        }});
+    const discovery=await f.discover();time+=6100;
+    const pending=f.research(discovery.records[0]).then(r=>{settled=true;return r;});
+    await flush(()=>!!close);assert.equal(settled,false);close();
+    const result=await pending;
+    assert.equal(result.status,all?"unavailable":"partial");
+    assert.equal(result.error,all?"no_usable_records":null);
+    assert.equal(result.record_validation.locally_rejected,1);
+    assert.equal(result.records.length,all?0:1);
+    assert.deepEqual(result.limitations,["provider_pagination","local_record_validation"]);
+    assert.deepEqual(f.ops.filter(o=>o.op==="finish").map(o=>o.outcome),["ok","local_rejection"]);
+    assert.equal(f.state().used,2);assert.equal(f.state().providers.nvd.until,0);
+    assert.equal(f.calls.length,2);assert.deepEqual(f.state().leases,[]);
+});
+for(const body of ["x".repeat(262145),JSON.stringify({x:Array(257).fill(0)}),JSON.stringify({x:"a".repeat(4097)})]){
+    test("Discovery capacity failures retain ordinary failure accounting "+body.length,async t=>{
+        const f=await fixture(t,{http:async()=>response(body)});
+        const result=await f.discover();
+        assert.equal(result.status,"unavailable");assert.equal(result.record_validation,undefined);
+        assert.equal(f.ops.find(o=>o.op==="finish").outcome,"failure");
+        assert.equal(f.state().providers.nvd.until,NOW+60000);
+        assert.equal(f.calls.length,1);assert.equal(f.state().used,1);assert.deepEqual(f.state().leases,[]);
+    });
+}

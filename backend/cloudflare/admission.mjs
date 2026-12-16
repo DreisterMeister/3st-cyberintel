@@ -37,7 +37,12 @@ export function transition(previous,op,now){
         state.used++;p.used++;lease.attempts++;p.next=now+PROVIDERS[op.provider];p.active={id:op.ticket,action:op.action,expires:lease.expires};result={ticket:op.ticket,expires:lease.expires};
     }else if(op.op==="finish"){
         keys(op,["op","action","provider","ticket","outcome"],["retry_after"]);
-        if(typeof op.provider!=="string"||!Object.hasOwn(PROVIDERS,op.provider)||!['ok','failure','quota'].includes(op.outcome))reject();
+        if(typeof op.provider!=="string"||!Object.hasOwn(PROVIDERS,op.provider))reject();
+        // Tickets identify a provider, not a query type. The private caller
+        // restricts this neutral release to historical CVE processing.
+        if(op.outcome==="local_rejection"){
+            if(op.provider!=="nvd"||Object.hasOwn(op,"retry_after"))reject();
+        }else if(!['ok','failure','quota'].includes(op.outcome))reject();
         const p=state.providers[op.provider];if(!p.active||p.active.action!==op.action||p.active.id!==op.ticket)reject("stale_completion",409);
         p.active=null;if(op.outcome==="failure")p.until=now+60000;
         if(op.outcome==="quota")p.until=integer(op.retry_after,86400)?now+Math.max(60000,op.retry_after*1000):Number.MAX_SAFE_INTEGER;

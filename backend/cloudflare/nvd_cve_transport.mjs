@@ -2,7 +2,7 @@
 import {Failure,keys} from "./validation.mjs";
 import {cpeIdentity} from "./plans.mjs";
 import {createSelectionEvidence} from "./selection_evidence.mjs";
-import {openNvdAdmission} from "./admission_rpc.mjs";
+import {openHistoricalAdmission} from "./admission_rpc.mjs";
 import {requestNvdPage} from "./nvd_page_transport.mjs";
 
 const unavailable=(error,extra={})=>({schema_version:1,status:"unavailable",records:[],coverage:"unknown",enrichment:{epss:null,kev:null},error,...extra});
@@ -32,7 +32,7 @@ export async function createHistoricalNvdCve(options){
         catch{return unavailable("invalid_evidence");}
         if(signal?.aborted)return unavailable("cancelled");
         let session;
-        try{session=await openNvdAdmission(env,{signal});}catch{return unavailable("admission_unavailable");}
+        try{session=await openHistoricalAdmission(env,{signal});}catch{return unavailable("admission_unavailable");}
         let result;
         try{
             const request={schema_version:1,action:"cpe",confirmed:true,targets:[{cpe:claims.cpe,selection_token:token}]};
@@ -44,7 +44,11 @@ export async function createHistoricalNvdCve(options){
         finally{
             // One explicit close, including failures/cancellation. The adapter
             // safely abandons expired sessions and retains uncertain tickets.
-            try{await session.cancel();}catch{result=unavailable("session_unavailable",{accounting:"ambiguous"});}
+            try{
+                const closing=performance.now();
+                await session.cancel();
+                if(performance.now()-closing>=2000)throw Error();
+            }catch{result=unavailable("session_unavailable",{accounting:"ambiguous"});}
         }
         if(signal?.aborted)return unavailable("cancelled",{accounting:result.accounting??"closed"});
         return result;

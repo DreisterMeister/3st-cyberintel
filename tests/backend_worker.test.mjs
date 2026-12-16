@@ -71,3 +71,37 @@ test("independent EPSS known zero/missing/history stay distinct",()=>{const r=no
 test("enrichment invented/duplicate/mismatched dates reject",()=>{const row={cve:"CVE-1999-1234",epss:"0.2",date:"2020-01-01"};for(const rows of [[row,row],[{...row,cve:"CVE-1999-9999"}],[{...row,date:"2020-01-02"}],[{...row,epss:true}],[{...row,epss:"NaN"}]])assert.throws(()=>normalizeEnrichment(JSON.stringify({status:"OK",data:rows}),[row.cve],"2020-01-01",NOW));});
 test("excessive streamed chunks are bounded even with empty data",async()=>{let cancelled=false;const stream=new ReadableStream({pull(c){c.enqueue(new Uint8Array());},cancel(){cancelled=true;}});const request=new Request("https://research.example.invalid/v1/products/discover",{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:stream,duplex:"half"});assert.equal((await worker.fetch(request)).status,413);assert.equal(cancelled,true);});
 test("stalled request body receives bounded timeout and cancellation",async()=>{let cancelled=false;const stream=new ReadableStream({pull(){},cancel(){cancelled=true;}});const request=new Request("https://research.example.invalid/v1/products/discover",{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:stream,duplex:"half"});const r=await worker.fetch(request);assert.equal(r.status,408);assert.equal((await r.json()).error,"body_timeout");assert.equal(cancelled,true);});
+
+for(const until of [0,NOW+60000,NOW+600000,Number.MAX_SAFE_INTEGER]){
+    test("neutral NVD finish preserves entire charged state except active ticket: "+until,t=>{
+        const f=gateFixture();t.after(()=>f.db.close());
+        f.begin();f.reserve();
+        // Model a restriction already present at completion, never bypass reserve.
+        const expected=f.gate.load();
+        expected.providers.nvd.until=until;
+        f.db.prepare("UPDATE admission_state SET value=? WHERE id=1").run(JSON.stringify(expected));
+        assert.deepEqual(f.finish("local_rejection"),{released:true});
+        expected.providers.nvd.active=null;
+        assert.deepEqual(f.gate.load(),expected);
+        code(()=>f.finish("local_rejection"),"stale_completion");
+        code(()=>f.reserve("nvd",U),until?"circuit_open":"provider_pacing");
+        f.begin(B);code(()=>f.begin("c".repeat(32)),"action_limit");
+        assert.equal(f.gate.load().used,1);
+    });
+}
+test("neutral release rejects mismatches, retries, wrong providers and stale tickets",t=>{
+    const f=gateFixture();t.after(()=>f.db.close());f.begin();f.reserve();f.reserve("first",U);
+    const s=f.gate.load();
+    for(const edit of [{action:B},{ticket:U},{ticket:"bad"},{provider:"first",ticket:U},{retry_after:5},{outcome:"other"}]){
+        assert.throws(()=>f.gate.apply({op:"finish",action:A,ticket:T,provider:"nvd",outcome:"local_rejection",...edit}));
+        assert.deepEqual(f.gate.load(),s);
+    }
+    f.time(NOW+90000);code(()=>f.finish("local_rejection"),"stale_completion");
+    assert.equal(f.gate.load().used,2);
+});
+test("public discovery cannot request neutral accounting or partial mode",async()=>{
+    for(const extra of [{outcome:"local_rejection"},{partial:true},{op:"finish"}]){
+        const response=await worker.fetch(req({...body,...extra}),{API_ENABLED:true,EMERGENCY_STOP:false});
+        assert.equal(response.status,400);
+    }
+});

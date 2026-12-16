@@ -1,5 +1,22 @@
 # Project status
 
+## Phase B private historical integration
+
+Against `28e9e30f91374724ce6f91886ab35b695b5345b4`, Codex integrated the [private completion contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-b-private-completion). Only validated local exclusions and positive historical capacity stops permit neutral NVD completion. No public path, new dispatch, retry, budget increase, migration or quota recovery change was added. The release graph remains the four original modules.
+
+Codex reran the verified static sample with injected HTTP, synthetic selection evidence and in-memory SQLite. Each experiment used one Discovery and one separately charged historical request with verified finish and closure. The table counts historical outcomes only. Groups overlap and must stay separate.
+
+| Sample | Complete / partial / unavailable | Usable records | ok / local_rejection / failure |
+| --- | --- | --- | --- |
+| Random, 200 pages | 197 / 1 / 2 | 989 of 1,000 | 197 / 3 / 0 |
+| Stress, 20 pages | 3 / 0 / 17 | 15 | 3 / 17 / 0 |
+| Infrastructure, 18 pages | 15 / 0 / 3 | 75 | 15 / 3 / 0 |
+| Unicode mixtures, 11 pages | 0 / 9 / 2 | 36 occurrences of four reused companions | 0 / 9 / 2 |
+
+The mixed random page excluded CVE-2025-11447 once for repo syntax and preserved all four companions. Nodes and container entries stopped the two other random pages. Stress stopped on bytes (16) and nodes (1), infrastructure on bytes (2) and container entries (1). The two fatal Unicode experiments retained failure accounting. All 238 strict decisions and 215 successful strict outputs matched the base. Local Node 24.22.3 passed 808 backend cases including 138 historical transport cases and 1,093 frontend cases. Python 3.13.14 ran 955 tests with one unchanged expected failure.
+
+These checks do not establish live REST or Dictionary compatibility. Activation still requires managed URL.canParse equivalence, HTTP compression, length and response URL checks, cancellation and deadlines, Durable Object RPC including mixed versions, distributed atomicity, restart durability, native crypto and clocks, key provisioning and rotation, CPU, memory, SQLite and Free-plan budgets, privacy, telemetry, emergency stop and shutdown acceptance. No deployment or activation was performed.
+
 ## PR #61 integration and independent review
 
 Claude approved exactly `6c5f027fe8a7b045f2b5f356396a4b77dbfd60b5` without merge blockers in the isolated scope (`pr61-review-6c5f027.md`). Merge `66b02b8a63eb85d125516b707deb0390a75c0e88` has the same tree.

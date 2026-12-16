@@ -80,3 +80,28 @@ test("existing indefinite breaker policy is preserved, not recovered or bypassed
 test("streamed oversize and interrupted RPC bodies reject without another operation",async t=>{for(const mode of ["oversize","interrupted"]){const f=fixture(t,()=>new Response(new ReadableStream({start(c){if(mode==="oversize"){c.enqueue(new Uint8Array(8193));c.close();}else c.error(Error("PRIVATE_BODY_ERROR"));}}),{headers:{"Content-Type":"application/json"}}));await unavailable(f.open());assert.deepEqual(f.ops.map(o=>o.op),["begin"]);}});
 test("cancellation while reserve response is pending never starts provider",async t=>{let release;const f=fixture(t,async(op,serve)=>{const response=await serve();return op.op==="reserve"?new Promise(r=>{release=()=>r(response);}):response;}),s=await f.open();let calls=0;const pending=discoverNvdCpe(query,{...s,transport:async()=>{calls++;return provider();}});await flush();await s.cancel();release();const r=await pending;assert.ok(["cancelled","admission_unavailable"].includes(r.error));assert.equal(calls,0);assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.active.id,s.ticket);});
 test("production Worker and upload graph remain disconnected, all flags ineffective",async()=>{const r=await worker.fetch(new Request("https://fixture.invalid/v1/products/discover",{method:"POST",headers:{Origin:ORIGIN,"Content-Type":"application/json"},body:JSON.stringify(query)}),{EMERGENCY_STOP:false,API_ENABLED:true,NVD_ENABLED:true});assert.equal(r.status,503);assert.equal((await r.json()).error,"provider_adapters_disabled");assert.equal(network,0);for(const path of ["backend/cloudflare/worker.mjs","tools/cloudflare_deployment.py"])assert.doesNotMatch(fs.readFileSync(path,"utf8"),/admission_rpc/);assert.doesNotMatch(fs.readFileSync("backend/cloudflare/admission_rpc.mjs","utf8"),/globalThis\.fetch|await fetch|idFromString|\.delete\(|\.reset\(/);});
+
+test("ordinary NVD session cannot send a historical neutral finish",async t=>{
+    const f=fixture(t),s=await f.open();await reserve(s);
+    await unavailable(finish(s,"local_rejection"));
+    assert.deepEqual(f.ops.map(x=>x.op),["begin","reserve"]);
+    await s.cancel();assert.equal(f.state().used,1);assert.ok(f.state().providers.nvd.active);
+});
+test("historical RPC rejects invalid operations and consumes a lost finish attempt once",async t=>{
+    const {openHistoricalAdmission}=await import("../backend/cloudflare/admission_rpc.mjs");
+    const f=fixture(t,async(op,serve)=>{
+        const response=await serve();
+        if(op.op==="finish")throw Error("lost receipt");
+        return response;
+    });
+    const s=await openHistoricalAdmission({ADMISSION:f.binding});await reserve(s);
+    for(const extra of [{ticket:"bad"},{action:"bad"},{provider:"first"},{retry_after:0},{outcome:"unknown"}]){
+        await unavailable(finish(s,"local_rejection",extra));
+    }
+    for(const outcome of ["local_rejection","ok","failure","local_rejection"])await unavailable(finish(s,outcome));
+    await s.cancel();
+    assert.deepEqual(f.ops.map(x=>x.op),["begin","reserve","finish","cancel"]);
+    assert.equal(f.ops[2].outcome,"local_rejection");
+    assert.equal(f.state().used,1);assert.equal(f.state().providers.nvd.active,null);
+    assert.deepEqual(f.state().leases,[]);
+});
