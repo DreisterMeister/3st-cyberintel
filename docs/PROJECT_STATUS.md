@@ -1,6 +1,16 @@
 # Project status
 
-## Phase C private protection — independent review pending
+## Phase C private protection — PR #65 independent review
+
+Claude approved `0d61e071926dda72ef31765d10ed73fe87b0b7ac` with no merge blockers. Merge `8bfcdf09d86704ff1c434f797e5d5d3092fbeabb` preserves that tree. Claude confirmed that the outcome classification matches the approved policy, the reviewed transitions never shorten breaker deadlines and the PR #63 Content-Length classification finding is resolved.
+
+### Mandatory before activation
+
+1. **Deployment order.** Deploy compatible GlobalAdmission before activating clients that depend on the new completion outcomes. Verify actual compatibility and rollout order during Managed Runtime acceptance. Preserve the existing GlobalAdmission namespace and migration v1. This requirement grants no deployment authorization.
+2. **Operator recovery.** Require a safe, explicitly authorized operator procedure for indefinite provider restrictions. No public reset endpoint, automatic removal or speculative conversion of stored indefinite holds to finite waits is permitted.
+3. **Denial of service and shared-resource fairness.** A user could deliberately repeat known capacity-intensive CPE queries to trigger the 90-second hold. Discovery and historical research share global NVD state, so other users can lose access to both. Before public activation evaluate client-level abuse protection and bounded prevention of repeated known-capacity failures. Global budgets, CPE validation and the cooldown alone do not resolve this risk.
+
+### Evidence and limits
 
 The [current contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-c-private-completion) implements the owner decision following PR #63. Earlier measurements and review findings below describe their original revisions. Only usable mixed pages retain neutral local accounting. No production activation or managed acceptance.
 
@@ -8,15 +18,19 @@ The [current contract](GENERAL_PRODUCT_LOOKUP_CONTRACT.md#phase-c-private-comple
 
 | Repeating outcome sequence | First hour | UTC day |
 | --- | ---: | ---: |
-| Success or usable local partial, 6.1 s pacing | 591 | 1,000 |
+| Success, 6.1 s pacing | 591 | 1,000 |
+| Usable local partial, 6.1 s pacing | 591 | 1,000 |
 | Failure, 60 s | 60 | 1,000 |
-| Capacity or all excluded, 90 s | 40 | 960 |
+| Local capacity, 90 s | 40 | 960 |
+| All excluded, 90 s | 40 | 960 |
 | Local 429 fallback, 900 s | 4 | 96 |
 | Indefinite quota | 1 | 1 |
 | Alternating success and capacity | 76 | 1,000 |
 | Nine successes then one failure | 317 | 1,000 |
 
-These are synthetic upper-throughput scenarios for the stated order. Mixed traffic can still exhaust the shared budget. Latency, existing holds, other providers and lease contention change actual availability. There is no automatic request loop in the transport.
+Claude independently reproduced the first seven pure-outcome rows exactly. The last two mixed sequences are Codex simulations. None of these figures measure production behavior. These are synthetic upper-throughput scenarios for the stated order. Mixed traffic can still exhaust the shared budget. Latency, existing holds, other providers and lease contention change actual availability. There is no automatic request loop in the transport.
+
+The genuine-data measurements below are from Codex. Claude could not independently reproduce that assessment because the required artifacts were unavailable to the reviewer.
 
 **Offline replay.** Reused verified local feed artifacts with injected HTTP and SQLite. Each independent case charged Discovery and lookup once each. The 200 random pages yielded 197 ok, one usable local partial and two capacity stops (nodes and container), with 989 of 1,000 records usable. Stress pages yielded 3 ok and 17 capacity stops. Infrastructure pages yielded 15 ok and 3 capacity stops. Unicode mixtures yielded 9 usable partial pages (36 companions) and 2 fatal failures. Checked actual deadlines of 90 s for capacity, 60 s for failure and no additional delay for usable partial or ok. Phase B acceptance is unchanged. Fully excluded accounting uses synthetic coverage.
 
